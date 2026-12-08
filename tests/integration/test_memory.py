@@ -597,23 +597,27 @@ def test_characterize_uncommitted_correction_replay_gap(
     assert [e.anchor_meal_id for e in after.episodes] == [anchors[1]]
 
 
-def test_consent_revoked_during_retrieval_and_at_retry(
+def test_consent_revocation_serializes_with_retrieval_and_denies_retry(
     case: Case, monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    from concurrent.futures import ThreadPoolExecutor
+    from queue import Queue
     from typing import Any
 
     from t1d_api import memory_service
+    from t1d_memory.contracts import Evidence
+    from t1d_memory.ranking import rank as original_rank
 
     anchors = seed(case)
     service = MemoryService(case.database)
     service.rebuild(case.scope, case.principal, uuid4())
-    from t1d_memory.contracts import Evidence
-    from t1d_memory.ranking import rank as original_rank
+    request = query(anchors[-1])
+    backend: Queue[int] = Queue()
+    revocations = []
 
-    def revoke_after_ranking(*args: Any, **kwargs: Any) -> list[Evidence]:
-        ranked = original_rank(*args, **kwargs)
-        assert ranked
+    def revoke() -> None:
         with Session(case.admin) as session, session.begin():
+            backend.put(session.execute(text("SELECT pg_backend_pid()")).scalar_one())
             session.add(
                 ConsentRecord(
                     study_id=case.scope.study_id,
@@ -625,21 +629,42 @@ def test_consent_revoked_during_retrieval_and_at_retry(
                     synthetic=True,
                 )
             )
-        return ranked
 
-    monkeypatch.setattr(memory_service, "rank", revoke_after_ranking)
-    for _ in range(2):
-        with pytest.raises(DataError) as denied:
-            service.retrieve(case.scope, case.principal, query(anchors[-1]), uuid4())
-        assert denied.value.status == 404
+    with ThreadPoolExecutor(max_workers=1) as pool:
+
+        def rank_while_revocation_waits(*args: Any, **kwargs: Any) -> list[Evidence]:
+            pending = pool.submit(revoke)
+            revocations.append(pending)
+            pid = backend.get(timeout=5)
+            deadline = time.monotonic() + 5
+            with case.admin.connect() as monitor:
+                while not monitor.execute(
+                    text("SELECT pg_blocking_pids(:pid)"),
+                    {"pid": pid},
+                ).scalar_one():
+                    assert not pending.done(), "Revocation committed before the retrieval lock"
+                    assert time.monotonic() < deadline, "No lock wait observed"
+                    time.sleep(0.02)
+            return original_rank(*args, **kwargs)
+
+        monkeypatch.setattr(memory_service, "rank", rank_while_revocation_waits)
+        assert service.retrieve(case.scope, case.principal, request, uuid4()).episodes
+    assert len(revocations) == 1
+    revocations[0].result(timeout=0)
+    # The access control transaction serialized after the first audited retrieval.
+    with pytest.raises(DataError) as denied:
+        service.retrieve(case.scope, case.principal, request, uuid4())
+    assert denied.value.status == 404
     with Session(case.admin) as session:
         assert (
-            list(
-                session.scalars(
-                    select(AuditEvent).where(
-                        AuditEvent.action == "memory_retrieval",
+            len(
+                list(
+                    session.scalars(
+                        select(AuditEvent).where(
+                            AuditEvent.action == "memory_retrieval",
+                        )
                     )
                 )
             )
-            == []
+            == 1
         )
