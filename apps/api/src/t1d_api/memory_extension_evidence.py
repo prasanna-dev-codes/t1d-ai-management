@@ -31,13 +31,13 @@ class ExtensionReference:
     source_ref: str
     source_version: str
     product_revision: UUID | None
+    classification: Literal["delivered", "insulin_intent", "patient_context"]
 
 
 @dataclass(frozen=True)
 class ExtensionEvidence:
     reference: ExtensionReference
     quality: Literal["accepted", "warning"]
-    classification: Literal["delivered", "insulin_intent", "patient_context"]
     payload: DeliveryInput | ContextInput
 
 
@@ -83,10 +83,12 @@ def resolve_extension(
         return None
     if payload.identity != row.identity or payload.predecessor != row.supersedes_id:
         raise ValueError("Conflicting extension provenance")
+    reference = ExtensionReference(
+        kind, row.id, row.revision, source_ref, version, product, classification
+    )
     return ExtensionEvidence(
-        ExtensionReference(kind, row.id, row.revision, source_ref, version, product),
+        reference,
         quality,
-        classification,
         payload,
     )
 

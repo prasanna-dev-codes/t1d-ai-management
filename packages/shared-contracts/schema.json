@@ -166,6 +166,21 @@
           "default": null,
           "title": "Source Recorded At"
         },
+        "source_version": {
+          "anyOf": [
+            {
+              "maxLength": 128,
+              "minLength": 1,
+              "pattern": "^[A-Za-z0-9_.:/-]+$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Source Version"
+        },
         "started_at": {
           "format": "date-time",
           "title": "Started At",
@@ -314,6 +329,21 @@
           "pattern": "^[A-Za-z0-9_.:/-]+$",
           "title": "Source",
           "type": "string"
+        },
+        "source_version": {
+          "anyOf": [
+            {
+              "maxLength": 128,
+              "minLength": 1,
+              "pattern": "^[A-Za-z0-9_.:/-]+$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Source Version"
         },
         "unit": {
           "anyOf": [

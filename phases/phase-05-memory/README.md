@@ -69,6 +69,9 @@ exact JSON parsing, redacted errors, correlation IDs and no-store responses:
   `anchor_meal_id` (existing revision UUID), optional `limit` (1-20; default 5),
   `retrieval_profile_version` (default structured-v1). Requires researcher/
   clinician read access and a confirmed accessible anchor.
+- POST `/api/v1/patients/{patient_id}/memory/snapshots` captures a fresh
+  committed view. POST `/memory/snapshots/{snapshot_id}/replay` returns its pinned
+  evidence subject to current approval, consent, expiry and audit.
 
 `RebuildResult`/`RetrievalResult` and request types are generated into shared
 TypeScript/JSON contracts. Results declare experimental/review-required status,
@@ -82,6 +85,16 @@ Cutoff must be explicitly zoned and not future. Database-stamped materialization
 is never backdated: older-cutoff online queries may abstain. Retrospective research
 reconstruction must not be presented as evidence of historical online availability.
 Normal runtime authentication remains deny-all; do not introduce a demo bypass.
+
+For the isolated synthetic workflow, Milestone D delivery and context writes
+can supply an exact `source_version` for their recorded `source`. The write
+requires that exact approved synthetic registry entry. Unversioned revisions
+can still be recorded but are ineligible for memory enrichment. A fresh
+snapshot with eligible extensions protects the typed references, their
+per-episode membership and enriched-result digest in a versioned envelope.
+Existing v1 documents retain their original bytes and digests. The HTTP
+response retains its existing schema. Extension IDs appear as descriptive
+source references and do not change ranking or supply treatment inputs.
 
 ## Setup and verification
 

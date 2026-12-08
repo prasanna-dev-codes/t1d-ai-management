@@ -82,7 +82,7 @@ def select(*rows: ExtensionRevision) -> tuple[ExtensionEvidence, ...]:
 def test_delivery_classification_preserves_status_and_units(kind: str, expected: str) -> None:
     revision = candidate("delivery", kind)
     [evidence] = select(revision)
-    assert evidence.classification == expected
+    assert evidence.reference.classification == expected
     assert evidence.reference.revision_id == revision.record.id
     assert (evidence.reference.source_ref, evidence.reference.source_version) == SOURCE
     assert evidence.reference.product_revision == PRODUCT
