@@ -164,3 +164,12 @@ def test_snapshot_scores_reject_projection_disagreement() -> None:
         with pytest.raises(DataError) as rejected:
             memory_service.MemoryService.verify_scores(inputs.model_copy(update=changes))
         assert rejected.value.code == "MEMORY_PROJECTION_INCONSISTENT"
+
+
+def test_snapshot_ttl_settings() -> None:
+    assert Settings().memory_snapshot_ttl_seconds == 86400
+    assert Settings(memory_snapshot_ttl_seconds=60).memory_snapshot_ttl_seconds == 60
+    with pytest.raises(ValidationError):
+        Settings(memory_snapshot_ttl_seconds=0)
+    with pytest.raises(ValidationError):
+        Settings(memory_snapshot_ttl_seconds=86401)

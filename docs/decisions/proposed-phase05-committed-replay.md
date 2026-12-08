@@ -78,7 +78,7 @@ retention policy. Audit references may remain under separately approved audit
 retention. The trial has no scheduled purge. The retention period, deletion
 authority, grace period, and operational procedure still need approval.
 
-Use the [disposable schema](../../tests/integration/fixtures/memory-snapshot-schema.sql)
+Review the [migration schema](../../infrastructure/migrations/versions/0004-memory-snapshots.sql)
 as the input to a follow-up additive migration. Reserve the revision ID and
 parent with Prasanna, verify the single-head order with Phase 04 and expanded
 Phase 02, and update runtime migration eligibility with the agreed revision.

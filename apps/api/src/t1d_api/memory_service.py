@@ -47,7 +47,6 @@ from t1d_api.memory_store import (
 
 _RANKING_VERSION: Final = "nutrient-food-weights-v1"
 # Proposed only for the isolated synthetic trial. See the retention decision in the handoff.
-_SNAPSHOT_TTL = timedelta(hours=24)
 
 
 def principal_check(scope: Scope, principal: Principal) -> None:
@@ -60,9 +59,16 @@ def principal_check(scope: Scope, principal: Principal) -> None:
 
 
 class MemoryService:
-    def __init__(self, database: Database | None, graph: GraphIndex | None = None) -> None:
+    def __init__(
+        self,
+        database: Database | None,
+        graph: GraphIndex | None = None,
+        *,
+        snapshot_ttl_seconds: int = 86400,
+    ) -> None:
         self.db = database
         self.graph = graph
+        self.snapshot_ttl = timedelta(seconds=snapshot_ttl_seconds)
 
     def database(self) -> Database:
         if self.db is None:
@@ -261,7 +267,6 @@ class MemoryService:
             retrieval_profile_version=query.retrieval_profile_version,
             definition_version=DEFINITION.version,
             definition_hash=definition_hash(DEFINITION),
-            ranking_version=_RANKING_VERSION,
             embedding_version=None if inputs.vectors is None else EMBEDDING_VERSION,
             index_watermark=inputs.watermark
             if inputs.watermark is not None and inputs.watermark <= query.input_cutoff
@@ -328,7 +333,7 @@ class MemoryService:
                 study_id=scope.study_id,
                 patient_id=scope.patient_id,
                 captured_at=cutoff,
-                expires_at=cutoff + _SNAPSHOT_TTL,
+                expires_at=cutoff + self.snapshot_ttl,
                 definition_hash=definition_hash(DEFINITION),
                 ranking_version=_RANKING_VERSION,
                 embedding_version=None if inputs.vectors is None else EMBEDDING_VERSION,
@@ -398,6 +403,7 @@ class MemoryService:
             snapshot_id=snapshot.id,
             snapshot_sha256=snapshot.digest(),
             anchor_meal_revision_id=snapshot.inputs.query.anchor_meal_id,
+            ranking_version=_RANKING_VERSION,
             captured_at=snapshot.captured_at,
             expires_at=snapshot.expires_at,
             result=result,

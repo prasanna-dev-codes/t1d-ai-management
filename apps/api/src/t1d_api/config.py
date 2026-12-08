@@ -15,6 +15,7 @@ class Settings(BaseSettings):
     )
 
     database_url: SecretStr | None = None
+    memory_snapshot_ttl_seconds: int = Field(default=86400, ge=1, le=86400)
     memory_neo4j_uri: str | None = None
     memory_neo4j_user: str | None = Field(default=None, repr=False)
     memory_neo4j_password: SecretStr | None = None

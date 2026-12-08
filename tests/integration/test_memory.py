@@ -656,7 +656,7 @@ def test_snapshot_fresh_withholds_concurrent_historical_or_query_meal_change(
                 "source_type": "synthetic",
                 "source_ref": "synthetic:fixture",
                 "source_version": "1",
-                "recorded_at": WHEN,
+                "recorded_at": WHEN + timedelta(hours=4 * changed),
             },
             "revision": 2,
             "supersedes_id": anchors[changed],
@@ -701,16 +701,22 @@ def test_snapshot_replay_checks_scope_expiry_and_revocation(snapshot_case: Case)
     service = MemoryService(case.database)
     service.rebuild(case.scope, case.principal, uuid4())
     request = SnapshotCaptureRequest(anchor_meal_id=anchors[-1])
-    expired = service.capture(case.scope, case.principal, request, uuid4())
+    short = MemoryService(case.database, snapshot_ttl_seconds=1)
+    expired = short.capture(case.scope, case.principal, request, uuid4())
     active = service.capture(case.scope, case.principal, request, uuid4())
-    with case.admin.begin() as connection:
+    assert expired.expires_at - expired.captured_at == timedelta(seconds=1)
+    assert active.expires_at - active.captured_at == timedelta(hours=24)
+    with case.admin.connect() as connection:
+        deadline = time.monotonic() + 5
+        while connection.execute(
+            text("SELECT clock_timestamp()<:expires"), {"expires": expired.expires_at}
+        ).scalar_one():
+            assert time.monotonic() < deadline
+            time.sleep(0.02)
+    with pytest.raises(DBAPIError), case.admin.begin() as connection:
         connection.execute(
-            text(
-                "UPDATE memory_retrieval_snapshots "
-                "SET expires_at=captured_at+interval '1 microsecond' "
-                "WHERE id=:id"
-            ),
-            {"id": expired.snapshot_id},
+            text("UPDATE memory_retrieval_snapshots SET digest=digest WHERE id=:id"),
+            {"id": active.snapshot_id},
         )
     for identity in (expired.snapshot_id, uuid4()):
         with pytest.raises(DataError) as exc:
@@ -950,3 +956,73 @@ def test_consent_revocation_serializes_with_retrieval_and_denies_retry(
             )
             == 1
         )
+
+
+@pytest.mark.parametrize("case", ["0003_memory"], indirect=True)
+def test_snapshot_migration_preserves_populated_phase05(case: Case) -> None:
+    from alembic import command
+    from alembic.config import Config
+
+    anchors = seed(case)
+    service = MemoryService(case.database)
+    assert service.rebuild(case.scope, case.principal, uuid4()).inserted == 3
+    command.upgrade(Config("alembic.ini"), "head")
+    assert case.database.check()
+    saved = service.capture(
+        case.scope, case.principal, SnapshotCaptureRequest(anchor_meal_id=anchors[-1]), uuid4()
+    )
+    assert len(saved.result.episodes) == 2
+    assert service.rebuild(case.scope, case.principal, uuid4()).inserted == 0
+    assert (
+        MemoryService(case.database)
+        .replay(case.scope, case.principal, saved.snapshot_id, uuid4())
+        .result.episodes
+        == saved.result.episodes
+    )
+
+
+def test_snapshot_insert_failure_atomic_and_concurrent_capture(
+    snapshot_case: Case, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from concurrent.futures import ThreadPoolExecutor
+    from threading import Barrier
+
+    from t1d_api import memory_service
+    from t1d_api.memory_snapshots import RankingInputs
+    from t1d_memory.contracts import RetrievalResult
+
+    case = snapshot_case
+    anchors = seed(case)
+    service = MemoryService(case.database)
+    service.rebuild(case.scope, case.principal, uuid4())
+    request = SnapshotCaptureRequest(anchor_meal_id=anchors[-1])
+    with case.admin.begin() as connection:
+        connection.execute(text("REVOKE INSERT ON memory_retrieval_snapshots FROM t1d_runtime"))
+    with pytest.raises(DataError, match="MEMORY_SNAPSHOT_UNAVAILABLE"):
+        service.capture(case.scope, case.principal, request, uuid4())
+    with case.admin.begin() as connection:
+        assert not connection.execute(text("SELECT * FROM memory_retrieval_snapshots")).first()
+        assert not connection.execute(
+            select(AuditEvent).where(AuditEvent.action == "memory_snapshot_capture")
+        ).first()
+        connection.execute(text("GRANT INSERT ON memory_retrieval_snapshots TO t1d_runtime"))
+
+    rank = service.rank_result
+    barrier = Barrier(2)
+
+    def synchronized_rank(inputs: RankingInputs, identity: UUID, cid: UUID) -> RetrievalResult:
+        barrier.wait(timeout=10)
+        return rank(inputs, identity, cid)
+
+    with monkeypatch.context() as scoped, ThreadPoolExecutor(max_workers=2) as pool:
+        scoped.setattr(service, "rank_result", synchronized_rank)
+        captures = list(
+            pool.map(
+                lambda _: service.capture(case.scope, case.principal, request, uuid4()), range(2)
+            )
+        )
+    assert captures[0].snapshot_id != captures[1].snapshot_id
+    assert captures[0].result.episodes == captures[1].result.episodes
+    monkeypatch.setattr(memory_service, "_RANKING_VERSION", "changed-fixture")
+    with pytest.raises(DataError, match="MEMORY_SNAPSHOT_UNAVAILABLE"):
+        service.replay(case.scope, case.principal, captures[0].snapshot_id, uuid4())

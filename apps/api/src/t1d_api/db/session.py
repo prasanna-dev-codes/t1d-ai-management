@@ -72,7 +72,8 @@ class Database:
             if (
                 role
                 or versions != {"timescaledb": "2.29.0", "vector": "0.8.1"}
-                or migration not in {"0002_runtime_chunk_guard", "0003_memory"}
+                or migration
+                not in {"0002_runtime_chunk_guard", "0003_memory", "0004_memory_snapshots"}
             ):
                 raise DataError(503, "DATABASE_CONFIGURATION")
         return True

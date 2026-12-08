@@ -305,7 +305,9 @@ def create_app(
     app.include_router(data_router)
     app.include_router(vision_router)
     if enable_synthetic_memory:
-        app.state.memory_service = MemoryService(db, graph)
+        app.state.memory_service = MemoryService(
+            db, graph, snapshot_ttl_seconds=config.memory_snapshot_ttl_seconds
+        )
         app.include_router(memory_router)
     if vision_candidate is not None:
         app.state.vision_candidate = vision_candidate

@@ -4,7 +4,6 @@ import os
 from collections.abc import Iterator
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
-from pathlib import Path
 from uuid import UUID, uuid4
 
 import psycopg
@@ -146,9 +145,5 @@ def case(monkeypatch: pytest.MonkeyPatch, request: pytest.FixtureRequest) -> Ite
 
 @pytest.fixture
 def snapshot_case(case: Case) -> Case:
-    """Use the proposed table only inside an isolated synthetic test database."""
-    ddl = (Path(__file__).parent / "fixtures" / "memory-snapshot-schema.sql").read_text()
-    with case.admin.begin() as connection:
-        assert str(connection.engine.url.database).startswith("t1d_test_")
-        connection.exec_driver_sql(ddl, execution_options={"no_parameters": True})
+    """Use the Alembic-managed snapshot table in a disposable database."""
     return case
