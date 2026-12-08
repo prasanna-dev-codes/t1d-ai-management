@@ -8,8 +8,13 @@ import pytest
 from t1d_api.data.schemas import CGMInput
 from t1d_api.metabolic_inputs import capture_metabolic_inputs
 from t1d_api.synthetic_forecast.canonical import canonical_forecast_features
-from t1d_api.synthetic_forecast.contracts import HORIZONS, Reading
+from t1d_api.synthetic_forecast.contracts import HORIZONS, ForecastRequest, Reading
 from t1d_api.synthetic_forecast.engine import Abstain, load_bundle, predict, snapshot
+from t1d_api.synthetic_forecast.input_manifest import (
+    ForecastInputManifest,
+    prepare_manifest,
+    reproduce_forecast,
+)
 
 from .conftest import Case
 
@@ -91,3 +96,32 @@ def test_canonical_forecast_features(case: Case, mode: str, expected: str | None
     assert [point.target_time for point in points] == [
         inputs.cutoff + timedelta(minutes=horizon) for horizon in HORIZONS
     ]
+
+    request = ForecastRequest(input_cutoff=inputs.cutoff)
+
+    def prepare(query: ForecastRequest) -> ForecastInputManifest:
+        return prepare_manifest(
+            case.scope,
+            inputs,
+            query,
+            retention_policy_ref="test-only-fixture",
+            retention=timedelta(minutes=5),
+            audit_reference=uuid4(),
+        )
+
+    manifest = prepare(request)
+    restored = ForecastInputManifest.model_validate_json(manifest.model_dump_json())
+    assert restored.digest() == manifest.digest()
+    assert restored.canonical_inputs_sha256 == inputs.digest()
+    assert restored.feature_inputs_sha256 == online.sha256
+    assert tuple(reading.id for reading in restored.readings) == tuple(
+        event.id for event in inputs.events
+    )
+    assert reproduce_forecast(restored, manifest.digest()) == points
+    tampered = restored.model_copy(update={"artifact_sha256": "0" * 64})
+    with pytest.raises(Abstain, match="FORECAST_MANIFEST_INTEGRITY_FAILURE"):
+        reproduce_forecast(tampered, manifest.digest())
+    with pytest.raises(Abstain, match="FORECAST_ARTIFACT_MISMATCH"):
+        reproduce_forecast(tampered, tampered.digest())
+    with pytest.raises(Abstain, match="UNVERIFIED_HISTORICAL_VISIBILITY"):
+        prepare(ForecastRequest(input_cutoff=inputs.cutoff - timedelta(seconds=1)))
