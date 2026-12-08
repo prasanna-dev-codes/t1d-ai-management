@@ -267,6 +267,7 @@ class MemoryService:
             retrieval_profile_version=query.retrieval_profile_version,
             definition_version=DEFINITION.version,
             definition_hash=definition_hash(DEFINITION),
+            ranking_version=_RANKING_VERSION,
             embedding_version=None if inputs.vectors is None else EMBEDDING_VERSION,
             index_watermark=inputs.watermark
             if inputs.watermark is not None and inputs.watermark <= query.input_cutoff
@@ -403,7 +404,6 @@ class MemoryService:
             snapshot_id=snapshot.id,
             snapshot_sha256=snapshot.digest(),
             anchor_meal_revision_id=snapshot.inputs.query.anchor_meal_id,
-            ranking_version=_RANKING_VERSION,
             captured_at=snapshot.captured_at,
             expires_at=snapshot.expires_at,
             result=result,

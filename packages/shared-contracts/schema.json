@@ -680,6 +680,12 @@
           "title": "Input Cutoff",
           "type": "string"
         },
+        "ranking_version": {
+          "const": "nutrient-food-weights-v1",
+          "default": "nutrient-food-weights-v1",
+          "title": "Ranking Version",
+          "type": "string"
+        },
         "reason_codes": {
           "items": {
             "type": "string"
@@ -843,11 +849,6 @@
           "title": "Operation",
           "type": "string"
         },
-        "ranking_version": {
-          "const": "nutrient-food-weights-v1",
-          "title": "Ranking Version",
-          "type": "string"
-        },
         "result": {
           "$ref": "#/$defs/RetrievalResult"
         },
@@ -873,7 +874,6 @@
         "snapshot_id",
         "snapshot_sha256",
         "anchor_meal_revision_id",
-        "ranking_version",
         "captured_at",
         "expires_at",
         "result"

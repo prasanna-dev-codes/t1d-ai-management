@@ -129,6 +129,7 @@ export type RetrievalResult = {
   readonly retrieval_profile_version: "structured-v1" | "vector-v1" | "hybrid-v1";
   readonly definition_version: string;
   readonly definition_hash: string;
+  readonly ranking_version: "nutrient-food-weights-v1";
   readonly embedding_version: string | null;
   readonly index_watermark: string | null;
   readonly episodes: Array<Evidence>;
@@ -158,7 +159,6 @@ export type SnapshotRetrievalResult = {
   readonly snapshot_id: string;
   readonly snapshot_sha256: string;
   readonly anchor_meal_revision_id: string;
-  readonly ranking_version: "nutrient-food-weights-v1";
   readonly captured_at: string;
   readonly expires_at: string;
   readonly result: RetrievalResult;

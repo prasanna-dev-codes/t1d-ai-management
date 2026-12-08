@@ -166,6 +166,7 @@ class RetrievalResult(Contract):
     retrieval_profile_version: ProfileName
     definition_version: str
     definition_hash: str
+    ranking_version: Literal["nutrient-food-weights-v1"] = "nutrient-food-weights-v1"
     embedding_version: str | None
     index_watermark: ExplicitTime | None
     episodes: list[Evidence]
@@ -182,7 +183,6 @@ class SnapshotRetrievalResult(Contract):
     snapshot_id: UUID
     snapshot_sha256: str = Field(pattern=r"^[0-9a-f]{64}$")
     anchor_meal_revision_id: UUID
-    ranking_version: Literal["nutrient-food-weights-v1"]
     captured_at: ExplicitTime
     expires_at: ExplicitTime
     result: RetrievalResult
