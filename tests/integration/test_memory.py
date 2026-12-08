@@ -550,7 +550,7 @@ def test_required_retrieval_audit_failure_withholds_evidence(case: Case) -> None
     assert unavailable.value.status == 503
 
 
-def test_snapshot_late_commit_replays_original_and_fresh_hides_old_revision(
+def test_snapshot_late_commit_preserves_replay_until_consent_withdrawal(
     snapshot_case: Case, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     from concurrent.futures import ThreadPoolExecutor
@@ -632,6 +632,31 @@ def test_snapshot_late_commit_replays_original_and_fresh_hides_old_revision(
     after = memory.capture(case.scope, case.principal, request, uuid4())
     assert [e.anchor_meal_id for e in after.result.episodes] == [anchors[1]]
     assert after.snapshot_id != before.snapshot_id
+
+    with Session(case.admin) as session, session.begin():
+        session.add(
+            ConsentRecord(
+                study_id=case.scope.study_id,
+                patient_id=case.scope.patient_id,
+                version=2,
+                status="revoked",
+                effective_at=datetime.now(UTC),
+                actor_id=case.scope.actor_id,
+                synthetic=True,
+            )
+        )
+    denied_release = uuid4()
+    with pytest.raises(DataError) as denied:
+        memory.replay(case.scope, case.principal, before.snapshot_id, denied_release)
+    assert denied.value.status == 404
+    with Session(case.admin) as session:
+        released = session.scalar(
+            select(AuditEvent.id).where(
+                AuditEvent.correlation_id == denied_release,
+                AuditEvent.action == "memory_snapshot_replay",
+            )
+        )
+    assert released is None
 
 
 @pytest.mark.parametrize("changed", [0, 2])

@@ -98,3 +98,30 @@ Only subsequent Phase 06 comparisons can establish forecast benefit. Graph food
 overlap and hashed food features are related signals, not independent clinical
 evidence. The harness provides better experiments; it does not manufacture
 independent labels, semantic understanding, external validity or higher accuracy.
+
+## Independent relevance review
+
+For the first V2 review, freeze one set of held-out queries and the eligible
+candidate pool for each. Ask two reviewers to judge the pairs separately in
+shuffled order, with profile names, rankings, scores, and future query glucose
+hidden. Show the confirmed foods, measured portions and nutrient provenance,
+and the historical CGM response summary with its coverage, gaps, and available
+context. Present missing insulin or activity as unknown.
+
+- Mark a candidate relevant when its confirmed meal composition and portions
+  make its adequately observed response useful as a comparison for the query.
+  Record the food, portion or nutrient evidence supporting the judgment.
+- Mark a candidate nonrelevant when materially different foods or portions make
+  the response a poor comparison. Do not judge relevance by whether the patient's
+  glucose happened to rise or fall by the same amount.
+- Record uncertainty and why separately. Resolve disagreements with a
+  third reviewer before exporting binary judgments. If a query still has
+  unresolved judgments, report the excluded query and reason before scoring
+  any profile. Missing labels must not become negative labels.
+
+Report initial agreement, exclusions, patient and query counts, nDCG@5 and
+paired differences versus structured retrieval. For latency, measure the
+authenticated snapshot endpoint separately for each profile against disposable
+stores. Include warm and cold runs, median and p95, history size, failed and
+abstained requests, and infrastructure details. Keep endpoint latency separate
+from the in-process benchmark above.

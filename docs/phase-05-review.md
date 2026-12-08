@@ -64,3 +64,33 @@ regression also covers context payload batching and exact source-version
 withdrawal in the same transaction; its exact-head run is in branch Actions.
 Research evidence is still synthetic. Better evaluation tooling does not establish
 independent real-world relevance or forecast improvement.
+
+## V2 qualification, 2026-12-09
+
+- Shared baseline `260ab4f6ee2f05cf837bed921d508b0790620ee7` has one
+  Alembic head, `0006_food_references`. The published
+  [Archit baseline run](https://github.com/prasanna-dev-codes/t1d-ai-management/actions/runs/48134186358)
+  passed backend, database and frontend checks. On Windows, the Phase 05 and
+  contract checks passed. The broader Windows run reported a vision fixture
+  failure because the account lacks permission to create a symbolic link.
+- The baseline handoff's capture and replay responses conform to the same
+  schema and retain two historical episodes and the same digest with separate
+  audit references. The real database regression now follows one snapshot
+  across a late correction, replay, fresh capture and consent withdrawal. It
+  checks that the denied replay writes no successful release audit.
+- The current synthetic V2 ranking run used 60 historical episodes and
+  20 queries. nDCG@5 was 0.163 for structured ranking and 1.000 for both
+  vector and hybrid. The corresponding local ranking p95 values were
+  1.05 ms, 3.25 ms and 3.34 ms. Exact food overlap defines the fictional
+  labels and is closely related to the vector and graph features. These
+  results measure the smoke test and in-process timing. Follow the
+  [independent review protocol](phase-05-evaluation.md#independent-relevance-review)
+  for research relevance and authenticated endpoint timing.
+- Prasanna's [Cycle 2 commit](https://github.com/prasanna-dev-codes/t1d-ai-management/commit/9079d87ac02aab5979749526b574ffe9c1f64af2)
+  adds transient committed canonical inputs alongside the existing snapshot
+  API. Its separate
+  [foundation CI](https://github.com/prasanna-dev-codes/t1d-ai-management/actions/runs/48134186846)
+  passed. Expanded Milestone D delivery and context still need a joint
+  eligibility mapping before Phase 05 consumes those records. Current
+  retrieval continues to use the V1 canonical meal, CGM, insulin and activity
+  kinds. This Phase 05 branch makes no migration or API contract changes.
