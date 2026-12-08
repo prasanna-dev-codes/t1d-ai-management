@@ -29,14 +29,18 @@ from t1d_api.contracts import Role
 from t1d_api.data.errors import DataError
 from t1d_api.data.service import audit, failure_audit
 from t1d_api.db.session import Database, Scope, authorize
+from t1d_api.memory_extension_store import extension_membership, read_extensions, verify_extensions
 from t1d_api.memory_snapshots import (
     MemorySnapshot,
+    MemorySnapshotV2,
     RankingInputs,
+    StoredMemorySnapshot,
     committed_cutoff,
     load_snapshot,
     result_digest,
     save_snapshot,
     verify_sources,
+    with_extensions,
 )
 from t1d_api.memory_store import (
     canonical_events,
@@ -326,10 +330,11 @@ class MemoryService:
                 query = RetrievalRequest(input_cutoff=cutoff, **request.model_dump())
                 events = canonical_events(session, scope, cutoff)
                 inputs = self.ranking_inputs(session, scope, query, events)
+                extensions = read_extensions(session, scope, cutoff)
             self.verify_scores(inputs)
             identity = uuid4()
             result = self.rank_result(inputs, identity, correlation)
-            snapshot = MemorySnapshot(
+            core = MemorySnapshot(
                 id=identity,
                 study_id=scope.study_id,
                 patient_id=scope.patient_id,
@@ -342,6 +347,16 @@ class MemoryService:
                 source_revision_ids=sorted(event.id for event in events),
                 inputs=inputs,
             )
+            refs, membership = extension_membership(result, scope, extensions)
+            snapshot: StoredMemorySnapshot = core
+            if refs:
+                result = with_extensions(result, membership)
+                snapshot = MemorySnapshotV2(
+                    core=core,
+                    extension_refs=refs,
+                    episode_extensions=membership,
+                    enriched_result_sha256=result_digest(result),
+                )
             with db.sessions.begin() as session:
                 self.authorize_synthetic(session, scope)
                 if canonical_events(session, scope, cutoff) != events:
@@ -352,10 +367,15 @@ class MemoryService:
                     indexed.get(episode.id) != episode for episode in inputs.candidates
                 ):
                     raise DataError(503, "MEMORY_SNAPSHOT_CHANGED")
-                verify_sources(session, scope, snapshot.source_revision_ids, fresh=True)
+                current_extensions = read_extensions(session, scope, cutoff)
+                if extension_membership(result, scope, current_extensions) != (refs, membership):
+                    raise DataError(503, "MEMORY_SNAPSHOT_CHANGED")
+                if refs:
+                    verify_extensions(session, scope, cutoff, refs, fresh=True)
+                verify_sources(session, scope, core.source_revision_ids, fresh=True)
                 principal_check(scope, principal)
                 save_snapshot(session, scope, snapshot)
-                audit(session, scope, "memory_snapshot_capture", "memory", snapshot.id, correlation)
+                audit(session, scope, "memory_snapshot_capture", "memory", core.id, correlation)
             return self.snapshot_result(snapshot, result, "capture")
 
     def replay(
@@ -365,20 +385,28 @@ class MemoryService:
             with db.sessions.begin() as session:
                 self.authorize_synthetic(session, scope)
                 snapshot = load_snapshot(session, scope, identity)
+                core = snapshot.core if isinstance(snapshot, MemorySnapshotV2) else snapshot
                 if (
-                    snapshot.definition_hash != definition_hash(DEFINITION)
-                    or snapshot.ranking_version != _RANKING_VERSION
-                    or snapshot.embedding_version
-                    != (None if snapshot.inputs.vectors is None else EMBEDDING_VERSION)
+                    core.definition_hash != definition_hash(DEFINITION)
+                    or core.ranking_version != _RANKING_VERSION
+                    or core.embedding_version
+                    != (None if core.inputs.vectors is None else EMBEDDING_VERSION)
                 ):
                     raise DataError(503, "MEMORY_SNAPSHOT_UNAVAILABLE")
-                result = self.rank_result(snapshot.inputs, identity, correlation)
-                if result_digest(result) != snapshot.result_sha256:
+                result = self.rank_result(core.inputs, identity, correlation)
+                if result_digest(result) != core.result_sha256:
                     raise DataError(503, "MEMORY_SNAPSHOT_UNAVAILABLE")
-                verify_sources(session, scope, snapshot.source_revision_ids, fresh=False)
+                if isinstance(snapshot, MemorySnapshotV2):
+                    verify_extensions(
+                        session, scope, core.captured_at, snapshot.extension_refs, fresh=False
+                    )
+                    result = with_extensions(result, snapshot.episode_extensions)
+                    if result_digest(result) != snapshot.enriched_result_sha256:
+                        raise DataError(503, "MEMORY_SNAPSHOT_UNAVAILABLE")
+                verify_sources(session, scope, core.source_revision_ids, fresh=False)
                 principal_check(scope, principal)
                 unexpired = session.execute(
-                    text("SELECT clock_timestamp()<:expires"), {"expires": snapshot.expires_at}
+                    text("SELECT clock_timestamp()<:expires"), {"expires": core.expires_at}
                 ).scalar_one()
                 if not unexpired:
                     raise DataError(404, "MEMORY_SNAPSHOT_UNAVAILABLE")
@@ -397,14 +425,17 @@ class MemoryService:
 
     @staticmethod
     def snapshot_result(
-        snapshot: MemorySnapshot, result: RetrievalResult, operation: Literal["capture", "replay"]
+        snapshot: StoredMemorySnapshot,
+        result: RetrievalResult,
+        operation: Literal["capture", "replay"],
     ) -> SnapshotRetrievalResult:
+        core = snapshot.core if isinstance(snapshot, MemorySnapshotV2) else snapshot
         return SnapshotRetrievalResult(
             operation=operation,
-            snapshot_id=snapshot.id,
+            snapshot_id=core.id,
             snapshot_sha256=snapshot.digest(),
-            anchor_meal_revision_id=snapshot.inputs.query.anchor_meal_id,
-            captured_at=snapshot.captured_at,
-            expires_at=snapshot.expires_at,
+            anchor_meal_revision_id=core.inputs.query.anchor_meal_id,
+            captured_at=core.captured_at,
+            expires_at=core.expires_at,
             result=result,
         )

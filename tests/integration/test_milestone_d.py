@@ -368,6 +368,156 @@ def test_milestone_d_confirmed_meal_and_import_feed_memory_snapshot(case: Case) 
         assert episode["response"]["samples"] == 25
         assert episode["response"]["observed_span_fraction"] == 1.0
         assert episode["response"]["maximum_gap_minutes"] == 5.0
+        verify_bound_extension_replay(
+            case, client, base, memory, headers, catalogue["product"]["id"], snapshot, start
+        )
+
+
+def verify_bound_extension_replay(
+    case: Case,
+    client: TestClient,
+    base: str,
+    memory: str,
+    headers: dict[str, str],
+    product: str,
+    legacy: dict[str, Any],
+    start: datetime,
+) -> None:
+    with case.admin.begin() as connection:
+        connection.execute(
+            text(
+                "INSERT INTO data_sources (study_id,source_ref,source_version,source_type,"
+                "approved,license_reference) VALUES (:study,'synthetic:fixture','2','synthetic',"
+                "true,'synthetic-qualification')"
+            ),
+            {"study": case.scope.study_id},
+        )
+    snapshot_route = f"{memory}/snapshots"
+    query = {"anchor_meal_id": legacy["anchor_meal_revision_id"]}
+    event_time = (start + timedelta(minutes=30)).isoformat()
+    insulin = {
+        "identity": "phase05-delivery",
+        "event_kind": "reported_actual",
+        "product_revision": product,
+        "event_time": event_time,
+        "source": "synthetic:fixture",
+        "source_version": "2",
+        "missing_reason": "unknown",
+    }
+    unavailable = client.post(
+        f"{base}/records/delivery",
+        headers=headers | {"Idempotency-Key": "unregistered-version"},
+        json=insulin | {"source_version": "not-registered"},
+    )
+    assert unavailable.status_code == 422
+    delivered = client.post(
+        f"{base}/records/delivery", headers=headers | {"Idempotency-Key": "known"}, json=insulin
+    )
+    assert delivered.status_code == 201, delivered.text
+    unlinked = client.post(
+        f"{base}/records/delivery",
+        headers=headers | {"Idempotency-Key": "unlinked"},
+        json=insulin | {"identity": "unlinked-delivery", "source_version": None},
+    )
+    assert unlinked.status_code == 201, unlinked.text
+    sleep = {
+        "identity": "phase05-sleep",
+        "context_kind": "sleep",
+        "started_at": event_time,
+        "completion": "partial",
+        "source": "synthetic:fixture",
+        "source_version": "2",
+    }
+    context = client.post(
+        f"{base}/records/context",
+        headers=headers | {"Idempotency-Key": "sleep"},
+        json=sleep,
+    )
+    assert context.status_code == 201, context.text
+    delivery_id = delivered.json()["id"]
+    context_id = context.json()["id"]
+
+    capture = client.post(snapshot_route, headers=headers, json=query)
+    assert capture.status_code == 200, capture.text
+    saved = capture.json()
+    added = {delivery_id, context_id}
+    assert added <= set(saved["result"]["episodes"][0]["source_revision_refs"])
+    assert unlinked.json()["id"] not in saved["result"]["episodes"][0]["source_revision_refs"]
+    with case.admin.connect() as connection:
+        manifest = connection.execute(
+            text("SELECT manifest FROM memory_retrieval_snapshots WHERE id=:id"),
+            {"id": saved["snapshot_id"]},
+        ).scalar_one()
+    assert manifest["version"] == "memory-snapshot-v2"
+    assert {entry["revision_id"] for entry in manifest["extension_refs"]} == added
+    assert {entry["source_version"] for entry in manifest["extension_refs"]} == {"2"}
+    assert {entry["classification"] for entry in manifest["extension_refs"]} == {
+        "delivered",
+        "patient_context",
+    }
+
+    corrected = client.post(
+        f"{base}/records/context",
+        headers=headers | {"Idempotency-Key": "unlinked-correction"},
+        json=sleep | {"predecessor": context_id, "source_version": None},
+    )
+    assert corrected.status_code == 201, corrected.text
+    legacy_replay = client.post(f"{snapshot_route}/{legacy['snapshot_id']}/replay", headers=headers)
+    assert legacy_replay.status_code == 200, legacy_replay.text
+    assert legacy_replay.json()["snapshot_sha256"] == legacy["snapshot_sha256"]
+    assert legacy_replay.json()["result"]["episodes"] == legacy["result"]["episodes"]
+    replay_url = f"{snapshot_route}/{saved['snapshot_id']}/replay"
+    replay = client.post(replay_url, headers=headers)
+    assert replay.status_code == 200, replay.text
+    assert replay.json()["snapshot_sha256"] == saved["snapshot_sha256"]
+    assert replay.json()["result"]["episodes"] == saved["result"]["episodes"]
+    fresh = client.post(snapshot_route, headers=headers, json=query)
+    assert fresh.status_code == 200, fresh.text
+    fresh_refs = set(fresh.json()["result"]["episodes"][0]["source_revision_refs"])
+    assert delivery_id in fresh_refs
+    assert {context_id, corrected.json()["id"]}.isdisjoint(fresh_refs)
+    foreign_replay = replay_url.replace(str(case.scope.patient_id), str(case.foreign_patient))
+    assert client.post(foreign_replay, headers=headers).status_code == 404
+
+    with case.admin.begin() as connection:
+        connection.execute(text("REVOKE INSERT ON audit_events FROM t1d_runtime"))
+    try:
+        assert client.post(replay_url, headers=headers).status_code == 503
+    finally:
+        with case.admin.begin() as connection:
+            connection.execute(text("GRANT INSERT ON audit_events TO t1d_runtime"))
+
+    fresh_id = fresh.json()["snapshot_id"]
+    with case.admin.begin() as connection:
+        connection.execute(
+            text("ALTER TABLE memory_retrieval_snapshots DISABLE TRIGGER immutable_memory_snapshot")
+        )
+        connection.execute(
+            text(
+                "UPDATE memory_retrieval_snapshots "
+                "SET manifest=jsonb_set(manifest,'{extension_refs,0,source_version}',"
+                "to_jsonb(CAST('1' AS text))) WHERE id=:snapshot"
+            ),
+            {"snapshot": fresh_id},
+        )
+        connection.execute(
+            text("ALTER TABLE memory_retrieval_snapshots ENABLE TRIGGER immutable_memory_snapshot")
+        )
+    assert client.post(f"{snapshot_route}/{fresh_id}/replay", headers=headers).status_code == 503
+
+    with case.admin.begin() as connection:
+        connection.execute(
+            text(
+                "UPDATE data_sources SET approved=false WHERE study_id=:study "
+                "AND source_ref='synthetic:fixture' AND source_version='2'"
+            ),
+            {"study": case.scope.study_id},
+        )
+    assert client.post(replay_url, headers=headers).status_code == 503
+    assert (
+        client.post(f"{snapshot_route}/{legacy['snapshot_id']}/replay", headers=headers).status_code
+        == 200
+    )
 
 
 def test_profile_independent_clinician_and_reference_withdrawal(case: Case) -> None:

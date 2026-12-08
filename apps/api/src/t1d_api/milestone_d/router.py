@@ -72,6 +72,17 @@ def table_for(kind: str) -> Table:
 
 
 def validate_links(session: Session, scope: Scope, principal: Principal, body: Payload) -> None:
+    if isinstance(body, (DeliveryInput, ContextInput)) and body.source_version is not None:
+        approved = session.execute(
+            text(
+                "SELECT EXISTS (SELECT 1 FROM data_sources WHERE study_id=:study "
+                "AND source_ref=:source AND source_version=:version "
+                "AND source_type='synthetic' AND approved)"
+            ),
+            {"study": scope.study_id, "source": body.source, "version": body.source_version},
+        ).scalar_one()
+        if not approved:
+            raise DataError(422, "SOURCE_UNAVAILABLE")
     if (
         isinstance(body, FoodInput)
         and body.review == "approved"
@@ -167,7 +178,8 @@ def save_record(
         # Omit only new optional fields with no evidence to retain old request digests.
         optional = {
             "product": ("available_until",),
-            "context": ("source_recorded_at", "missing_reason"),
+            "delivery": ("source_version",),
+            "context": ("source_recorded_at", "missing_reason", "source_version"),
         }
         for field in optional.get(kind, ()):
             if payload.get(field) is None:
