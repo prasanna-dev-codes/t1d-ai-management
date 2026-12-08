@@ -60,6 +60,13 @@ try {
     await page.getByText("carbohydrate_g: 45.000", { exact: true }).waitFor();
     await click("Confirm reviewed meal");
     await page.getByText(/Confirmed meal · r2/).waitFor();
+    await click("Refresh evidence index");
+    await page.getByText("Historical meal index refreshed.", { exact: true }).waitFor();
+    await click("Capture for last confirmed meal");
+    await page.getByText(/Captured snapshot ·/).waitFor();
+    await page.getByText("No eligible historical meal evidence.", { exact: true }).waitFor();
+    await click("Replay saved evidence");
+    await page.getByText(/Replayed snapshot ·/).waitFor();
     await page.getByLabel("Verified product").selectOption(config.product.id);
     await click("Record event");
     await page.getByText(/reported_actual · r1/).waitFor();

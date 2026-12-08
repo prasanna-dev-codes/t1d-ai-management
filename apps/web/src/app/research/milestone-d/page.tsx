@@ -10,6 +10,9 @@ export default function MilestoneDPage() {
     <Link href="/research/authorized" className="text-sm text-teal-800 underline">V1 authorized history</Link>
     <h1 className="mt-5 text-3xl font-semibold">Milestone D research workspace</h1>
     <p className="mt-3 text-slate-600">Connected synthetic research workflow. Use authorized synthetic study records only.</p>
-    <MilestoneDWorkspace enableMealVision={process.env.T1D_ENABLE_VISION_CANDIDATE_UI === "1"} />
+    <MilestoneDWorkspace
+      enableMealVision={process.env.T1D_ENABLE_VISION_CANDIDATE_UI === "1"}
+      enableMealMemory={process.env.T1D_ENABLE_MEAL_MEMORY_UI === "1"}
+    />
   </main>;
 }

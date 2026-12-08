@@ -1,8 +1,9 @@
 "use client";
 
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import type { ImportPreview, MealCalculation, MeasuredMeal, StoredRevision } from "@t1d/shared-contracts";
+import type { ImportPreview, MealCalculation, MeasuredMeal, SnapshotRetrievalResult, StoredRevision } from "@t1d/shared-contracts";
 import { milestoneD, type RecordKind } from "@/lib/milestone-d";
+import { researchMemory } from "@/lib/research-memory";
 import { VisionTester } from "./vision-tester";
 import { HistoricalGlucoseChart } from "./historical-glucose-chart";
 import { loadScopedHistory, type ScopedHistory } from "@/lib/research-history";
@@ -22,7 +23,10 @@ function latest(rows: StoredRevision[]) {
   return rows.filter(row => !rows.some(other => other.identity === row.identity && other.revision > row.revision));
 }
 
-export function MilestoneDWorkspace({ enableMealVision = false }: { enableMealVision?: boolean }) {
+export function MilestoneDWorkspace({ enableMealVision = false, enableMealMemory = false }: {
+  enableMealVision?: boolean;
+  enableMealMemory?: boolean;
+}) {
   const access = useRef<Access | null>(null);
   const operation = useRef<AbortController | null>(null);
   const [catalogue, setCatalogue] = useState<Catalogues>(emptyCatalogues);
@@ -36,6 +40,7 @@ export function MilestoneDWorkspace({ enableMealVision = false }: { enableMealVi
   const [search, setSearch] = useState("");
   const [meal, setMeal] = useState<{ request: MeasuredMeal; totals: MealCalculation; key: string }>();
   const [recentMeal, setRecentMeal] = useState<{ request: MeasuredMeal; id: string }>();
+  const [memory, setMemory] = useState<SnapshotRetrievalResult>();
   const [error, setError] = useState("");
   const [status, setStatus] = useState("");
   const [busy, setBusy] = useState(false);
@@ -44,7 +49,7 @@ export function MilestoneDWorkspace({ enableMealVision = false }: { enableMealVi
   function reset() {
     operation.current?.abort();
     access.current = null;
-    setVisionSession(undefined);
+    setVisionSession(undefined); setMemory(undefined);
     setCatalogue(emptyCatalogues); setHistory(undefined); setImports([]); setImportPreview(undefined);
     setMeal(undefined); setRecentMeal(undefined); setLines([emptyLine()]); setSearch(""); setSelected([]);
     setStatus(""); setError(""); setBusy(false);
@@ -77,11 +82,12 @@ export function MilestoneDWorkspace({ enableMealVision = false }: { enableMealVi
       await task(session, active.signal);
     } catch (failure) {
       if (!active.signal.aborted) {
-        setVisionSession(undefined);
+        setVisionSession(undefined); setMemory(undefined);
         setCatalogue(emptyCatalogues); setHistory(undefined); setImports([]);
         setImportPreview(undefined); setMeal(undefined); setRecentMeal(undefined);
         setError(failure instanceof Error && [
           "Authorization is required.", "Research scope or feature is unavailable.",
+          "Historical meal evidence is unavailable.",
           "Conflicting data or stale revision. Reload and review.",
           "The submitted information is invalid or incomplete.",
           "Enter valid study, patient and authorization.", "Choose a synthetic CSV of at most 64 kB.",
@@ -235,6 +241,40 @@ export function MilestoneDWorkspace({ enableMealVision = false }: { enableMealVi
           })}>Confirm reviewed meal</button>
         </div>}
       </section>
+      {enableMealMemory && <section className="space-y-3">
+        <h2 className="text-xl font-semibold">Historical meal evidence</h2>
+        <p>Observed responses from similar past meals are research evidence. They do not predict the response to this meal.</p>
+        <button type="button" className={button} onClick={() => void run(async (session, signal) => {
+          await researchMemory(session, session.bearer, signal).rebuild();
+          if (!signal.aborted) setStatus("Historical meal index refreshed.");
+        })}>Refresh evidence index</button>
+        <button type="button" className={button} disabled={!recentMeal} onClick={() => {
+          if (!recentMeal) return;
+          const anchor = recentMeal.id;
+          setMemory(undefined);
+          void run(async (session, signal) => {
+            const result = await researchMemory(session, session.bearer, signal).capture(anchor);
+            if (!signal.aborted) setMemory(result);
+          });
+        }}>Capture for last confirmed meal</button>
+        {memory && <div className="space-y-2">
+          <p>{memory.operation === "capture" ? "Captured snapshot" : "Replayed snapshot"} · {memory.snapshot_id}</p>
+          <p>Capture time {memory.captured_at} · expires {memory.expires_at}</p>
+          {memory.result.status === "abstained" && <p>No eligible historical meal evidence.</p>}
+          <ul>{memory.result.episodes.map(episode => <li key={episode.episode_id}>
+            {episode.event_time} · observed {episode.response.first} to {episode.response.last} mg/dL
+            {" "}· source revisions {episode.source_revision_refs.length}
+          </li>)}</ul>
+          <button type="button" className={button} onClick={() => {
+            const id = memory.snapshot_id;
+            setMemory(undefined);
+            void run(async (session, signal) => {
+              const result = await researchMemory(session, session.bearer, signal).replay(id);
+              if (!signal.aborted) setMemory(result);
+            });
+          }}>Replay saved evidence</button>
+        </div>}
+      </section>}
       <section className="space-y-3">
         <h2 className="text-xl font-semibold">Insulin event history</h2>
         <form className="grid gap-3 sm:grid-cols-3" onSubmit={event => {

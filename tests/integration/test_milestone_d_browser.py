@@ -47,6 +47,7 @@ def test_milestone_d_browser(case: Case, tmp_path: Path) -> None:
         Settings(environment="test", enable_milestone_d=True, cors_origins=[origin]),
         database=case.database,
         vision_candidate=candidate,
+        enable_synthetic_memory=True,
     )
 
     class Auth:
@@ -88,6 +89,7 @@ def test_milestone_d_browser(case: Case, tmp_path: Path) -> None:
                     NEXT_PUBLIC_API_BASE_URL=api,
                     NEXT_TELEMETRY_DISABLED="1",
                     T1D_ENABLE_MILESTONE_D_UI="1",
+                    T1D_ENABLE_MEAL_MEMORY_UI="1",
                     T1D_ENABLE_VISION_CANDIDATE_UI="1" if candidate is not None else "0",
                 ),
             )
@@ -120,7 +122,11 @@ def test_milestone_d_browser(case: Case, tmp_path: Path) -> None:
                     timeout=100,
                 )
                 with case.admin.connect() as connection:
-                    for table, count in (("cgm_readings", 1), ("meals", 2)):
+                    for table, count in (
+                        ("cgm_readings", 1),
+                        ("meals", 2),
+                        ("memory_retrieval_snapshots", 1),
+                    ):
                         assert (
                             connection.execute(text(f"SELECT count(*) FROM {table}")).scalar_one()
                             == count
