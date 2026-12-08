@@ -863,7 +863,7 @@ def test_optional_context_evidence_preserves_legacy_record_retry(case: Case) -> 
     }
     legacy = ContextInput.model_validate(body).model_dump(
         mode="json",
-        exclude={"source_recorded_at", "missing_reason"},
+        exclude={"source_recorded_at", "missing_reason", "source_version"},
     )
     with case.database.sessions.begin() as session:
         check_scope(session, case.scope, case.principal, write=True)
