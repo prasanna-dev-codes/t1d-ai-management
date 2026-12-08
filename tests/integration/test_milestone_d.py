@@ -1,6 +1,6 @@
 """Actual persisted expanded application records using one disposable patient scope."""
 
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from typing import Any
 from uuid import uuid4
 
@@ -284,6 +284,90 @@ def test_milestone_d_persisted_workflow(case: Case) -> None:
                 )
             )
         assert client.get(f"{base}/records/food", headers=headers).status_code == 404
+
+
+def test_milestone_d_confirmed_meal_and_import_feed_memory_snapshot(case: Case) -> None:
+    class Auth:
+        async def authenticate(self, request: object) -> Principal:
+            return case.principal
+
+    app = create_app(
+        Settings(environment="test", enable_milestone_d=True),
+        enable_synthetic_memory=True,
+        database=case.database,
+    )
+    app.dependency_overrides[get_authenticator] = Auth
+    base = f"/api/v2/patients/{case.scope.patient_id}/milestone-d"
+    memory = f"/api/v1/patients/{case.scope.patient_id}/memory"
+    headers = {"X-Study-ID": str(case.scope.study_id)}
+    start = datetime.fromisoformat(NOW)
+    with TestClient(app) as client:
+        catalogue = seed_catalogue(client, base, headers)
+        food, reference = catalogue["foods"][0]
+        meal_ids = []
+        for offset in (0, 4, 8):
+            when = (start + timedelta(hours=offset)).isoformat()
+            confirmation = client.post(
+                f"{base}/meals/confirm",
+                headers=headers | {"Idempotency-Key": f"memory-meal-{offset}"},
+                json={
+                    "identity": f"memory-meal-{offset}",
+                    "event_time": when,
+                    "recorded_at": when,
+                    "reviewed": True,
+                    "components": [
+                        {
+                            "food_revision": food["id"],
+                            "reference_revision": reference["id"],
+                            "grams": "100",
+                            "measured_at": when,
+                            "source": "synthetic:scale",
+                        }
+                    ],
+                },
+            )
+            assert confirmation.status_code == 201, confirmation.text
+            meal_ids.append(confirmation.json()["meal_ids"][0])
+
+        csv_rows = ["measured_at,recorded_at,value,unit"]
+        for offset, minutes in ((0, range(0, 121, 5)), (4, range(0, 16, 15))):
+            for minute in minutes:
+                at = (start + timedelta(hours=offset, minutes=minute)).isoformat()
+                csv_rows.append(f"{at},{at},{100 + minute // 5},mg/dL")
+        preview_response = client.post(
+            f"{base}/imports/preview",
+            headers=headers | {"Idempotency-Key": "memory-preview"},
+            json={"device": "synthetic-meter", "csv": "\n".join(csv_rows)},
+        )
+        assert preview_response.status_code == 201, preview_response.text
+        preview = preview_response.json()
+        assert [row["status"] for row in preview["rows"]] == ["accepted"] * 27
+        receipt = client.post(
+            f"{base}/imports/commit",
+            headers=headers | {"Idempotency-Key": "memory-commit"},
+            json={
+                "preview_id": preview["id"],
+                "sha256": preview["sha256"],
+                "accepted_rows": list(range(1, 28)),
+            },
+        )
+        assert receipt.status_code == 201, receipt.text
+        assert receipt.json()["accepted"] == 27
+        assert client.post(f"{memory}/rebuild", headers=headers, json={}).status_code == 200
+        captured = client.post(
+            f"{memory}/snapshots", headers=headers, json={"anchor_meal_id": meal_ids[-1]}
+        )
+        assert captured.status_code == 200, captured.text
+        snapshot = captured.json()
+        assert snapshot["anchor_meal_revision_id"] == meal_ids[-1]
+        assert snapshot["result"]["status"] == "evidence"
+        [episode] = snapshot["result"]["episodes"]
+        assert episode["anchor_meal_id"] == meal_ids[0]
+        assert meal_ids[0] in episode["source_revision_refs"]
+        assert len(episode["source_revision_refs"]) == 26
+        assert episode["response"]["samples"] == 25
+        assert episode["response"]["observed_span_fraction"] == 1.0
+        assert episode["response"]["maximum_gap_minutes"] == 5.0
 
 
 def test_profile_independent_clinician_and_reference_withdrawal(case: Case) -> None:
