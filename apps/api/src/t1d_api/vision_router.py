@@ -2,10 +2,11 @@
 
 import asyncio
 import threading
-from typing import Annotated, Protocol
+from typing import Annotated, Protocol, cast
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, Header, Query, Request
+from t1d_vision.candidate import CandidateResult, CandidateRuntime, CandidateStatus
 from t1d_vision.contracts import Task, VisionAvailability, VisionFault, VisionResult
 from t1d_vision.images import MAX_BYTES
 
@@ -22,30 +23,32 @@ class VisionProvider(Protocol):
 
 
 router = APIRouter(prefix="/api/v1/patients/{patient_id}/vision")
+candidate_router = APIRouter(prefix="/api/v2/patients/{patient_id}/vision-candidate")
 PrincipalDep = Annotated[Principal, Depends(require_principal)]
 Study = Annotated[UUID, Header(alias="X-Study-ID")]
 
 
-def resources(request: Request) -> tuple[VisionAccess, VisionProvider, threading.BoundedSemaphore]:
-    return (
-        VisionAccess(request.app.state.database),
-        request.app.state.vision_provider,
-        request.app.state.vision_admission,
-    )
+def resources(request: Request) -> tuple[VisionAccess, threading.BoundedSemaphore]:
+    return VisionAccess(request.app.state.database), request.app.state.vision_admission
 
 
-@router.get("/model", response_model=VisionAvailability)
-async def status(
-    request: Request, patient_id: UUID, study: Study, principal: PrincipalDep
-) -> VisionAvailability:
-    access, provider, admission = resources(request)
+async def _status(
+    request: Request,
+    patient_id: UUID,
+    study: UUID,
+    principal: Principal,
+    provider: VisionProvider | CandidateRuntime,
+) -> VisionAvailability | CandidateStatus:
+    access, admission = resources(request)
     scope = Scope(principal.subject_id, study, patient_id)
     cid = request.state.correlation_id
     await asyncio.to_thread(access.check, scope, principal, False, cid)
     if not admission.acquire(blocking=False):
         raise VisionFault(503, "VISION_BUSY")
     try:
-        result = await asyncio.to_thread(provider.status)
+        result = cast(
+            VisionAvailability | CandidateStatus, await asyncio.to_thread(provider.status)
+        )
         await asyncio.to_thread(
             access.record,
             scope,
@@ -54,7 +57,7 @@ async def status(
             cid,
             "vision_model_status",
             result.model.model_id if result.model else None,
-            result.reason_code,
+            "MODEL_READY" if result.available else "MODEL_UNAVAILABLE",
             result.model.model_id if result.model else None,
         )
         return result
@@ -62,15 +65,15 @@ async def status(
         admission.release()
 
 
-@router.post("/analyses", response_model=VisionResult)
-async def analyze(
+async def _analyze(
     request: Request,
     patient_id: UUID,
-    study: Study,
-    principal: PrincipalDep,
-    task: Annotated[Task, Query()] = "single_label_classification",
-) -> VisionResult:
-    access, provider, admission = resources(request)
+    study: UUID,
+    principal: Principal,
+    task: Task,
+    provider: VisionProvider | CandidateRuntime,
+) -> VisionResult | CandidateResult:
+    access, admission = resources(request)
     scope = Scope(principal.subject_id, study, patient_id)
     cid = request.state.correlation_id
     await asyncio.to_thread(access.check, scope, principal, True, cid)
@@ -106,7 +109,7 @@ async def analyze(
             asyncio.to_thread(provider.analyze, bytes(body), mime, task, cancel)
         )
         try:
-            result = await asyncio.shield(work)
+            result = cast(VisionResult | CandidateResult, await asyncio.shield(work))
         except asyncio.CancelledError:
             cancel.set()
             try:
@@ -134,3 +137,59 @@ async def analyze(
     finally:
         cancel.set()
         admission.release()
+
+
+@router.get("/model", response_model=VisionAvailability)
+async def status(
+    request: Request, patient_id: UUID, study: Study, principal: PrincipalDep
+) -> VisionAvailability:
+    return cast(
+        VisionAvailability,
+        await _status(request, patient_id, study, principal, request.app.state.vision_provider),
+    )
+
+
+@router.post("/analyses", response_model=VisionResult)
+async def analyze(
+    request: Request,
+    patient_id: UUID,
+    study: Study,
+    principal: PrincipalDep,
+    task: Annotated[Task, Query()] = "single_label_classification",
+) -> VisionResult:
+    return cast(
+        VisionResult,
+        await _analyze(
+            request, patient_id, study, principal, task, request.app.state.vision_provider
+        ),
+    )
+
+
+@candidate_router.get("/model", response_model=CandidateStatus)
+async def candidate_status(
+    request: Request, patient_id: UUID, study: Study, principal: PrincipalDep
+) -> CandidateStatus:
+    return cast(
+        CandidateStatus,
+        await _status(request, patient_id, study, principal, request.app.state.vision_candidate),
+    )
+
+
+@candidate_router.post("/analyses", response_model=CandidateResult)
+async def candidate_analyze(
+    request: Request,
+    patient_id: UUID,
+    study: Study,
+    principal: PrincipalDep,
+) -> CandidateResult:
+    return cast(
+        CandidateResult,
+        await _analyze(
+            request,
+            patient_id,
+            study,
+            principal,
+            "single_label_classification",
+            request.app.state.vision_candidate,
+        ),
+    )

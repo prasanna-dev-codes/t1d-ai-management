@@ -14,6 +14,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException as StarletteHTTPException
 from starlette.responses import Response
+from t1d_vision.candidate import CandidateRuntime
 from t1d_vision.contracts import VisionFault
 from t1d_vision.runtime import VisionRuntime
 
@@ -33,7 +34,7 @@ from t1d_api.data.service import failure_audit
 from t1d_api.db.session import Database
 from t1d_api.observability import request_logger
 from t1d_api.readiness import Runtime
-from t1d_api.vision_router import VisionProvider
+from t1d_api.vision_router import VisionProvider, candidate_router
 from t1d_api.vision_router import router as vision_router
 
 
@@ -61,8 +62,11 @@ def create_app(
     runtime: Runtime | None = None,
     database: Database | None = None,
     vision_provider: VisionProvider | None = None,
+    vision_candidate: CandidateRuntime | None = None,
 ) -> FastAPI:
     config = settings if settings is not None else Settings()
+    if vision_candidate is not None and config.environment != "test":
+        raise ValueError("Vision candidate requires an isolated test app")
     state = runtime if runtime is not None else Runtime()
     db = (
         database
@@ -281,4 +285,7 @@ def create_app(
     app.include_router(router)
     app.include_router(data_router)
     app.include_router(vision_router)
+    if vision_candidate is not None:
+        app.state.vision_candidate = vision_candidate
+        app.include_router(candidate_router)
     return app

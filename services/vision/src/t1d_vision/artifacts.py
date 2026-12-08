@@ -79,6 +79,40 @@ def child_path(root: Path, name: str, maximum: int) -> Path:
     return path
 
 
+def validate_fixed_graph(model: onnx.ModelProto, class_count: int) -> None:
+    tensors = list(model.graph.initializer)
+    for sparse in model.graph.sparse_initializer:
+        tensors.extend([sparse.values, sparse.indices])
+    for node in model.graph.node:
+        for attribute in node.attribute:
+            if attribute.type in {onnx.AttributeProto.GRAPH, onnx.AttributeProto.GRAPHS}:
+                raise ValueError("Nested control-flow graphs forbidden")
+            if attribute.type == onnx.AttributeProto.TENSOR:
+                tensors.append(attribute.t)
+            tensors.extend(attribute.tensors)
+            if attribute.type == onnx.AttributeProto.SPARSE_TENSOR:
+                tensors.extend([attribute.sparse_tensor.values, attribute.sparse_tensor.indices])
+            for sparse in attribute.sparse_tensors:
+                tensors.extend([sparse.values, sparse.indices])
+    for initializer in tensors:
+        if initializer.data_location == onnx.TensorProto.EXTERNAL or initializer.external_data:
+            raise ValueError("External tensor data forbidden")
+    if model.functions or any(node.domain not in {"", "ai.onnx"} for node in model.graph.node):
+        raise ValueError("Custom graph functions forbidden")
+    onnx.checker.check_model(model, full_check=True)
+    if len(model.graph.input) != 1 or len(model.graph.output) != 1:
+        raise ValueError("Unexpected graph interface")
+    dims = [d.dim_value for d in model.graph.input[0].type.tensor_type.shape.dim]
+    out = [d.dim_value for d in model.graph.output[0].type.tensor_type.shape.dim]
+    if (
+        dims != [1, 3, 224, 224]
+        or out != [1, class_count]
+        or model.graph.input[0].type.tensor_type.elem_type != onnx.TensorProto.FLOAT
+        or model.graph.output[0].type.tensor_type.elem_type != onnx.TensorProto.FLOAT
+    ):
+        raise ValueError("Graph shape/type incompatible")
+
+
 def load_artifact(root: Path, serving: bool = True) -> tuple[ArtifactManifest, Path]:
     try:
         manifest = ArtifactManifest.model_validate(
@@ -113,40 +147,9 @@ def load_artifact(root: Path, serving: bool = True) -> tuple[ArtifactManifest, P
             or report.get("rights_approved") is not True
         ):
             raise ValueError("No eligible held-out evaluation")
-        model = onnx.load_model(graph, load_external_data=False)
-        tensors = list(model.graph.initializer)
-        for sparse in model.graph.sparse_initializer:
-            tensors.extend([sparse.values, sparse.indices])
-        for node in model.graph.node:
-            for attribute in node.attribute:
-                if attribute.type in {onnx.AttributeProto.GRAPH, onnx.AttributeProto.GRAPHS}:
-                    raise ValueError("Nested control-flow graphs forbidden")
-                if attribute.type == onnx.AttributeProto.TENSOR:
-                    tensors.append(attribute.t)
-                tensors.extend(attribute.tensors)
-                if attribute.type == onnx.AttributeProto.SPARSE_TENSOR:
-                    tensors.extend(
-                        [attribute.sparse_tensor.values, attribute.sparse_tensor.indices]
-                    )
-                for sparse in attribute.sparse_tensors:
-                    tensors.extend([sparse.values, sparse.indices])
-        for initializer in tensors:
-            if initializer.data_location == onnx.TensorProto.EXTERNAL or initializer.external_data:
-                raise ValueError("External tensor data forbidden")
-        if model.functions or any(node.domain not in {"", "ai.onnx"} for node in model.graph.node):
-            raise ValueError("Custom graph functions forbidden")
-        onnx.checker.check_model(model, full_check=True)
-        if len(model.graph.input) != 1 or len(model.graph.output) != 1:
-            raise ValueError("Unexpected graph interface")
-        dims = [d.dim_value for d in model.graph.input[0].type.tensor_type.shape.dim]
-        out = [d.dim_value for d in model.graph.output[0].type.tensor_type.shape.dim]
-        if (
-            dims != [1, 3, 224, 224]
-            or out != [1, len(manifest.classes)]
-            or model.graph.input[0].type.tensor_type.elem_type != onnx.TensorProto.FLOAT
-            or model.graph.output[0].type.tensor_type.elem_type != onnx.TensorProto.FLOAT
-        ):
-            raise ValueError("Graph shape/type incompatible")
+        validate_fixed_graph(
+            onnx.load_model(graph, load_external_data=False), len(manifest.classes)
+        )
         return manifest, graph
     except (
         OSError,
