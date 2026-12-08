@@ -28,11 +28,19 @@ MAX_EVENTS_PER_KIND = 5000
 MAX_EPISODES = 1000
 
 
-def canonical_events(session: Session, scope: Scope, cutoff: datetime) -> list[Event]:
+def canonical_events(
+    session: Session,
+    scope: Scope,
+    cutoff: datetime,
+    *,
+    include_quarantined: bool = False,
+) -> list[Event]:
     output = []
     kinds: list[Kind] = ["meal", "cgm", "insulin", "activity"]
     for kind in kinds:
-        rows = EventRepository(session, scope).history(kind, cutoff, MAX_EVENTS_PER_KIND, None)
+        rows = EventRepository(session, scope).history(
+            kind, cutoff, MAX_EVENTS_PER_KIND, None, include_quarantined=include_quarantined
+        )
         if len(rows) > MAX_EVENTS_PER_KIND:
             raise DataError(503, "MEMORY_HISTORY_LIMIT")
         # Fixed-size batches avoid two SQL round trips for every CGM sample.
