@@ -54,7 +54,7 @@ class DeliveryInput(RevisionInput):
     unit: Literal["U", "U/hour"] | None = None
     missing_reason: Literal["not_reported", "unknown"] | None = None
     source: Opaque
-    source_version: Opaque | None = None
+    source_version: Opaque | None = Field(default=None, json_schema_extra={"x-omittable": True})
     plan_revision: UUID | None = None
 
     @model_validator(mode="after")
@@ -116,7 +116,7 @@ class ContextInput(RevisionInput):
     ended_at: ExplicitTime | None = None
     completion: Literal["complete", "partial", "instant"]
     source: Opaque
-    source_version: Opaque | None = None
+    source_version: Opaque | None = Field(default=None, json_schema_extra={"x-omittable": True})
     value: Nonnegative | None = None
     unit_or_scale: Opaque | None = None
     source_recorded_at: ExplicitTime | None = None

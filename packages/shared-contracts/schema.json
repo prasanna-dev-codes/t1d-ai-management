@@ -179,7 +179,8 @@
             }
           ],
           "default": null,
-          "title": "Source Version"
+          "title": "Source Version",
+          "x-omittable": true
         },
         "started_at": {
           "format": "date-time",
@@ -343,7 +344,8 @@
             }
           ],
           "default": null,
-          "title": "Source Version"
+          "title": "Source Version",
+          "x-omittable": true
         },
         "unit": {
           "anyOf": [

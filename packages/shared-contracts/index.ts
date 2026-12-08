@@ -22,7 +22,7 @@ export type ContextInput = {
   readonly ended_at: string | null;
   readonly completion: "complete" | "partial" | "instant";
   readonly source: string;
-  readonly source_version: string | null;
+  readonly source_version?: string | null;
   readonly value: string | null;
   readonly unit_or_scale: string | null;
   readonly source_recorded_at: string | null;
@@ -40,7 +40,7 @@ export type DeliveryInput = {
   readonly unit: "U" | "U/hour" | null;
   readonly missing_reason: "not_reported" | "unknown" | null;
   readonly source: string;
-  readonly source_version: string | null;
+  readonly source_version?: string | null;
   readonly plan_revision: string | null;
 };
 
