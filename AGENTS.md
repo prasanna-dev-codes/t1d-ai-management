@@ -34,7 +34,7 @@ Build a research/educational Type 1 Diabetes management and clinical decision-su
 
 ## Phase 00 foundation and authoritative references
 - Project identity: T1D AI, a research-grade AI-powered Type 1 diabetes management prototype.
-- The five tiers in `docs/architecture.md` and 12 phases in `docs/roadmap.md` are authoritative for future work. Phase 00 is documentation only; do not begin Phase 01 without user approval.
+- The five tiers in `docs/architecture-v2.md` and 12 phases in `docs/roadmap-v2.md` are the current planning baseline under the dated owner decision. The V1 documents and historical ADRs remain preserved. Phase progression requires explicit owner approval.
 - Read relevant requirements, contracts, and ADRs before changes; do not modify shared architecture without explicit approval.
 - Prefer small, modular, testable changes. Use Python type hints and Pydantic models and strict TypeScript typing when implementation begins.
 - Preserve backward compatibility with approved contracts; update documentation whenever implementation contracts change.
@@ -60,5 +60,6 @@ Build a research/educational Type 1 Diabetes management and clinical decision-su
 ## Phase completion gate
 A phase is complete only when required deliverables exist, acceptance criteria are satisfied, relevant tests or documentation checks pass, limitations are documented, and no blocking issue remains. The user must approve progression to the next phase. File creation alone does not establish completion.
 
-## Current authorized phase
-The user authorized Phase 01 on 2026-11-01, including the minimal web connectivity shell and optional local PostgreSQL/Neo4j configuration. Follow `docs/local-development.md` and the Phase 01 evidence register. This authorization does not extend to Phase 02, clinical schemas/features, production identity, clinical safety-policy changes or production deployment. Preserve all existing safety rules above.
+## Current authorization
+
+On 2026-12-07 the owner adopted the V2 architecture, requirements, roadmap and decisions D01–D05. See `docs/decisions/v2-owner-adoption-2026-12-07.md`. This task authorizes documentation adoption, protected local recovery and read-only Phase 03 readiness preparation. Prior narrowly approved Phase 03 dataset-independent scope is recorded in the Phase 03 reviews. This decision does not authorize starting application implementation, integration, dataset or weight acquisition, training, clinical simulation, clinical safety-policy changes, production identity or deployment. Future execution and phase progression require explicit authorization. All safety, privacy, research and testing restrictions above apply.
