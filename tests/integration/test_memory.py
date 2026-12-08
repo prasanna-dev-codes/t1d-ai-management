@@ -1026,3 +1026,62 @@ def test_snapshot_insert_failure_atomic_and_concurrent_capture(
     monkeypatch.setattr(memory_service, "_RANKING_VERSION", "changed-fixture")
     with pytest.raises(DataError, match="MEMORY_SNAPSHOT_UNAVAILABLE"):
         service.replay(case.scope, case.principal, captures[0].snapshot_id, uuid4())
+
+
+def test_snapshot_replay_in_fresh_process_after_rebuild(snapshot_case: Case) -> None:
+    import json
+    import sys
+
+    case = snapshot_case
+    anchors = seed(case)
+    service = MemoryService(case.database)
+    service.rebuild(case.scope, case.principal, uuid4())
+    saved = service.capture(
+        case.scope,
+        case.principal,
+        SnapshotCaptureRequest(anchor_meal_id=anchors[-1], retrieval_profile_version="vector-v1"),
+        uuid4(),
+    )
+    service.rebuild(case.scope, case.principal, uuid4())
+    code = """
+import json
+import sys
+from uuid import UUID, uuid4
+from t1d_api.auth import Principal
+from t1d_api.db.session import Database, Scope
+from t1d_api.memory_service import MemoryService
+
+details = json.load(sys.stdin)
+database = Database(details["url"])
+try:
+    scope = Scope(*(UUID(value) for value in details["scope"]))
+    result = MemoryService(database).replay(
+        scope, Principal.model_validate(details["principal"]),
+        UUID(details["snapshot"]), uuid4(),
+    )
+    print(result.model_dump_json())
+finally:
+    database.close()
+"""
+    payload = {
+        "url": case.database.engine.url.render_as_string(hide_password=False),
+        "scope": [str(case.scope.actor_id), str(case.scope.study_id), str(case.scope.patient_id)],
+        "principal": case.principal.model_dump(mode="json"),
+        "snapshot": str(saved.snapshot_id),
+    }
+    process = subprocess.run(
+        [sys.executable, "-B", "-c", code],
+        input=json.dumps(payload),
+        text=True,
+        capture_output=True,
+        timeout=20,
+        check=False,
+    )
+    assert process.returncode == 0, "Fresh process could not replay the synthetic snapshot"
+    from t1d_memory.contracts import SnapshotRetrievalResult
+
+    replay = SnapshotRetrievalResult.model_validate_json(process.stdout)
+    assert replay.snapshot_sha256 == saved.snapshot_sha256
+    assert replay.result.model_dump(exclude={"audit_reference"}) == saved.result.model_dump(
+        exclude={"audit_reference"}
+    )
