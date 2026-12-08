@@ -5,6 +5,8 @@ import re
 import subprocess
 import time
 from datetime import UTC, datetime, timedelta
+from math import ceil
+from statistics import median
 from uuid import UUID, uuid4
 
 import pytest
@@ -431,6 +433,64 @@ def test_memory_real_neo4j_projection_replay_isolation_and_outage(case: Case) ->
         graph.close()
 
 
+@pytest.mark.parametrize("profile", ["structured-v1", "vector-v1", "hybrid-v1"])
+def test_snapshot_profile_endpoint_latency(
+    case: Case, request: pytest.FixtureRequest, profile: str
+) -> None:
+    graph = None
+    if profile == "hybrid-v1":
+        uri = os.environ.get("T1D_TEST_NEO4J_URI")
+        if not uri:
+            pytest.skip("Run scripts/run_memory_tests.py for the hybrid profile")
+        graph = Neo4jIndex(uri, "neo4j", os.environ["T1D_TEST_NEO4J_PASSWORD"])
+
+    meal_count = 12
+    samples = 24
+    try:
+        anchors = seed(case, meal_count)
+        MemoryService(case.database, graph).rebuild(case.scope, case.principal, uuid4())
+        app = create_app(
+            Settings(environment="test"),
+            enable_synthetic_memory=True,
+            database=case.database,
+            memory_graph=graph,
+        )
+
+        class Auth:
+            async def authenticate(self, request: object) -> Principal:
+                return case.principal
+
+        app.dependency_overrides[get_authenticator] = Auth
+        headers = {"X-Study-ID": str(case.scope.study_id)}
+        route = f"/api/v1/patients/{case.scope.patient_id}/memory/snapshots"
+        body = {"anchor_meal_id": str(anchors[-1]), "retrieval_profile_version": profile}
+        durations = []
+        with TestClient(app) as client:
+            for _ in range(samples + 1):
+                started = time.perf_counter()
+                response = client.post(route, headers=headers, json=body)
+                durations.append((time.perf_counter() - started) * 1000)
+                assert response.status_code == 200
+                assert response.headers["Cache-Control"] == "no-store"
+                evidence = response.json()["result"]
+                assert evidence["status"] == "evidence"
+                assert evidence["retrieval_profile_version"] == profile
+                assert len(evidence["episodes"]) == 5
+    finally:
+        if graph is not None:
+            graph.close()
+
+    first, *warm = durations
+    p95 = sorted(warm)[ceil(0.95 * len(warm)) - 1]
+    reporter = request.config.pluginmanager.get_plugin("terminalreporter")
+    if reporter is not None:
+        reporter.write_line(
+            f"phase05_snapshot_latency profile={profile} history_meals={meal_count - 1} "
+            f"warm_requests={len(warm)} failures=0 abstentions=0 first_ms={first:.1f} "
+            f"warm_p50_ms={median(warm):.1f} warm_p95_ms={p95:.1f}"
+        )
+
+
 def test_memory_real_graph_service_stop_and_restore(snapshot_case: Case) -> None:
     from neo4j import GraphDatabase
     from neo4j.exceptions import ServiceUnavailable
@@ -550,7 +610,7 @@ def test_required_retrieval_audit_failure_withholds_evidence(case: Case) -> None
     assert unavailable.value.status == 503
 
 
-def test_snapshot_late_commit_replays_original_and_fresh_hides_old_revision(
+def test_snapshot_late_commit_preserves_replay_until_consent_withdrawal(
     snapshot_case: Case, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     from concurrent.futures import ThreadPoolExecutor
@@ -632,6 +692,31 @@ def test_snapshot_late_commit_replays_original_and_fresh_hides_old_revision(
     after = memory.capture(case.scope, case.principal, request, uuid4())
     assert [e.anchor_meal_id for e in after.result.episodes] == [anchors[1]]
     assert after.snapshot_id != before.snapshot_id
+
+    with Session(case.admin) as session, session.begin():
+        session.add(
+            ConsentRecord(
+                study_id=case.scope.study_id,
+                patient_id=case.scope.patient_id,
+                version=2,
+                status="revoked",
+                effective_at=datetime.now(UTC),
+                actor_id=case.scope.actor_id,
+                synthetic=True,
+            )
+        )
+    denied_release = uuid4()
+    with pytest.raises(DataError) as denied:
+        memory.replay(case.scope, case.principal, before.snapshot_id, denied_release)
+    assert denied.value.status == 404
+    with Session(case.admin) as session:
+        released = session.scalar(
+            select(AuditEvent.id).where(
+                AuditEvent.correlation_id == denied_release,
+                AuditEvent.action == "memory_snapshot_replay",
+            )
+        )
+    assert released is None
 
 
 @pytest.mark.parametrize("changed", [0, 2])

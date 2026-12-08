@@ -98,3 +98,50 @@ Only subsequent Phase 06 comparisons can establish forecast benefit. Graph food
 overlap and hashed food features are related signals, not independent clinical
 evidence. The harness provides better experiments; it does not manufacture
 independent labels, semantic understanding, external validity or higher accuracy.
+
+## Independent relevance review
+
+For the first V2 review, freeze one set of held-out queries and the eligible
+candidate pool for each. Ask two reviewers to judge the pairs separately in
+shuffled order, with profile names, rankings, scores, and future query glucose
+hidden. Show the confirmed foods, measured portions and nutrient provenance,
+and the historical CGM response summary with its coverage, gaps, and available
+context. Present missing insulin or activity as unknown.
+
+- Mark a candidate relevant when its confirmed meal composition and portions
+  make its adequately observed response useful as a comparison for the query.
+  Record the food, portion or nutrient evidence supporting the judgment.
+- Mark a candidate nonrelevant when materially different foods or portions make
+  the response a poor comparison. Do not judge relevance by whether the patient's
+  glucose happened to rise or fall by the same amount.
+- Record uncertainty and why separately. Resolve disagreements with a
+  third reviewer before exporting binary judgments. If a query still has
+  unresolved judgments, report the excluded query and reason before scoring
+  any profile. Missing labels must not become negative labels.
+
+Report initial agreement, exclusions, patient and query counts, nDCG@5 and
+paired differences versus structured retrieval. For latency, measure the
+authenticated snapshot endpoint separately for each profile against disposable
+stores. Include warm and cold runs, median and p95, history size, failed and
+abstained requests, and infrastructure details. Keep endpoint latency separate
+from the in-process benchmark above.
+
+### Synthetic endpoint benchmark
+
+```powershell
+uv run --locked --no-sync python scripts/run_memory_tests.py -k snapshot_profile_endpoint_latency
+```
+
+The integration benchmark uses the snapshot route, a scoped synthetic
+principal, and disposable PostgreSQL, pgvector, and Neo4j stores. Each profile
+uses 11 historical meals and one confirmed query meal, with 25 CGM readings per
+meal. It runs one first request after projection rebuild and 24 subsequent
+requests. The test log reports the first request and the warm median and
+nearest-rank p95. It requires valid evidence from every request and applies
+no time-based pass threshold.
+
+The endpoint measurements include application routing, serialization,
+database and graph work where applicable, and audit writes. The in-process
+test client supplies authentication and has no network hop to the application.
+Stores have already been started and seeded before the first request. These
+observations do not measure deployment, network or cold-store startup latency.
