@@ -231,9 +231,14 @@ class ProcessBudget:
                 else:
                     process.close()
             if started_feeder:
+                # The feeder owns its pipe once started. Killing the child closes
+                # the receiving end and unblocks a pending send.
                 feeder.join(timeout=0.5)
+                if feeder.is_alive():
+                    self._failed_cleanup = True
+            else:
+                outgoing.close()
             incoming.close()
-            outgoing.close()
             reader.close()
             writer.close()
             self._active.release()
