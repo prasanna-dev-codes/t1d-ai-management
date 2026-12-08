@@ -64,8 +64,9 @@ def ts_type(schema: dict[str, Any]) -> str:
         required = set(schema.get("required", []))
         fields = []
         for name, value in schema.get("properties", {}).items():
-            # Responses include defaults at serialization; emit all properties required.
-            optional = "" if name in required or "default" in value else "?"
+            # Responses include serialized defaults unless the wire field can be omitted.
+            populated = name in required or "default" in value
+            optional = "" if populated and not value.get("x-omittable") else "?"
             fields.append(f"  readonly {name}{optional}: {ts_type(value)};")
         return "{\n" + "\n".join(fields) + "\n}"
     raise ValueError(f"Unsupported schema node: {schema}")
