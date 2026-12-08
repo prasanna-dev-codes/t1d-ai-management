@@ -1,0 +1,282 @@
+"use client";
+
+import { useEffect, useRef, useState, type FormEvent } from "react";
+import type { ImportPreview, MealCalculation, MeasuredMeal, StoredRevision } from "@t1d/shared-contracts";
+import { milestoneD, type RecordKind } from "@/lib/milestone-d";
+import { HistoricalGlucoseChart } from "./historical-glucose-chart";
+import { loadScopedHistory, type ScopedHistory } from "@/lib/research-history";
+
+const field = "block w-full rounded border border-slate-400 p-2";
+const button = "rounded bg-teal-800 px-3 py-2 text-white disabled:opacity-40";
+const get = (data: FormData, name: string) => String(data.get(name) ?? "");
+const when = (value: string) => value ? new Date(value).toISOString() : new Date().toISOString();
+
+type Catalogues = Record<RecordKind, StoredRevision[]>;
+type Access = Parameters<typeof milestoneD>[0] & { bearer: string };
+type Line = { food: string; reference: string; grams: string };
+const emptyLine = (): Line => ({ food: "", reference: "", grams: "" });
+const emptyCatalogues: Catalogues = { food: [], reference: [], product: [], delivery: [], profile: [], context: [] };
+
+function latest(rows: StoredRevision[]) {
+  return rows.filter(row => !rows.some(other => other.identity === row.identity && other.revision > row.revision));
+}
+
+export function MilestoneDWorkspace() {
+  const access = useRef<Access | null>(null);
+  const operation = useRef<AbortController | null>(null);
+  const [catalogue, setCatalogue] = useState<Catalogues>(emptyCatalogues);
+  const [history, setHistory] = useState<ScopedHistory>();
+  const [imports, setImports] = useState<StoredRevision[]>([]);
+  const [importPreview, setImportPreview] = useState<ImportPreview>();
+  const [importKey, setImportKey] = useState("");
+  const [selected, setSelected] = useState<number[]>([]);
+  const [lines, setLines] = useState<Line[]>([emptyLine()]);
+  const [search, setSearch] = useState("");
+  const [meal, setMeal] = useState<{ request: MeasuredMeal; totals: MealCalculation; key: string }>();
+  const [recentMeal, setRecentMeal] = useState<{ request: MeasuredMeal; id: string }>();
+  const [error, setError] = useState("");
+  const [status, setStatus] = useState("");
+  const [busy, setBusy] = useState(false);
+  useEffect(() => () => operation.current?.abort(), []);
+
+  function reset() {
+    operation.current?.abort();
+    access.current = null;
+    setCatalogue(emptyCatalogues); setHistory(undefined); setImports([]); setImportPreview(undefined);
+    setMeal(undefined); setRecentMeal(undefined); setLines([emptyLine()]); setSearch(""); setSelected([]);
+    setStatus(""); setError(""); setBusy(false);
+  }
+
+  async function refresh(session: Access, signal: AbortSignal) {
+    const api = milestoneD(session, session.bearer, signal);
+    const all = await Promise.all([
+      api.records("food"), api.records("reference"), api.records("product"),
+      api.records("delivery"), api.records("profile"), api.records("context"),
+      api.imports(), loadScopedHistory(session, session.bearer, new Date(), signal),
+    ] as const);
+    if (signal.aborted) return;
+    const [food, reference, product, delivery, profile, context, importHistory, canonical] = all;
+    setCatalogue({ food: food.records, reference: reference.records, product: product.records,
+      delivery: delivery.records, profile: profile.records, context: context.records });
+    setImports(importHistory.records);
+    setHistory(canonical);
+  }
+
+  async function run(task: (session: Access, signal: AbortSignal) => Promise<void>) {
+    const session = access.current;
+    if (!session) return;
+    operation.current?.abort();
+    const active = new AbortController();
+    operation.current = active;
+    setBusy(true); setError(""); setStatus("");
+    try {
+      await task(session, active.signal);
+    } catch (failure) {
+      if (!active.signal.aborted) {
+        setCatalogue(emptyCatalogues); setHistory(undefined); setImports([]);
+        setImportPreview(undefined); setMeal(undefined); setRecentMeal(undefined);
+        setError(failure instanceof Error && [
+          "Authorization is required.", "Research scope or feature is unavailable.",
+          "Conflicting data or stale revision. Reload and review.",
+          "The submitted information is invalid or incomplete.",
+          "Enter valid study, patient and authorization.", "Choose a synthetic CSV of at most 64 kB.",
+        ].includes(failure.message) ? failure.message : "The authorized workflow is unavailable.");
+      }
+    } finally {
+      if (!active.signal.aborted) setBusy(false);
+    }
+  }
+
+  function connect(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const data = new FormData(event.currentTarget);
+    reset();
+    access.current = { study: get(data, "study"), patient: get(data, "patient"), bearer: get(data, "bearer").trim() };
+    event.currentTarget.reset();
+    void run(refresh);
+  }
+
+  function loadFile(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const data = new FormData(event.currentTarget);
+    void run(async (session, signal) => {
+      const file = data.get("file");
+      if (!(file instanceof File) || !file.size || file.size > 64000) throw new Error("Choose a synthetic CSV of at most 64 kB.");
+      const result = await milestoneD(session, session.bearer, signal).previewImport(
+        { device: get(data, "device"), csv: await file.text() }, crypto.randomUUID());
+      if (signal.aborted) return;
+      setImportPreview(result); setImportKey(crypto.randomUUID());
+      setSelected(result.rows.filter(row => row.status === "accepted").map(row => row.row));
+    });
+  }
+
+  function previewMeal(form: HTMLFormElement, correction = false) {
+    const data = new FormData(form);
+    const previous = correction ? recentMeal : undefined;
+    const now = new Date().toISOString();
+    const body: MeasuredMeal = {
+      identity: previous?.request.identity ?? crypto.randomUUID(),
+      event_time: previous?.request.event_time ?? when(get(data, "intake")), recorded_at: now,
+      revision: previous ? previous.request.revision + 1 : 1, predecessor: previous?.id ?? null,
+      correction_reason: previous ? "portion-correction" : null, reviewed: false,
+      components: lines.map(line => ({ food_revision: line.food, reference_revision: line.reference,
+        grams: line.grams, measured_at: now, source: "synthetic:scale" })),
+    };
+    void run(async (session, signal) => {
+      const result = await milestoneD(session, session.bearer, signal).previewMeal(body);
+      if (!signal.aborted) setMeal({ request: body, totals: result, key: crypto.randomUUID() });
+    });
+  }
+
+  const foods = latest(catalogue.food).filter(row => row.payload.review === "approved");
+  const shownFoods = foods.filter(row =>
+    [row.payload.name, ...(Array.isArray(row.payload.aliases) ? row.payload.aliases : [])]
+      .some(label => String(label).toLowerCase().includes(search.trim().toLowerCase())));
+  const references = latest(catalogue.reference).filter(row => row.payload.review === "approved");
+  const products = latest(catalogue.product).filter(row => row.payload.review === "approved");
+  const latestMeasured = history?.rows.filter(row => row.kind === "cgm").at(-1);
+  const combined = [
+    ...history?.rows.map(row => ({ id: row.id, time: row.measuredAt, label: row.label, revision: row.revision, source: row.source })) ?? [],
+    ...[...catalogue.delivery, ...catalogue.context].map(row => ({
+      id: row.id, time: String(row.payload.event_time ?? row.payload.started_at), revision: row.revision,
+      label: String(row.payload.event_kind ?? row.payload.context_kind), source: String(row.payload.source),
+    })),
+  ].sort((a, b) => Date.parse(a.time) - Date.parse(b.time) || a.id.localeCompare(b.id));
+
+  return <div className="mt-6 space-y-6">
+    <form onSubmit={connect} className="grid gap-3 sm:grid-cols-3">
+      <label>Study UUID<input className={field} name="study" required /></label>
+      <label>Patient UUID<input className={field} name="patient" required /></label>
+      <label>Session credential<input className={field} name="bearer" type="password" autoComplete="off" required /></label>
+      <button className={button}>Open authorized workspace</button>
+      <button type="button" onClick={reset} className="text-left text-teal-800 underline">Disconnect and clear</button>
+    </form>
+    {error && <p role="alert" className="text-red-800">{error}</p>}
+    {busy && <p role="status">Working with the authorized API…</p>}
+    {status && <p role="status">{status}</p>}
+    {history && <fieldset disabled={busy} className="grid gap-6">
+      <section>
+        <h2 className="text-xl font-semibold">Historical dashboard</h2>
+        {latestMeasured ? <p>Latest available historical measurement: {latestMeasured.label} at {latestMeasured.measuredAt}</p> : <p>No eligible historical glucose readings.</p>}
+        <HistoricalGlucoseChart rows={history.rows} />
+      </section>
+      <section className="space-y-3">
+        <h2 className="text-xl font-semibold">Synthetic CGM import</h2>
+        <form onSubmit={loadFile} className="flex flex-wrap items-end gap-3">
+          <label>Device reference<input className={field} name="device" defaultValue="synthetic-meter" required /></label>
+          <label>Historical CSV<input className={field} name="file" type="file" accept=".csv,text/csv" required /></label>
+          <button className={button}>Preview import</button>
+        </form>
+        {importPreview && <>
+          <ul>{importPreview.rows.map(row => <li key={row.row}>
+            {row.status === "accepted" && <input type="checkbox" aria-label={`Accept row ${row.row}`}
+              checked={selected.includes(row.row)} onChange={event => setSelected(event.target.checked
+                ? [...selected, row.row] : selected.filter(value => value !== row.row))} />}
+            Row {row.row} · {row.status} · {row.original_clock} {row.reason}
+          </li>)}</ul>
+          <button className={button} disabled={!selected.length} onClick={() => void run(async (session, signal) => {
+            const result = await milestoneD(session, session.bearer, signal).commitImport(
+              { preview_id: importPreview.id, sha256: importPreview.sha256, accepted_rows: selected }, importKey);
+            await refresh(session, signal);
+            if (!signal.aborted) { setStatus(`Import committed: ${result.accepted} accepted, ${result.duplicates} duplicates.`); setImportPreview(undefined); }
+          })}>Commit permitted rows</button>
+        </>}
+        <p>{imports.length} committed imports in the current history page.</p>
+      </section>
+      <section className="space-y-3">
+        <h2 className="text-xl font-semibold">Measured meal</h2>
+        <label>Search food identities<input className={field} value={search} onChange={event => setSearch(event.target.value)} /></label>
+        <form onSubmit={event => { event.preventDefault(); previewMeal(event.currentTarget); }} className="space-y-3">
+          <label>Intake time<input type="datetime-local" name="intake" className={field} /></label>
+          {lines.map((line, index) => {
+            const change = (update: Partial<Line>) => { setMeal(undefined); setLines(lines.map((row, id) => index === id ? { ...row, ...update } : row)); };
+            return <div className="grid gap-2 sm:grid-cols-3" key={index}>
+              <label>Food {index + 1}<select aria-label={`Food ${index + 1}`} className={field} required value={line.food}
+                onChange={event => change({ food: event.target.value, reference: "" })}><option value="">Select food</option>
+                {foods.filter(row => row.id === line.food || shownFoods.some(value => value.id === row.id)).map(row => <option key={row.id} value={row.id}>{String(row.payload.name)} · r{row.revision}</option>)}
+              </select></label>
+              <label>Reference {index + 1}<select aria-label={`Reference ${index + 1}`} className={field} value={line.reference} required
+                onChange={event => change({ reference: event.target.value })}><option value="">Select reference</option>
+                {references.filter(row => row.payload.food_revision === line.food).map(row => <option key={row.id} value={row.id}>{String(row.payload.publisher)} · {String(row.payload.item)} · r{row.revision}</option>)}
+              </select></label>
+              <label>Grams {index + 1}<input aria-label={`Grams ${index + 1}`} className={field} required type="number" min="0.001" step="any" value={line.grams}
+                onChange={event => change({ grams: event.target.value })} /></label>
+            </div>;
+          })}
+          <button type="button" className="mr-3 underline" disabled={lines.length >= 50} onClick={() => { setMeal(undefined); setLines([...lines, emptyLine()]); }}>Add food</button>
+          <button className={button}>Review nutrition</button>
+          {recentMeal && <button type="button" className="ml-3 underline" onClick={event => {
+            const form = event.currentTarget.form;
+            if (form?.reportValidity()) previewMeal(form, true);
+          }}>Review correction to last meal</button>}
+        </form>
+        {meal && <div className="space-y-2">
+          <ul>{meal.totals.totals.map(total => <li key={String(total.nutrient)}>{String(total.nutrient)}: {String(total.value ?? total.reason ?? "unavailable")}</li>)}</ul>
+          <button className={button} disabled={!meal.totals.complete} onClick={() => void run(async (session, signal) => {
+            const receipt = await milestoneD(session, session.bearer, signal).confirmMeal({ ...meal.request, reviewed: true }, meal.key);
+            await refresh(session, signal);
+            if (!signal.aborted) { setRecentMeal({ request: meal.request, id: receipt.meal_ids[0] }); setMeal(undefined); setStatus("Measured meal revision confirmed."); }
+          })}>Confirm reviewed meal</button>
+        </div>}
+      </section>
+      <section className="space-y-3">
+        <h2 className="text-xl font-semibold">Insulin event history</h2>
+        <form className="grid gap-3 sm:grid-cols-3" onSubmit={event => {
+          event.preventDefault(); const data = new FormData(event.currentTarget);
+          const type = get(data, "kind"), value = get(data, "quantity");
+          void run(async (session, signal) => {
+            const api = milestoneD(session, session.bearer, signal);
+            await api.save("delivery", { identity: crypto.randomUUID(), event_kind: type,
+              product_revision: get(data, "product"), event_time: when(get(data, "when")),
+              quantity: value || null, unit: value ? "U" : null, missing_reason: value ? null : "not_reported",
+              source: "synthetic:self-report" }, crypto.randomUUID());
+            await refresh(session, signal);
+          });
+        }}>
+          <label>Verified product<select aria-label="Verified product" required name="product" className={field}><option value="">Select product</option>
+            {products.map(row => <option key={row.id} value={row.id}>{String(row.payload.brand)} · r{row.revision}</option>)}
+          </select></label>
+          <label>Event kind<select aria-label="Event kind" name="kind" className={field}><option value="reported_actual">Actual reported</option><option value="planned">Planned</option></select></label>
+          <label>Event time<input type="datetime-local" name="when" className={field} /></label>
+          <label>Quantity, U (optional)<input type="number" name="quantity" min="0" step="any" className={field} /></label>
+          <button className={button}>Record event</button>
+        </form>
+        {latest(catalogue.delivery).filter(row => row.payload.event_kind === "planned" &&
+          !catalogue.delivery.some(other => other.payload.plan_revision === row.id)).map(row =>
+          <button key={row.id} className="block underline" onClick={() => void run(async (session, signal) => {
+            await milestoneD(session, session.bearer, signal).save("delivery", {
+              identity: crypto.randomUUID(), event_kind: "cancelled", product_revision: row.payload.product_revision,
+              event_time: new Date().toISOString(), plan_revision: row.id, missing_reason: "not_reported",
+              source: "synthetic:self-report",
+            }, crypto.randomUUID());
+            await refresh(session, signal);
+          })}>Cancel plan · {String(row.payload.event_time)}</button>)}
+      </section>
+      <section className="space-y-3">
+        <h2 className="text-xl font-semibold">Profile and context</h2>
+        {catalogue.profile.length ? <ul>{catalogue.profile.map(row => <li key={row.id}>
+          Revision {row.revision} · {String(row.payload.status)} · {String(row.payload.evidence)}
+        </li>)}</ul> : <p>No clinical profile is available.</p>}
+        <form className="grid gap-3 sm:grid-cols-3" onSubmit={event => {
+          event.preventDefault(); const data = new FormData(event.currentTarget); const end = get(data, "end");
+          void run(async (session, signal) => {
+            await milestoneD(session, session.bearer, signal).save("context", {
+              identity: crypto.randomUUID(), context_kind: get(data, "kind"), started_at: when(get(data, "start")),
+              ended_at: end ? when(end) : null, completion: end ? "complete" : "partial", source: "synthetic:self-report",
+            }, crypto.randomUUID());
+            await refresh(session, signal);
+          });
+        }}>
+          <label>Context kind<select aria-label="Context kind" name="kind" className={field}><option value="activity">Activity</option><option value="sleep">Sleep</option></select></label>
+          <label>Started<input type="datetime-local" name="start" required className={field} /></label>
+          <label>Ended (optional)<input type="datetime-local" name="end" className={field} /></label>
+          <button className={button}>Record context</button>
+        </form>
+      </section>
+      <section>
+        <h2 className="text-xl font-semibold">Canonical timeline</h2>
+        <ol className="divide-y">{combined.map(row => <li key={row.id} className="py-2">{row.time} · {row.label} · r{row.revision} · {row.source}</li>)}</ol>
+      </section>
+    </fieldset>}
+  </div>;
+}
