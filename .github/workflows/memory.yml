@@ -1,0 +1,34 @@
+name: Synthetic memory qualification
+on:
+  pull_request:
+    paths:
+      - "phases/phase-05-memory/**"
+      - "phases/phase-06-forecasting/**"
+      - "phases/phase-07-personalization/**"
+      - "phases/phase-08-safety/**"
+      - "apps/api/**"
+      - "infrastructure/migrations/**"
+      - "packages/shared-contracts/**"
+      - "tests/**"
+      - "scripts/run_memory_tests.py"
+      - "scripts/run_database_tests.py"
+      - "scripts/export_contracts.py"
+      - "pyproject.toml"
+      - "uv.lock"
+      - ".github/workflows/memory.yml"
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  real-services:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python -m pip install uv==0.13.6
+      - run: uv sync --locked --all-packages
+      - run: uv run --locked --no-sync python -B scripts/export_contracts.py --check
+      - run: uv run --locked --no-sync python -B scripts/run_memory_tests.py -p no:cacheprovider --tb=short
