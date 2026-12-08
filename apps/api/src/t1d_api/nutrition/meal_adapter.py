@@ -50,14 +50,14 @@ def reviewed_meal(
         payload.append(
             ComponentInput(
                 food_label=food.name,
-                food_reference_id=f"{food.identity}@{food.revision}",
+                food_reference_id=f"{food.identity}:rev:{food.revision}",
                 portion_value=component.portion.amount
                 * (1000 if component.portion.unit == "kg" else 1),
                 portion_unit="g",
                 status="confirmed",
                 nutrition=_nutrition(
                     totals,
-                    f"{component.reference_id}@{component.reference_revision}",
+                    f"{component.reference_id}:rev:{component.reference_revision}",
                     result.version,
                 ),
             )

@@ -1,0 +1,10 @@
+{
+  "status": "synthetic_proposal_awaiting_joint_approval",
+  "migrations": {"current_head": "0004_memory_snapshots", "proposed_archit": "0005", "proposed_prasanna": "0006"},
+  "food": {"identity": "food.fixture_a", "revision": 1, "locale": "en-IN", "aliases": ["fixture bowl"], "preparation": "steamed", "ingredient_scope": "fictional recipe A", "review": "approved", "source": "synthetic:fixture", "reviewer": "fixture-reviewer"},
+  "nutrition_reference": {"identity": "fixture-a", "revision": 1, "food_identity": "food.fixture_a", "food_revision": 1, "publisher": "Synthetic fixture", "release": "1", "item": "A", "source": "synthetic:fixture", "usage_basis": "engineering-only", "preparation": "steamed", "basis_g": "100", "carbohydrate_g": "20", "protein_g": "5", "fat_g": "2", "energy_kcal": "120", "sodium_mg": null, "sodium_reason": "not_reported"},
+  "portion": {"amount": "125.000", "unit": "g", "method": "weighed", "source": "synthetic:scale", "measured_at": "2020-01-01T12:00:00Z"},
+  "calculation": {"version": "mass-ratio-half-even-v1", "result_scale": 3, "rounding": "half-even", "carbohydrate_g": "25.000", "sodium_mg": null},
+  "v1": {"authorization": "current study consent and write grant", "idempotency": "existing scoped key", "stale_predecessor": "EVENT_CONFLICT", "audit_outbox": "canonical ingest transaction"},
+  "archit_mock": {"cgm_preview": {"measured_at": "2020-01-01T12:00:00Z", "time_zone": "UTC", "exact_duplicates": 1, "conflicts": 1, "ambiguous_timestamps": 1}, "delivery": {"state": "planned", "actual_amount": null, "missing_reason": "not_delivered"}}
+}

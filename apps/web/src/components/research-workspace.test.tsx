@@ -4,7 +4,7 @@ import { ResearchWorkspace } from "./research-workspace";
 
 it("reviews a mixed fixture meal before confirming it in the mock timeline", () => {
   render(<ResearchWorkspace />);
-  fireEvent.click(screen.getByRole("button", { name: "Meals", exact: true }));
+  fireEvent.click(screen.getByRole("button", { name: "Meals" }));
   expect(screen.getByRole("button", { name: "Confirm mock meal" })).toBeDisabled();
   for (const name of ["Synthetic steamed bowl", "Synthetic roasted bowl"]) {
     fireEvent.click(screen.getByRole("button", { name }));
@@ -15,25 +15,25 @@ it("reviews a mixed fixture meal before confirming it in the mock timeline", () 
   expect(screen.getByText(/Sodium is unavailable/)).toBeInTheDocument();
   fireEvent.click(screen.getByRole("button", { name: "Confirm mock meal" }));
   expect(screen.getByText(/Mock meal 1 · 2 components/)).toBeInTheDocument();
-  fireEvent.click(screen.getByRole("button", { name: "Timeline", exact: true }));
+  fireEvent.click(screen.getByRole("button", { name: "Timeline" }));
   expect(screen.getByText(/Meal confirmed · Mock meal review/)).toBeInTheDocument();
 });
 
 it("requires explicit mock import commit and separates actual and planned entries", () => {
   render(<ResearchWorkspace />);
-  fireEvent.click(screen.getByRole("button", { name: "CGM import", exact: true }));
+  fireEvent.click(screen.getByRole("button", { name: "CGM import" }));
   const commit = screen.getByRole("button", { name: "Commit mock import" });
   expect(commit).toBeDisabled();
   fireEvent.change(screen.getByLabelText("Fixture file"), { target: { files: [new File([], "example.csv")] } });
   expect(screen.getByRole("status")).toHaveTextContent("ambiguous timestamp");
   fireEvent.click(commit);
   expect(screen.getByText(/Import history/)).toBeInTheDocument();
-  fireEvent.click(screen.getByRole("button", { name: "Insulin log", exact: true }));
+  fireEvent.click(screen.getByRole("button", { name: "Insulin log" }));
   fireEvent.click(screen.getByRole("button", { name: "Record mock event" }));
   fireEvent.change(screen.getByLabelText("Event type"), { target: { value: "Planned" } });
   fireEvent.click(screen.getByRole("button", { name: "Record mock event" }));
   fireEvent.click(screen.getByRole("button", { name: /Cancel plan/ }));
-  fireEvent.click(screen.getByRole("button", { name: "Timeline", exact: true }));
+  fireEvent.click(screen.getByRole("button", { name: "Timeline" }));
   expect(screen.getByText(/Actual reported · Mock injection/)).toBeInTheDocument();
   expect(screen.getByText(/Cancelled plan/)).toBeInTheDocument();
 });
