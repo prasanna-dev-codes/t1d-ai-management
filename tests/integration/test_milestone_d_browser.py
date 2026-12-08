@@ -1,0 +1,149 @@
+"""Actual browser, HTTP API, synthetic identity and migrated persistence."""
+
+import json
+import os
+import socket
+import subprocess
+import threading
+import time
+from datetime import UTC, datetime
+from pathlib import Path
+from urllib.request import urlopen
+
+import pytest
+import uvicorn
+from fastapi import Request
+from fastapi.testclient import TestClient
+from sqlalchemy import text
+from sqlalchemy.orm import Session
+from t1d_api.app import create_app
+from t1d_api.auth import Principal, get_authenticator
+from t1d_api.config import Settings
+from t1d_api.db.models import ConsentRecord
+
+from .conftest import Case
+from .test_milestone_d import CSV, seed_catalogue
+
+
+@pytest.mark.integration
+def test_milestone_d_browser(case: Case, tmp_path: Path) -> None:
+    config = {key: os.getenv(f"T1D_BROWSER_{key.upper()}") for key in ("web", "chrome", "driver")}
+    web = config["web"]
+    if not web or not all(config.values()):
+        pytest.skip("Requires a local disposable web copy, Chromium and Playwright")
+    root = Path(web).resolve()
+    assert root.is_relative_to(Path("/private/tmp"))
+    origin = "http://127.0.0.1:3317"
+    app = create_app(
+        Settings(environment="test", enable_milestone_d=True, cors_origins=[origin]),
+        database=case.database,
+    )
+
+    class Auth:
+        async def authenticate(self, request: Request) -> Principal | None:
+            if request.headers.get("authorization") == "Bearer milestone-d-test":
+                return case.principal
+            return None
+
+    app.dependency_overrides[get_authenticator] = Auth
+    with TestClient(app) as client:
+        seeds = seed_catalogue(
+            client,
+            f"/api/v2/patients/{case.scope.patient_id}/milestone-d",
+            {"X-Study-ID": str(case.scope.study_id), "Authorization": "Bearer milestone-d-test"},
+        )
+    server = uvicorn.Server(uvicorn.Config(app, log_level="error", access_log=False))
+    with socket.socket() as listener:
+        listener.bind(("127.0.0.1", 0))
+        api = f"http://127.0.0.1:{listener.getsockname()[1]}"
+        thread = threading.Thread(target=server.run, kwargs={"sockets": [listener]}, daemon=True)
+        thread.start()
+        with (tmp_path / "next.log").open("w+") as log:
+            process = subprocess.Popen(
+                [
+                    "node",
+                    str(root / "node_modules/next/dist/bin/next"),
+                    "dev",
+                    "--webpack",
+                    "--hostname",
+                    "127.0.0.1",
+                    "--port",
+                    "3317",
+                ],
+                cwd=root / "apps/web",
+                stdout=log,
+                stderr=subprocess.STDOUT,
+                env=dict(
+                    os.environ,
+                    NEXT_PUBLIC_API_BASE_URL=api,
+                    NEXT_TELEMETRY_DISABLED="1",
+                    T1D_ENABLE_MILESTONE_D_UI="1",
+                ),
+            )
+            try:
+                for _ in range(100):
+                    try:
+                        with urlopen(origin, timeout=5):
+                            break
+                    except OSError:
+                        if process.poll() is not None:
+                            log.seek(0)
+                            pytest.fail(f"Next.js failed to start: {log.read()}")
+                        time.sleep(0.2)
+                else:
+                    pytest.fail("Next.js did not become ready")
+                payload = {
+                    **config,
+                    **seeds,
+                    "origin": origin,
+                    "csv": CSV,
+                    "study": str(case.scope.study_id),
+                    "patient": str(case.scope.patient_id),
+                }
+                subprocess.run(
+                    ["node", "tests/integration/milestone_d_browser.mjs"],
+                    input=json.dumps(payload),
+                    text=True,
+                    check=True,
+                    timeout=100,
+                )
+                with case.admin.connect() as connection:
+                    for table, count in (("cgm_readings", 1), ("meals", 2)):
+                        assert (
+                            connection.execute(text(f"SELECT count(*) FROM {table}")).scalar_one()
+                            == count
+                        )
+                    assert (
+                        connection.execute(
+                            text(
+                                "SELECT count(*) FROM audit_events "
+                                "WHERE action='milestone_d_append'"
+                            )
+                        ).scalar_one()
+                        == 13
+                    )
+                with Session(case.admin) as session, session.begin():
+                    session.add(
+                        ConsentRecord(
+                            study_id=case.scope.study_id,
+                            patient_id=case.scope.patient_id,
+                            version=2,
+                            status="revoked",
+                            effective_at=datetime.now(UTC),
+                            actor_id=case.scope.actor_id,
+                            synthetic=True,
+                        )
+                    )
+                subprocess.run(
+                    ["node", "tests/integration/milestone_d_browser.mjs"],
+                    input=json.dumps(payload | {"revoked": True}),
+                    text=True,
+                    check=True,
+                    timeout=30,
+                )
+            finally:
+                if process.poll() is None:
+                    process.terminate()
+                    process.wait(timeout=15)
+                server.should_exit = True
+                thread.join(timeout=10)

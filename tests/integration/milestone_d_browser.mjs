@@ -1,0 +1,65 @@
+import { readFileSync } from "node:fs";
+import { pathToFileURL } from "node:url";
+import assert from "node:assert/strict";
+
+const config = JSON.parse(readFileSync(0, "utf8"));
+const { chromium } = await import(pathToFileURL(config.driver));
+const browser = await chromium.launch({ executablePath: config.chrome, headless: true });
+try {
+  const page = await browser.newPage();
+  page.setDefaultTimeout(10000);
+  const response = await page.goto(config.origin + "/research/milestone-d");
+  assert.equal(response.status(), 200);
+  const click = name => page.getByRole("button", { name, exact: true }).click();
+  await page.getByLabel("Study UUID").fill(config.study);
+  await page.getByLabel("Patient UUID").fill(config.patient);
+  await page.getByLabel("Session credential").fill("milestone-d-test");
+  await click("Open authorized workspace");
+  if (config.revoked) {
+    await page.getByRole("alert").filter({ hasText: "scope or feature is unavailable" }).waitFor();
+    assert(await page.getByRole("heading", { name: "Canonical timeline" }).count() === 0);
+  } else {
+    await page.getByRole("heading", { name: "Historical dashboard" }).waitFor();
+    await page.getByLabel("Historical CSV").setInputFiles({
+      name: "synthetic.csv", mimeType: "text/csv", buffer: Buffer.from(config.csv),
+    });
+    await click("Preview import");
+    await page.getByText(/Row 2 · duplicate/).waitFor();
+    await page.getByText(/Row 3 · quarantined/).waitFor();
+    await click("Commit permitted rows");
+    await page.getByText(/Latest available historical measurement: 105 mg\/dL at 2020-01-01/).waitFor();
+    await page.getByRole("img", { name: "Historical glucose measurements in mg/dL" }).waitFor();
+    await click("Add food");
+    for (let index = 0; index < config.foods.length; ++index) {
+      const [food, reference] = config.foods[index];
+      await page.getByLabel(`Food ${index + 1}`, { exact: true }).selectOption(food.id);
+      await page.getByLabel(`Reference ${index + 1}`, { exact: true }).selectOption(reference.id);
+      await page.getByLabel(`Grams ${index + 1}`, { exact: true }).fill("125");
+    }
+    await click("Review nutrition");
+    await page.getByText("carbohydrate_g: 50.000", { exact: true }).waitFor();
+    await click("Confirm reviewed meal");
+    await page.getByText("Measured meal revision confirmed.", { exact: true }).waitFor();
+    await page.getByLabel("Grams 1", {exact: true}).fill("100");
+    await click("Review correction to last meal");
+    await page.getByText("carbohydrate_g: 45.000", { exact: true }).waitFor();
+    await click("Confirm reviewed meal");
+    await page.getByText(/Confirmed meal · r2/).waitFor();
+    await page.getByLabel("Verified product").selectOption(config.product.id);
+    await click("Record event");
+    await page.getByText(/reported_actual · r1/).waitFor();
+    await page.getByLabel("Event kind").selectOption("planned");
+    await click("Record event");
+    await page.getByRole("button", { name: /Cancel plan/ }).click();
+    await page.getByText(/cancelled · r1/).waitFor();
+    await page.getByText(/Revision 1 · pending · synthetic:note/).waitFor();
+    await page.getByLabel("Started").fill("2020-01-01T12:00");
+    await click("Record context");
+    await page.getByText(/activity · r1/).waitFor();
+    await page.getByLabel("Context kind").selectOption("sleep");
+    await click("Record context");
+    await page.getByText(/sleep · r1/).waitFor();
+  }
+} finally {
+  await browser.close();
+}
