@@ -1160,6 +1160,16 @@ def test_snapshot_rejects_tampered_neo4j_food_edge(snapshot_case: Case) -> None:
     if not uri:
         pytest.skip("Run scripts/run_memory_tests.py for actual Neo4j qualification")
     case = snapshot_case
+    container = os.environ.get("T1D_TEST_NEO4J_CONTAINER")
+    if container:
+        assert re.fullmatch(r"t1d-memory-tests-[a-f0-9]{12}", container)
+        endpoint = subprocess.check_output(
+            ["docker", "port", container, "7687/tcp"],
+            text=True,
+            timeout=10,
+        ).strip()
+        assert re.fullmatch(r"127[.]0[.]0[.]1:[0-9]+", endpoint)
+        uri = f"bolt://{endpoint}"
     graph = Neo4jIndex(uri, "neo4j", os.environ["T1D_TEST_NEO4J_PASSWORD"])
     try:
         anchors = seed(case)
