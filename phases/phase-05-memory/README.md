@@ -26,8 +26,10 @@ observed span >=50% of window; maximum boundary/internal gap <=30 minutes.
 Missing samples are never interpolated. Disagreeing simultaneous sensors cause
 omission. Agreeing duplicates retain provenance and count once. CGM units are
 explicit; mmol/L conversion uses the existing 0.0555 convention. Overlapping
-meals and quality warnings are disclosed. Missing activity/insulin means unknown,
-not inactivity/zero exposure. Planned insulin is not delivered insulin.
+meals and quality warnings are disclosed. A linked V1 plan, cancellation or
+ambiguous correction keeps its source reference. The episode still reports
+unknown insulin history when it has no reported delivery. Linked activity
+with unspecified intensity produces a separate unknown-intensity warning.
 
 These `EpisodeDefinition` fields are software research parameters chosen under
 the user's Phase 05 instruction, not clinician-approved thresholds. The API only
