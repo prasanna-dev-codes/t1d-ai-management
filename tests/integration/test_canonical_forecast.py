@@ -7,6 +7,7 @@ from uuid import uuid4
 import pytest
 from t1d_api.data.schemas import CGMInput
 from t1d_api.metabolic_inputs import capture_metabolic_inputs
+from t1d_api.research_readiness import assess_readiness
 from t1d_api.synthetic_forecast.canonical import canonical_forecast_features
 from t1d_api.synthetic_forecast.contracts import HORIZONS, ForecastRequest, Reading
 from t1d_api.synthetic_forecast.engine import Abstain, load_bundle, predict, snapshot
@@ -66,6 +67,11 @@ def test_canonical_forecast_features(case: Case, mode: str, expected: str | None
         with pytest.raises(Abstain, match=f"^{expected}$"):
             canonical_forecast_features(inputs)
         return
+
+    readiness = assess_readiness(inputs)
+    assert readiness.state == "criteria_pending"
+    assert readiness.valid_cgm_instants == 12
+    assert readiness.observed_span_seconds == 55 * 60
 
     online = canonical_forecast_features(inputs)
     offline_rows = [
