@@ -14,6 +14,32 @@ export type Candidate = {
   readonly score: number;
 };
 
+export type ContextInput = {
+  readonly identity: string;
+  readonly predecessor: string | null;
+  readonly context_kind: "activity" | "sleep" | "stress" | "illness" | "weight" | "routine";
+  readonly started_at: string;
+  readonly ended_at: string | null;
+  readonly completion: "complete" | "partial" | "instant";
+  readonly source: string;
+  readonly value: string | null;
+  readonly unit_or_scale: string | null;
+};
+
+export type DeliveryInput = {
+  readonly identity: string;
+  readonly predecessor: string | null;
+  readonly event_kind: "planned" | "reported_actual" | "observed" | "programmed_basal" | "delivered_basal" | "cancelled";
+  readonly product_revision: string;
+  readonly event_time: string;
+  readonly end_at: string | null;
+  readonly quantity: string | null;
+  readonly unit: "U" | "U/hour" | null;
+  readonly missing_reason: "not_reported" | "unknown" | null;
+  readonly source: string;
+  readonly plan_revision: string | null;
+};
+
 export type ErrorBody = {
   readonly code: string;
   readonly message: string;
@@ -53,6 +79,18 @@ export type Evidence = {
   readonly response: GlucoseResponse;
 };
 
+export type FoodInput = {
+  readonly identity: string;
+  readonly predecessor: string | null;
+  readonly name: string;
+  readonly aliases: Array<string>;
+  readonly locale: string;
+  readonly preparation: string;
+  readonly ingredient_scope: string;
+  readonly source: string;
+  readonly review: "provisional" | "approved" | "withdrawn";
+};
+
 export type GlucoseResponse = {
   readonly unit: "mg/dL";
   readonly minimum: number;
@@ -71,8 +109,43 @@ export type ImageQuality = {
   readonly warnings: Array<"COLOR_PROFILE_NOT_APPLIED" | "RGB_CONVERTED" | "ALPHA_COMPOSITED_WHITE">;
 };
 
+export type ImportCommit = {
+  readonly preview_id: string;
+  readonly sha256: string;
+  readonly accepted_rows: Array<number>;
+};
+
+export type ImportInput = {
+  readonly device: string;
+  readonly csv: string;
+};
+
+export type ImportPreview = {
+  readonly id: string;
+  readonly sha256: string;
+  readonly rows: Array<ImportRow>;
+  readonly format_version: "synthetic-cgm-offset-v1";
+};
+
+export type ImportRow = {
+  readonly row: number;
+  readonly status: "accepted" | "duplicate" | "conflict" | "quarantined";
+  readonly reason: string | null;
+  readonly original_clock: string;
+};
+
+export type JsonValue = unknown;
+
 export type LivenessResponse = {
   readonly status: "alive";
+};
+
+export type MealCalculation = {
+  readonly version: string;
+  readonly components: Array<Array<Record<string, JsonValue>>>;
+  readonly totals: Array<Record<string, JsonValue>>;
+  readonly complete: boolean;
+  readonly fpu: "unavailable";
 };
 
 export type MealReceipt = {
@@ -83,6 +156,25 @@ export type MealReceipt = {
   readonly meal_ids: Array<string>;
 };
 
+export type MeasuredComponent = {
+  readonly food_revision: string;
+  readonly reference_revision: string;
+  readonly grams: string;
+  readonly measured_at: string;
+  readonly source: string;
+};
+
+export type MeasuredMeal = {
+  readonly identity: string;
+  readonly revision: number;
+  readonly predecessor: string | null;
+  readonly event_time: string;
+  readonly recorded_at: string;
+  readonly correction_reason: string | null;
+  readonly components: Array<MeasuredComponent>;
+  readonly reviewed: boolean;
+};
+
 export type ModelInfo = {
   readonly model_id: string;
   readonly version: string;
@@ -90,6 +182,45 @@ export type ModelInfo = {
   readonly preprocessing_version: "rgb-letterbox224-v1";
   readonly dataset_version: string;
   readonly calibration_status: "temperature_scaled" | "uncalibrated";
+};
+
+export type NutrientInput = {
+  readonly nutrient: "carbohydrate_g" | "protein_g" | "fat_g" | "energy_kcal" | "sodium_mg";
+  readonly value: string | null;
+  readonly missing: "not_reported" | "not_measured" | null;
+  readonly uncertainty: string | null;
+};
+
+export type ProductInput = {
+  readonly identity: string;
+  readonly predecessor: string | null;
+  readonly brand: string;
+  readonly ingredient: string;
+  readonly formulation: string;
+  readonly market: string;
+  readonly presentation: string;
+  readonly label_evidence: string;
+  readonly concentration: string | null;
+  readonly concentration_unit: "U/mL" | null;
+  readonly review: "provisional" | "approved" | "withdrawn";
+  readonly available_from: string;
+};
+
+export type ProfileInput = {
+  readonly identity: string;
+  readonly predecessor: string | null;
+  readonly effective_from: string;
+  readonly effective_until: string | null;
+  readonly evidence: string;
+  readonly status: "pending" | "approved" | "revoked";
+  readonly settings: Array<ProfileSetting>;
+  readonly unavailable_reason: "approval_pending" | "revoked" | null;
+};
+
+export type ProfileSetting = {
+  readonly name: string;
+  readonly value: string;
+  readonly unit: string;
 };
 
 export type ReadinessResponse = {
@@ -110,6 +241,21 @@ export type RebuildResult = {
   readonly graph_status: "synchronized" | "unavailable" | "not_configured";
   readonly index_watermark: string;
   readonly experimental: true;
+};
+
+export type ReferenceInput = {
+  readonly identity: string;
+  readonly predecessor: string | null;
+  readonly food_revision: string;
+  readonly publisher: string;
+  readonly release: string;
+  readonly item: string;
+  readonly source: string;
+  readonly usage_basis: string;
+  readonly preparation: string;
+  readonly basis_g: string;
+  readonly nutrients: Array<NutrientInput>;
+  readonly review: "provisional" | "approved" | "withdrawn";
 };
 
 export type RetrievalRequest = {
@@ -139,6 +285,11 @@ export type RetrievalResult = {
   readonly degraded_mode: null;
 };
 
+export type RevisionPage = {
+  readonly records: Array<StoredRevision>;
+  readonly truncated: boolean;
+};
+
 export type Role = "researcher" | "clinician" | "participant" | "administrator";
 
 export type SessionResponse = {
@@ -162,6 +313,17 @@ export type SnapshotRetrievalResult = {
   readonly captured_at: string;
   readonly expires_at: string;
   readonly result: RetrievalResult;
+};
+
+export type StoredRevision = {
+  readonly id: string;
+  readonly kind: string;
+  readonly identity: string;
+  readonly revision: number;
+  readonly supersedes_id: string | null;
+  readonly actor_id: string;
+  readonly recorded_at: string;
+  readonly payload: Record<string, JsonValue>;
 };
 
 export type VisionAvailability = {

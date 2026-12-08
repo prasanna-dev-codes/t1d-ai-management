@@ -4,7 +4,7 @@ import base64
 import hashlib
 import json
 import logging
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from datetime import UTC, datetime
 from decimal import Decimal, Inexact, localcontext
 from typing import Any
@@ -277,6 +277,8 @@ class DataService:
         items: Sequence[Payload],
         key: str,
         correlation: UUID,
+        *,
+        on_commit: Callable[[Session, dict[str, Any]], None] | None = None,
     ) -> dict[str, Any]:
         try:
             self.db.check()
@@ -320,6 +322,8 @@ class DataService:
                     if prior.request_digest != request_hash:
                         raise DataError(409, "IDEMPOTENCY_CONFLICT")
                     audit(session, scope, "idempotent_replay", kind, prior.id, correlation)
+                    if on_commit is not None:
+                        on_commit(session, prior.response)
                     return prior.response
                 for source_key in sorted({identity(i, kind) for i in items}):
                     session.execute(
@@ -460,6 +464,8 @@ class DataService:
                         response=response,
                     )
                 )
+                if on_commit is not None:
+                    on_commit(session, response)
                 return response
         except DataError as exc:
             failure_audit(self.db, scope.actor_id, kind, exc.code, correlation)

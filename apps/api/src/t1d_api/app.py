@@ -35,6 +35,7 @@ from t1d_api.data.service import failure_audit
 from t1d_api.db.session import Database
 from t1d_api.memory_router import router as memory_router
 from t1d_api.memory_service import MemoryService
+from t1d_api.milestone_d.router import router as milestone_d_router
 from t1d_api.observability import request_logger
 from t1d_api.readiness import Runtime
 from t1d_api.vision_router import VisionProvider, candidate_router
@@ -303,6 +304,8 @@ def create_app(
 
     app.include_router(router)
     app.include_router(data_router)
+    if config.enable_milestone_d:
+        app.include_router(milestone_d_router)
     app.include_router(vision_router)
     if enable_synthetic_memory:
         app.state.memory_service = MemoryService(

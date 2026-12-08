@@ -73,6 +73,246 @@
       "title": "Candidate",
       "type": "object"
     },
+    "ContextInput": {
+      "additionalProperties": false,
+      "properties": {
+        "completion": {
+          "enum": [
+            "complete",
+            "partial",
+            "instant"
+          ],
+          "title": "Completion",
+          "type": "string"
+        },
+        "context_kind": {
+          "enum": [
+            "activity",
+            "sleep",
+            "stress",
+            "illness",
+            "weight",
+            "routine"
+          ],
+          "title": "Context Kind",
+          "type": "string"
+        },
+        "ended_at": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Ended At"
+        },
+        "identity": {
+          "maxLength": 128,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9_.:/-]+$",
+          "title": "Identity",
+          "type": "string"
+        },
+        "predecessor": {
+          "anyOf": [
+            {
+              "format": "uuid",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Predecessor"
+        },
+        "source": {
+          "maxLength": 128,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9_.:/-]+$",
+          "title": "Source",
+          "type": "string"
+        },
+        "started_at": {
+          "format": "date-time",
+          "title": "Started At",
+          "type": "string"
+        },
+        "unit_or_scale": {
+          "anyOf": [
+            {
+              "maxLength": 128,
+              "minLength": 1,
+              "pattern": "^[A-Za-z0-9_.:/-]+$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Unit Or Scale"
+        },
+        "value": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Value"
+        }
+      },
+      "required": [
+        "identity",
+        "context_kind",
+        "started_at",
+        "completion",
+        "source"
+      ],
+      "title": "ContextInput",
+      "type": "object"
+    },
+    "DeliveryInput": {
+      "additionalProperties": false,
+      "properties": {
+        "end_at": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "End At"
+        },
+        "event_kind": {
+          "enum": [
+            "planned",
+            "reported_actual",
+            "observed",
+            "programmed_basal",
+            "delivered_basal",
+            "cancelled"
+          ],
+          "title": "Event Kind",
+          "type": "string"
+        },
+        "event_time": {
+          "format": "date-time",
+          "title": "Event Time",
+          "type": "string"
+        },
+        "identity": {
+          "maxLength": 128,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9_.:/-]+$",
+          "title": "Identity",
+          "type": "string"
+        },
+        "missing_reason": {
+          "anyOf": [
+            {
+              "enum": [
+                "not_reported",
+                "unknown"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Missing Reason"
+        },
+        "plan_revision": {
+          "anyOf": [
+            {
+              "format": "uuid",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Plan Revision"
+        },
+        "predecessor": {
+          "anyOf": [
+            {
+              "format": "uuid",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Predecessor"
+        },
+        "product_revision": {
+          "format": "uuid",
+          "title": "Product Revision",
+          "type": "string"
+        },
+        "quantity": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Quantity"
+        },
+        "source": {
+          "maxLength": 128,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9_.:/-]+$",
+          "title": "Source",
+          "type": "string"
+        },
+        "unit": {
+          "anyOf": [
+            {
+              "enum": [
+                "U",
+                "U/hour"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Unit"
+        }
+      },
+      "required": [
+        "identity",
+        "event_kind",
+        "product_revision",
+        "event_time",
+        "source"
+      ],
+      "title": "DeliveryInput",
+      "type": "object"
+    },
     "ErrorBody": {
       "additionalProperties": false,
       "properties": {
@@ -284,6 +524,94 @@
       "title": "Evidence",
       "type": "object"
     },
+    "FoodInput": {
+      "additionalProperties": false,
+      "properties": {
+        "aliases": {
+          "items": {
+            "maxLength": 256,
+            "minLength": 1,
+            "type": "string"
+          },
+          "maxItems": 30,
+          "title": "Aliases",
+          "type": "array"
+        },
+        "identity": {
+          "maxLength": 128,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9_.:/-]+$",
+          "title": "Identity",
+          "type": "string"
+        },
+        "ingredient_scope": {
+          "maxLength": 256,
+          "minLength": 1,
+          "title": "Ingredient Scope",
+          "type": "string"
+        },
+        "locale": {
+          "maxLength": 128,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9_.:/-]+$",
+          "title": "Locale",
+          "type": "string"
+        },
+        "name": {
+          "maxLength": 256,
+          "minLength": 1,
+          "title": "Name",
+          "type": "string"
+        },
+        "predecessor": {
+          "anyOf": [
+            {
+              "format": "uuid",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Predecessor"
+        },
+        "preparation": {
+          "maxLength": 256,
+          "minLength": 1,
+          "title": "Preparation",
+          "type": "string"
+        },
+        "review": {
+          "enum": [
+            "provisional",
+            "approved",
+            "withdrawn"
+          ],
+          "title": "Review",
+          "type": "string"
+        },
+        "source": {
+          "maxLength": 128,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9_.:/-]+$",
+          "title": "Source",
+          "type": "string"
+        }
+      },
+      "required": [
+        "identity",
+        "name",
+        "aliases",
+        "locale",
+        "preparation",
+        "ingredient_scope",
+        "source",
+        "review"
+      ],
+      "title": "FoodInput",
+      "type": "object"
+    },
     "GlucoseResponse": {
       "additionalProperties": false,
       "properties": {
@@ -385,6 +713,138 @@
       "title": "ImageQuality",
       "type": "object"
     },
+    "ImportCommit": {
+      "additionalProperties": false,
+      "properties": {
+        "accepted_rows": {
+          "items": {
+            "type": "integer"
+          },
+          "maxItems": 100,
+          "minItems": 1,
+          "title": "Accepted Rows",
+          "type": "array"
+        },
+        "preview_id": {
+          "format": "uuid",
+          "title": "Preview Id",
+          "type": "string"
+        },
+        "sha256": {
+          "pattern": "^[0-9a-f]{64}$",
+          "title": "Sha256",
+          "type": "string"
+        }
+      },
+      "required": [
+        "preview_id",
+        "sha256",
+        "accepted_rows"
+      ],
+      "title": "ImportCommit",
+      "type": "object"
+    },
+    "ImportInput": {
+      "additionalProperties": false,
+      "properties": {
+        "csv": {
+          "maxLength": 64000,
+          "minLength": 1,
+          "title": "Csv",
+          "type": "string"
+        },
+        "device": {
+          "maxLength": 128,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9_.:/-]+$",
+          "title": "Device",
+          "type": "string"
+        }
+      },
+      "required": [
+        "device",
+        "csv"
+      ],
+      "title": "ImportInput",
+      "type": "object"
+    },
+    "ImportPreview": {
+      "additionalProperties": false,
+      "properties": {
+        "format_version": {
+          "const": "synthetic-cgm-offset-v1",
+          "default": "synthetic-cgm-offset-v1",
+          "title": "Format Version",
+          "type": "string"
+        },
+        "id": {
+          "format": "uuid",
+          "title": "Id",
+          "type": "string"
+        },
+        "rows": {
+          "items": {
+            "$ref": "#/$defs/ImportRow"
+          },
+          "title": "Rows",
+          "type": "array"
+        },
+        "sha256": {
+          "title": "Sha256",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "sha256",
+        "rows"
+      ],
+      "title": "ImportPreview",
+      "type": "object"
+    },
+    "ImportRow": {
+      "additionalProperties": false,
+      "properties": {
+        "original_clock": {
+          "title": "Original Clock",
+          "type": "string"
+        },
+        "reason": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Reason"
+        },
+        "row": {
+          "title": "Row",
+          "type": "integer"
+        },
+        "status": {
+          "enum": [
+            "accepted",
+            "duplicate",
+            "conflict",
+            "quarantined"
+          ],
+          "title": "Status",
+          "type": "string"
+        }
+      },
+      "required": [
+        "row",
+        "status",
+        "reason",
+        "original_clock"
+      ],
+      "title": "ImportRow",
+      "type": "object"
+    },
+    "JsonValue": {},
     "LivenessResponse": {
       "additionalProperties": false,
       "properties": {
@@ -396,6 +856,56 @@
         }
       },
       "title": "LivenessResponse",
+      "type": "object"
+    },
+    "MealCalculation": {
+      "additionalProperties": false,
+      "properties": {
+        "complete": {
+          "title": "Complete",
+          "type": "boolean"
+        },
+        "components": {
+          "items": {
+            "items": {
+              "additionalProperties": {
+                "$ref": "#/$defs/JsonValue"
+              },
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "title": "Components",
+          "type": "array"
+        },
+        "fpu": {
+          "const": "unavailable",
+          "default": "unavailable",
+          "title": "Fpu",
+          "type": "string"
+        },
+        "totals": {
+          "items": {
+            "additionalProperties": {
+              "$ref": "#/$defs/JsonValue"
+            },
+            "type": "object"
+          },
+          "title": "Totals",
+          "type": "array"
+        },
+        "version": {
+          "title": "Version",
+          "type": "string"
+        }
+      },
+      "required": [
+        "version",
+        "components",
+        "totals",
+        "complete"
+      ],
+      "title": "MealCalculation",
       "type": "object"
     },
     "MealReceipt": {
@@ -438,6 +948,125 @@
         "meal_ids"
       ],
       "title": "MealReceipt",
+      "type": "object"
+    },
+    "MeasuredComponent": {
+      "additionalProperties": false,
+      "properties": {
+        "food_revision": {
+          "format": "uuid",
+          "title": "Food Revision",
+          "type": "string"
+        },
+        "grams": {
+          "title": "Grams",
+          "type": "string"
+        },
+        "measured_at": {
+          "format": "date-time",
+          "title": "Measured At",
+          "type": "string"
+        },
+        "reference_revision": {
+          "format": "uuid",
+          "title": "Reference Revision",
+          "type": "string"
+        },
+        "source": {
+          "maxLength": 128,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9_.:/-]+$",
+          "title": "Source",
+          "type": "string"
+        }
+      },
+      "required": [
+        "food_revision",
+        "reference_revision",
+        "grams",
+        "measured_at",
+        "source"
+      ],
+      "title": "MeasuredComponent",
+      "type": "object"
+    },
+    "MeasuredMeal": {
+      "additionalProperties": false,
+      "properties": {
+        "components": {
+          "items": {
+            "$ref": "#/$defs/MeasuredComponent"
+          },
+          "maxItems": 50,
+          "minItems": 1,
+          "title": "Components",
+          "type": "array"
+        },
+        "correction_reason": {
+          "anyOf": [
+            {
+              "maxLength": 128,
+              "minLength": 1,
+              "pattern": "^[A-Za-z0-9_.:/-]+$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Correction Reason"
+        },
+        "event_time": {
+          "format": "date-time",
+          "title": "Event Time",
+          "type": "string"
+        },
+        "identity": {
+          "maxLength": 128,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9_.:/-]+$",
+          "title": "Identity",
+          "type": "string"
+        },
+        "predecessor": {
+          "anyOf": [
+            {
+              "format": "uuid",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Predecessor"
+        },
+        "recorded_at": {
+          "format": "date-time",
+          "title": "Recorded At",
+          "type": "string"
+        },
+        "reviewed": {
+          "default": false,
+          "title": "Reviewed",
+          "type": "boolean"
+        },
+        "revision": {
+          "default": 1,
+          "maximum": 1000000,
+          "minimum": 1,
+          "title": "Revision",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "identity",
+        "event_time",
+        "recorded_at",
+        "components"
+      ],
+      "title": "MeasuredMeal",
       "type": "object"
     },
     "ModelInfo": {
@@ -486,6 +1115,304 @@
         "calibration_status"
       ],
       "title": "ModelInfo",
+      "type": "object"
+    },
+    "NutrientInput": {
+      "additionalProperties": false,
+      "properties": {
+        "missing": {
+          "anyOf": [
+            {
+              "enum": [
+                "not_reported",
+                "not_measured"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Missing"
+        },
+        "nutrient": {
+          "enum": [
+            "carbohydrate_g",
+            "protein_g",
+            "fat_g",
+            "energy_kcal",
+            "sodium_mg"
+          ],
+          "title": "Nutrient",
+          "type": "string"
+        },
+        "uncertainty": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Uncertainty"
+        },
+        "value": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Value"
+        }
+      },
+      "required": [
+        "nutrient",
+        "value"
+      ],
+      "title": "NutrientInput",
+      "type": "object"
+    },
+    "ProductInput": {
+      "additionalProperties": false,
+      "properties": {
+        "available_from": {
+          "format": "date-time",
+          "title": "Available From",
+          "type": "string"
+        },
+        "brand": {
+          "maxLength": 256,
+          "minLength": 1,
+          "title": "Brand",
+          "type": "string"
+        },
+        "concentration": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Concentration"
+        },
+        "concentration_unit": {
+          "anyOf": [
+            {
+              "const": "U/mL",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Concentration Unit"
+        },
+        "formulation": {
+          "maxLength": 256,
+          "minLength": 1,
+          "title": "Formulation",
+          "type": "string"
+        },
+        "identity": {
+          "maxLength": 128,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9_.:/-]+$",
+          "title": "Identity",
+          "type": "string"
+        },
+        "ingredient": {
+          "maxLength": 256,
+          "minLength": 1,
+          "title": "Ingredient",
+          "type": "string"
+        },
+        "label_evidence": {
+          "maxLength": 128,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9_.:/-]+$",
+          "title": "Label Evidence",
+          "type": "string"
+        },
+        "market": {
+          "maxLength": 128,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9_.:/-]+$",
+          "title": "Market",
+          "type": "string"
+        },
+        "predecessor": {
+          "anyOf": [
+            {
+              "format": "uuid",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Predecessor"
+        },
+        "presentation": {
+          "maxLength": 256,
+          "minLength": 1,
+          "title": "Presentation",
+          "type": "string"
+        },
+        "review": {
+          "enum": [
+            "provisional",
+            "approved",
+            "withdrawn"
+          ],
+          "title": "Review",
+          "type": "string"
+        }
+      },
+      "required": [
+        "identity",
+        "brand",
+        "ingredient",
+        "formulation",
+        "market",
+        "presentation",
+        "label_evidence",
+        "review",
+        "available_from"
+      ],
+      "title": "ProductInput",
+      "type": "object"
+    },
+    "ProfileInput": {
+      "additionalProperties": false,
+      "properties": {
+        "effective_from": {
+          "format": "date-time",
+          "title": "Effective From",
+          "type": "string"
+        },
+        "effective_until": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Effective Until"
+        },
+        "evidence": {
+          "maxLength": 128,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9_.:/-]+$",
+          "title": "Evidence",
+          "type": "string"
+        },
+        "identity": {
+          "maxLength": 128,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9_.:/-]+$",
+          "title": "Identity",
+          "type": "string"
+        },
+        "predecessor": {
+          "anyOf": [
+            {
+              "format": "uuid",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Predecessor"
+        },
+        "settings": {
+          "items": {
+            "$ref": "#/$defs/ProfileSetting"
+          },
+          "maxItems": 32,
+          "title": "Settings",
+          "type": "array"
+        },
+        "status": {
+          "enum": [
+            "pending",
+            "approved",
+            "revoked"
+          ],
+          "title": "Status",
+          "type": "string"
+        },
+        "unavailable_reason": {
+          "anyOf": [
+            {
+              "enum": [
+                "approval_pending",
+                "revoked"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Unavailable Reason"
+        }
+      },
+      "required": [
+        "identity",
+        "effective_from",
+        "evidence",
+        "status",
+        "settings"
+      ],
+      "title": "ProfileInput",
+      "type": "object"
+    },
+    "ProfileSetting": {
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "maxLength": 128,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9_.:/-]+$",
+          "title": "Name",
+          "type": "string"
+        },
+        "unit": {
+          "maxLength": 128,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9_.:/-]+$",
+          "title": "Unit",
+          "type": "string"
+        },
+        "value": {
+          "title": "Value",
+          "type": "string"
+        }
+      },
+      "required": [
+        "name",
+        "value",
+        "unit"
+      ],
+      "title": "ProfileSetting",
       "type": "object"
     },
     "ReadinessResponse": {
@@ -578,6 +1505,111 @@
         "index_watermark"
       ],
       "title": "RebuildResult",
+      "type": "object"
+    },
+    "ReferenceInput": {
+      "additionalProperties": false,
+      "properties": {
+        "basis_g": {
+          "title": "Basis G",
+          "type": "string"
+        },
+        "food_revision": {
+          "format": "uuid",
+          "title": "Food Revision",
+          "type": "string"
+        },
+        "identity": {
+          "maxLength": 128,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9_.:/-]+$",
+          "title": "Identity",
+          "type": "string"
+        },
+        "item": {
+          "maxLength": 128,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9_.:/-]+$",
+          "title": "Item",
+          "type": "string"
+        },
+        "nutrients": {
+          "items": {
+            "$ref": "#/$defs/NutrientInput"
+          },
+          "maxItems": 5,
+          "title": "Nutrients",
+          "type": "array"
+        },
+        "predecessor": {
+          "anyOf": [
+            {
+              "format": "uuid",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Predecessor"
+        },
+        "preparation": {
+          "maxLength": 256,
+          "minLength": 1,
+          "title": "Preparation",
+          "type": "string"
+        },
+        "publisher": {
+          "maxLength": 256,
+          "minLength": 1,
+          "title": "Publisher",
+          "type": "string"
+        },
+        "release": {
+          "maxLength": 128,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9_.:/-]+$",
+          "title": "Release",
+          "type": "string"
+        },
+        "review": {
+          "enum": [
+            "provisional",
+            "approved",
+            "withdrawn"
+          ],
+          "title": "Review",
+          "type": "string"
+        },
+        "source": {
+          "maxLength": 128,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9_.:/-]+$",
+          "title": "Source",
+          "type": "string"
+        },
+        "usage_basis": {
+          "maxLength": 256,
+          "minLength": 1,
+          "title": "Usage Basis",
+          "type": "string"
+        }
+      },
+      "required": [
+        "identity",
+        "food_revision",
+        "publisher",
+        "release",
+        "item",
+        "source",
+        "usage_basis",
+        "preparation",
+        "basis_g",
+        "nutrients",
+        "review"
+      ],
+      "title": "ReferenceInput",
       "type": "object"
     },
     "RetrievalRequest": {
@@ -752,6 +1784,28 @@
       "title": "RetrievalResult",
       "type": "object"
     },
+    "RevisionPage": {
+      "additionalProperties": false,
+      "properties": {
+        "records": {
+          "items": {
+            "$ref": "#/$defs/StoredRevision"
+          },
+          "title": "Records",
+          "type": "array"
+        },
+        "truncated": {
+          "title": "Truncated",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "records",
+        "truncated"
+      ],
+      "title": "RevisionPage",
+      "type": "object"
+    },
     "Role": {
       "enum": [
         "researcher",
@@ -879,6 +1933,69 @@
         "result"
       ],
       "title": "SnapshotRetrievalResult",
+      "type": "object"
+    },
+    "StoredRevision": {
+      "additionalProperties": false,
+      "properties": {
+        "actor_id": {
+          "format": "uuid",
+          "title": "Actor Id",
+          "type": "string"
+        },
+        "id": {
+          "format": "uuid",
+          "title": "Id",
+          "type": "string"
+        },
+        "identity": {
+          "title": "Identity",
+          "type": "string"
+        },
+        "kind": {
+          "title": "Kind",
+          "type": "string"
+        },
+        "payload": {
+          "additionalProperties": {
+            "$ref": "#/$defs/JsonValue"
+          },
+          "title": "Payload",
+          "type": "object"
+        },
+        "recorded_at": {
+          "format": "date-time",
+          "title": "Recorded At",
+          "type": "string"
+        },
+        "revision": {
+          "title": "Revision",
+          "type": "integer"
+        },
+        "supersedes_id": {
+          "anyOf": [
+            {
+              "format": "uuid",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Supersedes Id"
+        }
+      },
+      "required": [
+        "id",
+        "kind",
+        "identity",
+        "revision",
+        "supersedes_id",
+        "actor_id",
+        "recorded_at",
+        "payload"
+      ],
+      "title": "StoredRevision",
       "type": "object"
     },
     "VisionAvailability": {

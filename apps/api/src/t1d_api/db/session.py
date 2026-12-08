@@ -73,7 +73,13 @@ class Database:
                 role
                 or versions != {"timescaledb": "2.29.0", "vector": "0.8.1"}
                 or migration
-                not in {"0002_runtime_chunk_guard", "0003_memory", "0004_memory_snapshots"}
+                not in {
+                    "0002_runtime_chunk_guard",
+                    "0003_memory",
+                    "0004_memory_snapshots",
+                    "0005_patient_extensions",
+                    "0006_food_references",
+                }
             ):
                 raise DataError(503, "DATABASE_CONFIGURATION")
         return True

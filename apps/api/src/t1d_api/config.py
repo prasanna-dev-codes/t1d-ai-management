@@ -14,6 +14,7 @@ class Settings(BaseSettings):
         env_prefix="T1D_", extra="forbid", frozen=True, hide_input_in_errors=True
     )
 
+    enable_milestone_d: bool = False
     database_url: SecretStr | None = None
     memory_snapshot_ttl_seconds: int = Field(default=86400, ge=1, le=86400)
     memory_neo4j_uri: str | None = None
