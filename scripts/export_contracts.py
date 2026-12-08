@@ -8,7 +8,14 @@ from typing import Any
 from pydantic import BaseModel
 from t1d_api.contracts import ErrorResponse, LivenessResponse, ReadinessResponse, SessionResponse
 from t1d_api.data.schemas import CGMReceipt, EventReceipt, MealReceipt
-from t1d_memory.contracts import RebuildRequest, RebuildResult, RetrievalRequest, RetrievalResult
+from t1d_memory.contracts import (
+    RebuildRequest,
+    RebuildResult,
+    RetrievalRequest,
+    RetrievalResult,
+    SnapshotCaptureRequest,
+    SnapshotRetrievalResult,
+)
 from t1d_vision.contracts import VisionAvailability, VisionResult
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -62,6 +69,8 @@ def artifacts() -> dict[Path, str]:
         RebuildResult,
         RetrievalRequest,
         RetrievalResult,
+        SnapshotCaptureRequest,
+        SnapshotRetrievalResult,
     ]
     for model in models:
         schema = model.model_json_schema(mode="serialization")

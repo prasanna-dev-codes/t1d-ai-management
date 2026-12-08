@@ -129,6 +129,12 @@ class RetrievalRequest(Contract):
     retrieval_profile_version: ProfileName = "structured-v1"
 
 
+class SnapshotCaptureRequest(Contract):
+    anchor_meal_id: UUID
+    limit: int = Field(default=5, ge=1, le=20)
+    retrieval_profile_version: ProfileName = "structured-v1"
+
+
 class RebuildRequest(Contract):
     definition_version: Literal["research-response120-context120-v1"] = (
         "research-response120-context120-v1"
@@ -169,6 +175,17 @@ class RetrievalResult(Contract):
     audit_reference: UUID
     # A profile never silently falls back to another profile.
     degraded_mode: None = None
+
+
+class SnapshotRetrievalResult(Contract):
+    schema_version: Literal["2.0"] = "2.0"
+    operation: Literal["capture", "replay"]
+    snapshot_id: UUID
+    snapshot_sha256: str = Field(pattern=r"^[0-9a-f]{64}$")
+    anchor_meal_revision_id: UUID
+    captured_at: ExplicitTime
+    expires_at: ExplicitTime
+    result: RetrievalResult
 
 
 class RebuildResult(Contract):

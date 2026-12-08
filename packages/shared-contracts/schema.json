@@ -791,6 +791,96 @@
       "title": "SessionResponse",
       "type": "object"
     },
+    "SnapshotCaptureRequest": {
+      "additionalProperties": false,
+      "properties": {
+        "anchor_meal_id": {
+          "format": "uuid",
+          "title": "Anchor Meal Id",
+          "type": "string"
+        },
+        "limit": {
+          "default": 5,
+          "maximum": 20,
+          "minimum": 1,
+          "title": "Limit",
+          "type": "integer"
+        },
+        "retrieval_profile_version": {
+          "default": "structured-v1",
+          "enum": [
+            "structured-v1",
+            "vector-v1",
+            "hybrid-v1"
+          ],
+          "title": "Retrieval Profile Version",
+          "type": "string"
+        }
+      },
+      "required": [
+        "anchor_meal_id"
+      ],
+      "title": "SnapshotCaptureRequest",
+      "type": "object"
+    },
+    "SnapshotRetrievalResult": {
+      "additionalProperties": false,
+      "properties": {
+        "anchor_meal_revision_id": {
+          "format": "uuid",
+          "title": "Anchor Meal Revision Id",
+          "type": "string"
+        },
+        "captured_at": {
+          "format": "date-time",
+          "title": "Captured At",
+          "type": "string"
+        },
+        "expires_at": {
+          "format": "date-time",
+          "title": "Expires At",
+          "type": "string"
+        },
+        "operation": {
+          "enum": [
+            "capture",
+            "replay"
+          ],
+          "title": "Operation",
+          "type": "string"
+        },
+        "result": {
+          "$ref": "#/$defs/RetrievalResult"
+        },
+        "schema_version": {
+          "const": "2.0",
+          "default": "2.0",
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "snapshot_id": {
+          "format": "uuid",
+          "title": "Snapshot Id",
+          "type": "string"
+        },
+        "snapshot_sha256": {
+          "pattern": "^[0-9a-f]{64}$",
+          "title": "Snapshot Sha256",
+          "type": "string"
+        }
+      },
+      "required": [
+        "operation",
+        "snapshot_id",
+        "snapshot_sha256",
+        "anchor_meal_revision_id",
+        "captured_at",
+        "expires_at",
+        "result"
+      ],
+      "title": "SnapshotRetrievalResult",
+      "type": "object"
+    },
     "VisionAvailability": {
       "additionalProperties": false,
       "properties": {

@@ -4,7 +4,14 @@ from typing import Annotated
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, Header, Request
-from t1d_memory.contracts import RebuildRequest, RebuildResult, RetrievalRequest, RetrievalResult
+from t1d_memory.contracts import (
+    RebuildRequest,
+    RebuildResult,
+    RetrievalRequest,
+    RetrievalResult,
+    SnapshotCaptureRequest,
+    SnapshotRetrievalResult,
+)
 
 from t1d_api.auth import Principal, require_principal
 from t1d_api.data.router import BoundedExactRoute
@@ -43,5 +50,39 @@ def retrieve(
         Scope(principal.subject_id, study, patient_id),
         principal,
         body,
+        request.state.correlation_id,
+    )
+
+
+@router.post("/memory/snapshots", response_model=SnapshotRetrievalResult)
+def capture(
+    request: Request,
+    patient_id: UUID,
+    study: Study,
+    principal: PrincipalDep,
+    body: SnapshotCaptureRequest,
+) -> SnapshotRetrievalResult:
+    service: MemoryService = request.app.state.memory_service
+    return service.capture(
+        Scope(principal.subject_id, study, patient_id),
+        principal,
+        body,
+        request.state.correlation_id,
+    )
+
+
+@router.post("/memory/snapshots/{snapshot_id}/replay", response_model=SnapshotRetrievalResult)
+def replay(
+    request: Request,
+    patient_id: UUID,
+    study: Study,
+    principal: PrincipalDep,
+    snapshot_id: UUID,
+) -> SnapshotRetrievalResult:
+    service: MemoryService = request.app.state.memory_service
+    return service.replay(
+        Scope(principal.subject_id, study, patient_id),
+        principal,
+        snapshot_id,
         request.state.correlation_id,
     )

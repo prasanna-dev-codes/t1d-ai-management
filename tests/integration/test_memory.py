@@ -19,10 +19,10 @@ from t1d_api.contracts import Role
 from t1d_api.data.errors import DataError
 from t1d_api.data.schemas import ActivityInput, CGMInput, InsulinInput, MealInput
 from t1d_api.db.models import AccessGrant, AuditEvent, ConsentRecord, DataSource
-from t1d_api.db.session import authorize
+from t1d_api.db.session import Scope, authorize
 from t1d_api.memory_service import MemoryService
 from t1d_api.memory_store import canonical_events
-from t1d_memory.contracts import RetrievalRequest
+from t1d_memory.contracts import RetrievalRequest, SnapshotCaptureRequest
 from t1d_memory.graph import GraphUnavailable, Neo4jIndex
 
 from .conftest import Case
@@ -431,7 +431,7 @@ def test_memory_real_neo4j_projection_replay_isolation_and_outage(case: Case) ->
         graph.close()
 
 
-def test_memory_real_graph_service_stop_and_restore(case: Case) -> None:
+def test_memory_real_graph_service_stop_and_restore(snapshot_case: Case) -> None:
     from neo4j import GraphDatabase
     from neo4j.exceptions import ServiceUnavailable
 
@@ -457,6 +457,7 @@ def test_memory_real_graph_service_stop_and_restore(case: Case) -> None:
         )
         == "disposable-memory-tests"
     )
+    case = snapshot_case
     anchors = seed(case)
     password = os.environ["T1D_TEST_NEO4J_PASSWORD"]
     graph = Neo4jIndex(os.environ["T1D_TEST_NEO4J_URI"], "neo4j", password)
@@ -465,11 +466,20 @@ def test_memory_real_graph_service_stop_and_restore(case: Case) -> None:
         assert service.rebuild(case.scope, case.principal, uuid4()).graph_status == "synchronized"
         request = query(anchors[-1], "hybrid-v1")
         assert len(service.retrieve(case.scope, case.principal, request, uuid4()).episodes) == 2
+        capture = SnapshotCaptureRequest(
+            anchor_meal_id=anchors[-1], retrieval_profile_version="hybrid-v1"
+        )
+        pinned = service.capture(case.scope, case.principal, capture, uuid4())
         docker("stop", "--time", "10", name)
         try:
             with pytest.raises(DataError) as unavailable:
                 service.retrieve(case.scope, case.principal, request, uuid4())
             assert unavailable.value.code == "MEMORY_GRAPH_UNAVAILABLE"
+            with pytest.raises(DataError) as fresh:
+                service.capture(case.scope, case.principal, capture, uuid4())
+            assert fresh.value.code == "MEMORY_GRAPH_UNAVAILABLE"
+            replayed = service.replay(case.scope, case.principal, pinned.snapshot_id, uuid4())
+            assert replayed.result.episodes == pinned.result.episodes
         finally:
             docker("start", name)
     finally:
@@ -499,6 +509,9 @@ def test_memory_real_graph_service_stop_and_restore(case: Case) -> None:
             uuid4(),
         )
         assert len(result.episodes) == 2
+        assert (
+            len(service.capture(case.scope, case.principal, capture, uuid4()).result.episodes) == 2
+        )
     finally:
         recovered.close()
 
@@ -537,8 +550,8 @@ def test_required_retrieval_audit_failure_withholds_evidence(case: Case) -> None
     assert unavailable.value.status == 503
 
 
-def test_characterize_uncommitted_correction_replay_gap(
-    case: Case, monkeypatch: pytest.MonkeyPatch
+def test_snapshot_late_commit_replays_original_and_fresh_hides_old_revision(
+    snapshot_case: Case, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     from concurrent.futures import ThreadPoolExecutor
     from threading import Event
@@ -546,17 +559,29 @@ def test_characterize_uncommitted_correction_replay_gap(
 
     from t1d_api.data import service as ingestion
 
+    case = snapshot_case
     anchors = seed(case)
     memory = MemoryService(case.database)
     memory.rebuild(case.scope, case.principal, uuid4())
+    with Session(case.admin) as session, session.begin():
+        session.add(
+            DataSource(
+                study_id=case.scope.study_id,
+                source_ref="synthetic:fixture",
+                source_version="2",
+                source_type="model",
+                approved=True,
+                license_reference="synthetic-qualification-only",
+            )
+        )
     correction = MealInput.model_validate(
         {
             "source_event_ref": "memory-meal-0",
             "event_time": WHEN,
             "provenance": {
-                "source_type": "synthetic",
+                "source_type": "model",
                 "source_ref": "synthetic:fixture",
-                "source_version": "1",
+                "source_version": "2",
                 "recorded_at": WHEN,
             },
             "revision": 2,
@@ -586,15 +611,272 @@ def test_characterize_uncommitted_correction_replay_gap(
         )
         try:
             assert stamped.wait(5), "Correction never reached the transaction barrier"
-            original_request = query(anchors[-1])
-            before = memory.retrieve(case.scope, case.principal, original_request, uuid4())
+            request = SnapshotCaptureRequest(anchor_meal_id=anchors[-1])
+            before = memory.capture(case.scope, case.principal, request, uuid4())
         finally:
             release.set()
-        pending.result(timeout=5)
-    after = memory.retrieve(case.scope, case.principal, original_request, uuid4())
-    # Characterizes a known failure against V2 D01. Replace with equality after pinning.
-    assert {e.anchor_meal_id for e in before.episodes} == set(anchors[:2])
-    assert [e.anchor_meal_id for e in after.episodes] == [anchors[1]]
+        correction_receipt = pending.result(timeout=5)
+    with case.admin.connect() as connection:
+        correction_row = connection.execute(
+            text("SELECT available_at,quality_state FROM event_revisions WHERE id=:id"),
+            {"id": UUID(correction_receipt["meal_ids"][0])},
+        ).one()
+        assert correction_row.available_at <= before.captured_at
+        assert correction_row.quality_state == "quarantined"
+    assert {e.anchor_meal_id for e in before.result.episodes} == set(anchors[:2])
+    for _ in range(2):
+        replay = memory.replay(case.scope, case.principal, before.snapshot_id, uuid4())
+        assert replay.snapshot_sha256 == before.snapshot_sha256
+        assert replay.result.episodes == before.result.episodes
+        assert replay.result.audit_reference != before.result.audit_reference
+    after = memory.capture(case.scope, case.principal, request, uuid4())
+    assert [e.anchor_meal_id for e in after.result.episodes] == [anchors[1]]
+    assert after.snapshot_id != before.snapshot_id
+
+
+@pytest.mark.parametrize("changed", [0, 2])
+def test_snapshot_fresh_withholds_concurrent_historical_or_query_meal_change(
+    snapshot_case: Case, monkeypatch: pytest.MonkeyPatch, changed: int
+) -> None:
+    from concurrent.futures import ThreadPoolExecutor
+
+    from t1d_api.memory_snapshots import RankingInputs
+    from t1d_memory.contracts import RetrievalResult
+
+    case = snapshot_case
+    anchors = seed(case)
+    service = MemoryService(case.database)
+    service.rebuild(case.scope, case.principal, uuid4())
+    rank = service.rank_result
+    correction = MealInput.model_validate(
+        {
+            "source_event_ref": f"memory-meal-{changed}",
+            "event_time": WHEN + timedelta(hours=4 * changed),
+            "provenance": {
+                "source_type": "synthetic",
+                "source_ref": "synthetic:fixture",
+                "source_version": "1",
+                "recorded_at": WHEN,
+            },
+            "revision": 2,
+            "supersedes_id": anchors[changed],
+            "status": "draft",
+            "components": [{"food_label": "idli"}],
+        }
+    )
+    with ThreadPoolExecutor(max_workers=1) as pool:
+
+        def revise_and_rank(inputs: RankingInputs, identity: UUID, cid: UUID) -> RetrievalResult:
+            future = pool.submit(
+                case.service.ingest,
+                case.scope,
+                case.principal,
+                "meal",
+                [correction],
+                "meal-changed-during-rank",
+                uuid4(),
+            )
+            future.result(timeout=5)
+            return rank(inputs, identity, cid)
+
+        monkeypatch.setattr(service, "rank_result", revise_and_rank)
+        with pytest.raises(DataError) as exc:
+            service.capture(
+                case.scope,
+                case.principal,
+                SnapshotCaptureRequest(anchor_meal_id=anchors[-1]),
+                uuid4(),
+            )
+    assert exc.value.code == "MEMORY_SNAPSHOT_CHANGED"
+    with case.admin.connect() as connection:
+        assert (
+            connection.execute(text("SELECT count(*) FROM memory_retrieval_snapshots")).scalar_one()
+            == 0
+        )
+
+
+def test_snapshot_replay_checks_scope_expiry_and_revocation(snapshot_case: Case) -> None:
+    case = snapshot_case
+    anchors = seed(case)
+    service = MemoryService(case.database)
+    service.rebuild(case.scope, case.principal, uuid4())
+    request = SnapshotCaptureRequest(anchor_meal_id=anchors[-1])
+    expired = service.capture(case.scope, case.principal, request, uuid4())
+    active = service.capture(case.scope, case.principal, request, uuid4())
+    with case.admin.begin() as connection:
+        connection.execute(
+            text(
+                "UPDATE memory_retrieval_snapshots "
+                "SET expires_at=captured_at+interval '1 microsecond' "
+                "WHERE id=:id"
+            ),
+            {"id": expired.snapshot_id},
+        )
+    for identity in (expired.snapshot_id, uuid4()):
+        with pytest.raises(DataError) as exc:
+            service.replay(case.scope, case.principal, identity, uuid4())
+        assert exc.value.status == 404 and exc.value.code == "MEMORY_SNAPSHOT_UNAVAILABLE"
+
+    for study, patient in (
+        (case.scope.study_id, case.foreign_patient),
+        (case.foreign_study, case.scope.patient_id),
+    ):
+        with pytest.raises(DataError) as denied:
+            service.replay(
+                Scope(case.scope.actor_id, study, patient),
+                case.principal,
+                active.snapshot_id,
+                uuid4(),
+            )
+        assert denied.value.status == 404
+
+    with Session(case.admin) as session, session.begin():
+        session.add(
+            ConsentRecord(
+                study_id=case.scope.study_id,
+                patient_id=case.scope.patient_id,
+                version=2,
+                status="revoked",
+                effective_at=datetime.now(UTC),
+                actor_id=case.scope.actor_id,
+                synthetic=True,
+            )
+        )
+    with pytest.raises(DataError) as denied:
+        service.replay(case.scope, case.principal, active.snapshot_id, uuid4())
+    assert denied.value.status == 404
+
+
+def test_snapshot_capture_and_replay_require_audit_commit(snapshot_case: Case) -> None:
+    case = snapshot_case
+    anchors = seed(case)
+    service = MemoryService(case.database)
+    service.rebuild(case.scope, case.principal, uuid4())
+    request = SnapshotCaptureRequest(anchor_meal_id=anchors[-1])
+    original = service.capture(case.scope, case.principal, request, uuid4())
+    with case.admin.begin() as connection:
+        connection.execute(text("REVOKE INSERT ON audit_events FROM t1d_runtime"))
+    with pytest.raises(DataError) as capture:
+        service.capture(case.scope, case.principal, request, uuid4())
+    with pytest.raises(DataError) as replay:
+        service.replay(case.scope, case.principal, original.snapshot_id, uuid4())
+    assert capture.value.status == replay.value.status == 503
+    with case.admin.connect() as connection:
+        assert (
+            connection.execute(text("SELECT count(*) FROM memory_retrieval_snapshots")).scalar_one()
+            == 1
+        )
+
+
+def test_snapshot_withholds_tampered_vector_and_replay_from_withdrawn_source(
+    snapshot_case: Case,
+) -> None:
+    import json
+
+    from t1d_memory.ranking import embed
+
+    case = snapshot_case
+    anchors = seed(case)
+    service = MemoryService(case.database)
+    service.rebuild(case.scope, case.principal, uuid4())
+    request = SnapshotCaptureRequest(
+        anchor_meal_id=anchors[-1], retrieval_profile_version="vector-v1"
+    )
+    pinned = service.capture(case.scope, case.principal, request, uuid4())
+    evidence = pinned.result.episodes[0]
+    with case.admin.begin() as connection:
+        connection.execute(
+            text("UPDATE memory_episodes SET embedding=CAST(:vector AS vector) WHERE id=:id"),
+            {"vector": json.dumps(embed(("unrelated-food",))), "id": evidence.episode_id},
+        )
+    with pytest.raises(DataError) as inconsistent:
+        service.capture(case.scope, case.principal, request, uuid4())
+    assert inconsistent.value.code == "MEMORY_PROJECTION_INCONSISTENT"
+    replay = service.replay(case.scope, case.principal, pinned.snapshot_id, uuid4())
+    assert replay.result.episodes == pinned.result.episodes
+    with case.admin.begin() as connection:
+        connection.execute(
+            update(DataSource)
+            .where(
+                DataSource.study_id == case.scope.study_id,
+                DataSource.source_ref == "synthetic:fixture",
+            )
+            .values(approved=False)
+        )
+    with pytest.raises(DataError) as unavailable:
+        service.replay(case.scope, case.principal, pinned.snapshot_id, uuid4())
+    assert unavailable.value.code == "MEMORY_SNAPSHOT_UNAVAILABLE"
+
+
+def test_snapshot_withdrawal_committed_during_ranking_blocks_release(
+    snapshot_case: Case, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from t1d_api.memory_snapshots import RankingInputs
+    from t1d_memory.contracts import RetrievalResult
+
+    case = snapshot_case
+    anchors = seed(case)
+    service = MemoryService(case.database)
+    service.rebuild(case.scope, case.principal, uuid4())
+    request = SnapshotCaptureRequest(anchor_meal_id=anchors[-1])
+    previous = service.capture(case.scope, case.principal, request, uuid4())
+    rank = service.rank_result
+
+    def withdraw_then_rank(inputs: RankingInputs, identity: UUID, cid: UUID) -> RetrievalResult:
+        with Session(case.admin) as session, session.begin():
+            session.add(
+                ConsentRecord(
+                    study_id=case.scope.study_id,
+                    patient_id=case.scope.patient_id,
+                    version=2,
+                    status="revoked",
+                    effective_at=datetime.now(UTC),
+                    actor_id=case.scope.actor_id,
+                    synthetic=True,
+                )
+            )
+        return rank(inputs, identity, cid)
+
+    monkeypatch.setattr(service, "rank_result", withdraw_then_rank)
+    with pytest.raises(DataError) as capture:
+        service.capture(case.scope, case.principal, request, uuid4())
+    with pytest.raises(DataError) as replay:
+        service.replay(case.scope, case.principal, previous.snapshot_id, uuid4())
+    assert capture.value.status == replay.value.status == 404
+    with case.admin.connect() as connection:
+        assert (
+            connection.execute(text("SELECT count(*) FROM memory_retrieval_snapshots")).scalar_one()
+            == 1
+        )
+
+
+def test_snapshot_api_capture_and_replay_use_protected_contract(snapshot_case: Case) -> None:
+    case = snapshot_case
+    anchors = seed(case)
+    MemoryService(case.database).rebuild(case.scope, case.principal, uuid4())
+    app = create_app(
+        Settings(environment="test"), enable_synthetic_memory=True, database=case.database
+    )
+
+    class Auth:
+        async def authenticate(self, request: object) -> Principal:
+            return case.principal
+
+    app.dependency_overrides[get_authenticator] = Auth
+    headers = {"X-Study-ID": str(case.scope.study_id)}
+    route = f"/api/v1/patients/{case.scope.patient_id}/memory/snapshots"
+    with TestClient(app) as client:
+        first = client.post(route, headers=headers, json={"anchor_meal_id": str(anchors[-1])})
+        assert first.status_code == 200 and first.headers["Cache-Control"] == "no-store"
+        snapshot = first.json()
+        assert snapshot["schema_version"] == "2.0" and snapshot["operation"] == "capture"
+        assert snapshot["anchor_meal_revision_id"] == str(anchors[-1])
+        assert len(snapshot["result"]["episodes"]) == 2
+        second = client.post(f"{route}/{snapshot['snapshot_id']}/replay", headers=headers)
+        assert second.status_code == 200 and second.headers["Cache-Control"] == "no-store"
+        assert second.json()["operation"] == "replay"
+        assert second.json()["snapshot_sha256"] == snapshot["snapshot_sha256"]
+        assert second.json()["result"]["episodes"] == snapshot["result"]["episodes"]
 
 
 def test_consent_revocation_serializes_with_retrieval_and_denies_retry(

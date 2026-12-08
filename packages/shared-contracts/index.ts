@@ -147,6 +147,23 @@ export type SessionResponse = {
   readonly expires_at: string;
 };
 
+export type SnapshotCaptureRequest = {
+  readonly anchor_meal_id: string;
+  readonly limit: number;
+  readonly retrieval_profile_version: "structured-v1" | "vector-v1" | "hybrid-v1";
+};
+
+export type SnapshotRetrievalResult = {
+  readonly schema_version: "2.0";
+  readonly operation: "capture" | "replay";
+  readonly snapshot_id: string;
+  readonly snapshot_sha256: string;
+  readonly anchor_meal_revision_id: string;
+  readonly captured_at: string;
+  readonly expires_at: string;
+  readonly result: RetrievalResult;
+};
+
 export type VisionAvailability = {
   readonly experimental: true;
   readonly available: boolean;

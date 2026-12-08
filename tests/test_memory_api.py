@@ -14,8 +14,9 @@ from t1d_api.config import Settings
 from t1d_api.contracts import Role
 from t1d_api.data.errors import DataError
 from t1d_api.db.session import Scope
-from t1d_memory.contracts import RetrievalRequest
-from t1d_memory.episodes import build_episodes
+from t1d_api.memory_snapshots import RankingInputs
+from t1d_memory.contracts import RetrievalRequest, SnapshotCaptureRequest
+from t1d_memory.episodes import build_episodes, foods_and_nutrients
 from t1d_memory.synthetic import PATIENT, STUDY, cohort, meal
 
 
@@ -25,6 +26,8 @@ def test_memory_default_authentication_stays_closed() -> None:
     ) as client:
         for path, body in (
             ("memory/rebuild", {}),
+            ("memory/snapshots", {"anchor_meal_id": str(uuid4())}),
+            (f"memory/snapshots/{uuid4()}/replay", None),
             (
                 "historical-retrievals",
                 {"input_cutoff": datetime.now(UTC).isoformat(), "anchor_meal_id": str(uuid4())},
@@ -73,14 +76,15 @@ def test_memory_graph_configuration_stays_local(uri: str) -> None:
         Settings(memory_neo4j_uri=uri, memory_neo4j_user="test", memory_neo4j_password="test")  # type: ignore[arg-type]
 
 
-@pytest.mark.parametrize("changed", [False, True])
-def test_retrieval_rereads_canonical_history_and_rebuilds_on_change(
-    monkeypatch: pytest.MonkeyPatch, changed: bool
+@pytest.mark.parametrize("removed", [None, "query", "history"])
+def test_retrieval_withholds_changed_query_meal_or_history(
+    monkeypatch: pytest.MonkeyPatch, removed: str | None
 ) -> None:
     anchor = meal(4)
     events = [*cohort(4), anchor]
     stored, _ = build_episodes(events, anchor.event_time, STUDY, PATIENT)
-    final = [anchor] if changed else [event.model_copy(deep=True) for event in events]
+    final = events[:-1] if removed == "query" else [anchor] if removed == "history" else events
+    final = [event.model_copy(deep=True) for event in final]
     reads = MagicMock(side_effect=[events, final])
     builds = MagicMock(wraps=build_episodes)
     auth = MagicMock()
@@ -99,7 +103,7 @@ def test_retrieval_rereads_canonical_history_and_rebuilds_on_change(
     service = memory_service.MemoryService(MagicMock())
     scope = Scope(actor, STUDY, PATIENT)
     query = RetrievalRequest(input_cutoff=anchor.event_time, anchor_meal_id=anchor.id)
-    if changed:
+    if removed is not None:
         with pytest.raises(DataError) as exc:
             service.retrieve(scope, principal, query, uuid4())
         assert exc.value.code == "MEMORY_SNAPSHOT_CHANGED"
@@ -107,14 +111,56 @@ def test_retrieval_rereads_canonical_history_and_rebuilds_on_change(
         assert service.retrieve(scope, principal, query, uuid4()).status == "evidence"
         assert auth.call_count == 2
     assert reads.call_count == 2
-    assert builds.call_count == (2 if changed else 1)
+    assert builds.call_count == 1
 
 
 def test_memory_and_future_routes_absent_by_default() -> None:
     for settings in (Settings(), Settings(environment="test")):
         with TestClient(create_app(settings)) as client:
-            for path in ("memory/rebuild", "historical-retrievals", "forecasts", "simulations"):
+            for path in (
+                "memory/rebuild",
+                "historical-retrievals",
+                "memory/snapshots",
+                f"memory/snapshots/{uuid4()}/replay",
+                "forecasts",
+                "simulations",
+            ):
                 response = client.post(f"/api/v1/patients/{uuid4()}/{path}", json={})
                 assert response.status_code == 404
     with pytest.raises(ValueError, match="requires the test environment"):
         create_app(Settings(), enable_synthetic_memory=True)
+
+
+def test_snapshot_capture_requires_server_cutoff() -> None:
+    with pytest.raises(ValidationError):
+        SnapshotCaptureRequest.model_validate(
+            {"anchor_meal_id": str(uuid4()), "input_cutoff": datetime.now(UTC).isoformat()}
+        )
+
+
+def test_snapshot_scores_reject_projection_disagreement() -> None:
+    anchor = meal(1)
+    content = foods_and_nutrients(anchor)
+    assert content is not None
+    foods, nutrients = content
+    episodes, _ = build_episodes(cohort(1), anchor.event_time, STUDY, PATIENT)
+    (episode,) = episodes
+    key = str(episode.id)
+    inputs = RankingInputs(
+        query=RetrievalRequest(
+            input_cutoff=anchor.event_time,
+            anchor_meal_id=anchor.id,
+            retrieval_profile_version="hybrid-v1",
+        ),
+        foods=foods,
+        nutrients=nutrients,
+        candidates=episodes,
+        vectors={key: 1.0},
+        graphs={key: 1.0},
+        watermark=anchor.event_time,
+    )
+    memory_service.MemoryService.verify_scores(inputs)
+    for changes in ({"vectors": {key: 0.8}}, {"graphs": {key: 0.8}}):
+        with pytest.raises(DataError) as rejected:
+            memory_service.MemoryService.verify_scores(inputs.model_copy(update=changes))
+        assert rejected.value.code == "MEMORY_PROJECTION_INCONSISTENT"

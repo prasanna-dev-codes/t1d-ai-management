@@ -72,11 +72,15 @@ def canonical_events(session: Session, scope: Scope, cutoff: datetime) -> list[E
             nutrition_by_meal: dict[UUID, list[NutritionRecord]] = {}
             if kind == "meal":
                 for component in session.scalars(
-                    select(MealComponent).where(MealComponent.meal_id.in_(ids))
+                    select(MealComponent)
+                    .where(MealComponent.meal_id.in_(ids))
+                    .order_by(MealComponent.id)
                 ):
                     components_by_meal.setdefault(component.meal_id, []).append(component)
                 for record in session.scalars(
-                    select(NutritionRecord).where(NutritionRecord.meal_id.in_(ids))
+                    select(NutritionRecord)
+                    .where(NutritionRecord.meal_id.in_(ids))
+                    .order_by(NutritionRecord.id)
                 ):
                     nutrition_by_meal.setdefault(record.meal_id, []).append(record)
             for row in selected:
