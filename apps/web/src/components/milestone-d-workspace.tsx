@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import type { ImportPreview, MealCalculation, MeasuredMeal, StoredRevision } from "@t1d/shared-contracts";
 import { milestoneD, type RecordKind } from "@/lib/milestone-d";
+import { VisionTester } from "./vision-tester";
 import { HistoricalGlucoseChart } from "./historical-glucose-chart";
 import { loadScopedHistory, type ScopedHistory } from "@/lib/research-history";
 
@@ -21,10 +22,11 @@ function latest(rows: StoredRevision[]) {
   return rows.filter(row => !rows.some(other => other.identity === row.identity && other.revision > row.revision));
 }
 
-export function MilestoneDWorkspace() {
+export function MilestoneDWorkspace({ enableMealVision = false }: { enableMealVision?: boolean }) {
   const access = useRef<Access | null>(null);
   const operation = useRef<AbortController | null>(null);
   const [catalogue, setCatalogue] = useState<Catalogues>(emptyCatalogues);
+  const [visionSession, setVisionSession] = useState<Access>();
   const [history, setHistory] = useState<ScopedHistory>();
   const [imports, setImports] = useState<StoredRevision[]>([]);
   const [importPreview, setImportPreview] = useState<ImportPreview>();
@@ -42,6 +44,7 @@ export function MilestoneDWorkspace() {
   function reset() {
     operation.current?.abort();
     access.current = null;
+    setVisionSession(undefined);
     setCatalogue(emptyCatalogues); setHistory(undefined); setImports([]); setImportPreview(undefined);
     setMeal(undefined); setRecentMeal(undefined); setLines([emptyLine()]); setSearch(""); setSelected([]);
     setStatus(""); setError(""); setBusy(false);
@@ -60,6 +63,7 @@ export function MilestoneDWorkspace() {
       delivery: delivery.records, profile: profile.records, context: context.records });
     setImports(importHistory.records);
     setHistory(canonical);
+    if (enableMealVision) setVisionSession(session);
   }
 
   async function run(task: (session: Access, signal: AbortSignal) => Promise<void>) {
@@ -73,6 +77,7 @@ export function MilestoneDWorkspace() {
       await task(session, active.signal);
     } catch (failure) {
       if (!active.signal.aborted) {
+        setVisionSession(undefined);
         setCatalogue(emptyCatalogues); setHistory(undefined); setImports([]);
         setImportPreview(undefined); setMeal(undefined); setRecentMeal(undefined);
         setError(failure instanceof Error && [
@@ -193,6 +198,9 @@ export function MilestoneDWorkspace() {
       </section>
       <section className="space-y-3">
         <h2 className="text-xl font-semibold">Measured meal</h2>
+        {visionSession && <VisionTester candidate session={visionSession} onMealReview={query => {
+          setSearch(query);
+        }} />}
         <label>Search food identities<input className={field} value={search} onChange={event => setSearch(event.target.value)} /></label>
         <form onSubmit={event => { event.preventDefault(); previewMeal(event.currentTarget); }} className="space-y-3">
           <label>Intake time<input type="datetime-local" name="intake" className={field} /></label>

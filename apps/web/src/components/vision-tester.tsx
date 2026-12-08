@@ -7,8 +7,13 @@ import { VisionClientError, analyzeVision, validScope, validateFile, previewDime
 import { analyzeCandidate, type CandidateResult } from "@/lib/vision-candidate";
 import { CandidateReview } from "./candidate-review";
 
-export function VisionTester({ candidate = false }: { candidate?: boolean }) {
-  const [scope, setScope] = useState({ study: "", patient: "" });
+export function VisionTester({ candidate = false, session, onMealReview }: {
+  candidate?: boolean;
+  session?: { study: string; patient: string; bearer: string };
+  onMealReview?: (query: string) => void;
+}) {
+  const [localScope, setScope] = useState({ study: "", patient: "" });
+  const scope = session ?? localScope;
   const [upload, setUpload] = useState<{ file: File; preview: string } | null>(null);
   const [availability, setAvailability] = useState<VisionAvailability | null>(null);
   const [result, setResult] = useState<VisionResult | null>(null);
@@ -42,7 +47,7 @@ export function VisionTester({ candidate = false }: { candidate?: boolean }) {
     setBusy(true); setError(""); setResult(null); resetReview();
     try {
       if (kind === "status") { const value = await visionStatus(scope, active.signal); if (!active.signal.aborted) setAvailability(value); }
-      else if (candidate && upload) { const value = await analyzeCandidate(scope, upload.file, active.signal); if (!active.signal.aborted) setCandidateResult(value); }
+      else if (candidate && upload) { const value = await analyzeCandidate(scope, upload.file, active.signal, session?.bearer); if (!active.signal.aborted) setCandidateResult(value); }
       else if (upload) { const value = await analyzeVision(scope, upload.file, active.signal); if (!active.signal.aborted) setResult(value); }
     } catch (failure) {
       if (!active.signal.aborted) { setAvailability(null); setError(failure instanceof VisionClientError ? failure.message : "Vision request failed. Check the service and retry."); }
@@ -53,8 +58,8 @@ export function VisionTester({ candidate = false }: { candidate?: boolean }) {
     <div className="rounded-2xl border border-slate-200 bg-white p-6">
       <h2 className="text-lg font-semibold">Research scope</h2>
       <p className="mt-3 text-sm leading-6 text-slate-600">Use synthetic or explicitly approved food-only images. Do not upload patient photographs. Authentication, a current grant and consent are required.</p>
-      <label className="mt-5 block text-sm font-medium">Study UUID<input className={field} autoComplete="off" value={scope.study} onChange={e => changeScope("study", e.target.value)} disabled={busy} /></label>
-      <label className="mt-4 block text-sm font-medium">Patient UUID<input className={field} autoComplete="off" value={scope.patient} onChange={e => changeScope("patient", e.target.value)} disabled={busy} /></label>
+      {!session && <><label className="mt-5 block text-sm font-medium">Study UUID<input className={field} autoComplete="off" value={scope.study} onChange={e => changeScope("study", e.target.value)} disabled={busy} /></label>
+      <label className="mt-4 block text-sm font-medium">Patient UUID<input className={field} autoComplete="off" value={scope.patient} onChange={e => changeScope("patient", e.target.value)} disabled={busy} /></label></>}
       {!candidate && <button className="mt-5 rounded-lg border border-teal-800 px-4 py-2 text-sm font-semibold text-teal-800 disabled:opacity-40" disabled={busy || !validScope(scope)} onClick={() => void run("status")}>Check model</button>}
       <label className="mt-6 block text-sm font-medium">Food image<input ref={input} className={field} type="file" accept="image/jpeg,image/png" disabled={busy} onChange={e => void choose(e.target.files?.[0])} /></label>
       <p className="mt-2 text-xs leading-5 text-slate-500">JPEG/PNG · 8 MiB maximum · 16 million decoded pixels · single food classification only. Images are not saved by this application.</p>
@@ -69,7 +74,7 @@ export function VisionTester({ candidate = false }: { candidate?: boolean }) {
     <div className="rounded-2xl border border-slate-200 bg-white p-6">
       <h2 className="text-lg font-semibold">Preview and review</h2>
       {upload ? <Image unoptimized src={upload.preview} alt="Selected local food image preview" width={400} height={300} className="mt-5 max-h-64 w-full rounded-lg bg-slate-50 object-contain" /> : <p className="mt-5 text-sm text-slate-500">Select an approved image for a temporary local preview.</p>}
-      {candidate && upload && <CandidateReview key={reviewRevision} result={candidateResult} />}
+      {candidate && upload && <CandidateReview key={reviewRevision} result={candidateResult} onMealReview={onMealReview} />}
       {result && <div className="mt-6" aria-label="Research classification result">
         <p className="font-semibold text-amber-900">{result.status === "abstained" ? "Classifier abstained — review required" : "Human review required"}</p>
         <p className="mt-2 text-sm leading-6 text-slate-600">These are competing single-label hypotheses, not separate meal components. Scores do not establish clinical reliability.</p>

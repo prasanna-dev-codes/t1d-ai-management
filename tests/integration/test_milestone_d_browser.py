@@ -1,5 +1,6 @@
 """Actual browser, HTTP API, synthetic identity and migrated persistence."""
 
+import hashlib
 import json
 import os
 import socket
@@ -20,6 +21,7 @@ from t1d_api.app import create_app
 from t1d_api.auth import Principal, get_authenticator
 from t1d_api.config import Settings
 from t1d_api.db.models import ConsentRecord
+from t1d_vision.candidate import CandidateRuntime
 
 from .conftest import Case
 from .test_milestone_d import CSV, seed_catalogue
@@ -34,9 +36,17 @@ def test_milestone_d_browser(case: Case, tmp_path: Path) -> None:
     root = Path(web).resolve()
     assert root.is_relative_to(Path("/private/tmp"))
     origin = "http://127.0.0.1:3317"
+    bundle = os.getenv("T1D_CANDIDATE_TEST_BUNDLE")
+    photo = os.getenv("T1D_CANDIDATE_RESEARCH_JPEG")
+    candidate = None
+    if bundle and photo:
+        root_bundle = Path(bundle)
+        pin = hashlib.sha256((root_bundle / "candidate.json").read_bytes()).hexdigest()
+        candidate = CandidateRuntime(root_bundle, pin)
     app = create_app(
         Settings(environment="test", enable_milestone_d=True, cors_origins=[origin]),
         database=case.database,
+        vision_candidate=candidate,
     )
 
     class Auth:
@@ -78,6 +88,7 @@ def test_milestone_d_browser(case: Case, tmp_path: Path) -> None:
                     NEXT_PUBLIC_API_BASE_URL=api,
                     NEXT_TELEMETRY_DISABLED="1",
                     T1D_ENABLE_MILESTONE_D_UI="1",
+                    T1D_ENABLE_VISION_CANDIDATE_UI="1" if candidate is not None else "0",
                 ),
             )
             try:
@@ -97,6 +108,7 @@ def test_milestone_d_browser(case: Case, tmp_path: Path) -> None:
                     **seeds,
                     "origin": origin,
                     "csv": CSV,
+                    "candidatePhoto": photo if candidate is not None else None,
                     "study": str(case.scope.study_id),
                     "patient": str(case.scope.patient_id),
                 }

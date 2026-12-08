@@ -29,6 +29,21 @@ try {
     await click("Commit permitted rows");
     await page.getByText(/Latest available historical measurement: 105 mg\/dL at 2020-01-01/).waitFor();
     await page.getByRole("img", { name: "Historical glucose measurements in mg/dL" }).waitFor();
+    if (config.candidatePhoto) {
+      await page.getByLabel("Food image").setInputFiles(config.candidatePhoto);
+      await click("Analyze image");
+      await page.getByRole("heading", { name: "Three single-dish hypotheses" }).waitFor();
+      await page.getByRole("radio", { name: "None of these" }).check();
+      const name = config.foods[0][0].payload.name;
+      await page.getByLabel("Enter food identity manually").fill(name);
+      await click("Use in meal review");
+      assert.equal(await page.getByLabel("Search food identities").inputValue(), name);
+      assert.equal(await page.getByLabel("Food 1", { exact: true }).inputValue(), "");
+      assert.equal(await page.getByRole("button", { name: "Confirm reviewed meal" }).count(), 0);
+      await page.getByLabel("Search food identities").fill("");
+    } else {
+      assert.equal(await page.getByLabel("Food image").count(), 0);
+    }
     await click("Add food");
     for (let index = 0; index < config.foods.length; ++index) {
       const [food, reference] = config.foods[index];
