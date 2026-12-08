@@ -28,9 +28,12 @@ class ProductInput(RevisionInput):
     concentration_unit: Literal["U/mL"] | None = None
     review: Review
     available_from: ExplicitTime
+    available_until: ExplicitTime | None = None
 
     @model_validator(mode="after")
     def reviewed_source(self) -> "ProductInput":
+        if self.available_until is not None and self.available_until <= self.available_from:
+            raise ValueError("Invalid product effective interval")
         if (self.concentration is None) != (self.concentration_unit is None):
             raise ValueError("Concentration requires explicit units")
         if self.review == "approved" and (
@@ -114,6 +117,8 @@ class ContextInput(RevisionInput):
     source: Opaque
     value: Nonnegative | None = None
     unit_or_scale: Opaque | None = None
+    source_recorded_at: ExplicitTime | None = None
+    missing_reason: Literal["not_reported", "unknown"] | None = None
 
     @model_validator(mode="after")
     def bounded_context(self) -> "ContextInput":
@@ -121,7 +126,15 @@ class ContextInput(RevisionInput):
             raise ValueError("Observation value requires its unit or named scale")
         if (self.completion == "complete") != (self.ended_at is not None):
             raise ValueError("Complete intervals require an end")
-        if self.ended_at is not None and self.ended_at < self.started_at:
+        if self.missing_reason is not None and self.value is not None:
+            raise ValueError("Known context cannot also be unavailable")
+        if self.source_recorded_at is not None and (
+            self.source_recorded_at < (self.ended_at or self.started_at)
+            or self.value is None
+            and self.missing_reason is None
+        ):
+            raise ValueError("Context source clock or missingness is inconsistent")
+        if self.ended_at is not None and self.ended_at <= self.started_at:
             raise ValueError("Invalid context interval")
         if self.context_kind in {"sleep", "activity"} and self.completion == "instant":
             raise ValueError("Activity and sleep require interval semantics")
@@ -180,6 +193,10 @@ class RevisionPage(Input):
 
 class ImportInput(Input):
     device: Opaque
+    format_version: Literal["synthetic-cgm-offset-v1", "synthetic-libre-csv-v1"] = (
+        "synthetic-cgm-offset-v1"
+    )
+    clock_zone: Opaque | None = None
     csv: Annotated[str, Field(min_length=1, max_length=64000)]
 
 
@@ -188,13 +205,19 @@ class ImportRow(Input):
     status: Literal["accepted", "duplicate", "conflict", "quarantined"]
     reason: str | None
     original_clock: str
+    original_recorded_clock: str | None = None
+    category: Literal["historical_sensor", "scan_sensor"] | None = None
+    normalized_mmol_l: str | None = None
+    normalization_version: Literal["niddk-0.0555-v1"] | None = None
 
 
 class ImportPreview(Input):
     id: UUID
     sha256: str
     rows: list[ImportRow]
-    format_version: Literal["synthetic-cgm-offset-v1"] = "synthetic-cgm-offset-v1"
+    format_version: Literal["synthetic-cgm-offset-v1", "synthetic-libre-csv-v1"] = (
+        "synthetic-cgm-offset-v1"
+    )
 
 
 class ImportCommit(Input):
@@ -236,3 +259,21 @@ class MealCalculation(Input):
     totals: list[dict[str, JsonValue]]
     complete: bool
     fpu: Literal["unavailable"] = "unavailable"
+
+
+class SettingResolution(Input):
+    status: Literal["available", "unavailable"]
+    reason: (
+        Literal[
+            "missing",
+            "overlap",
+            "revoked",
+            "pending_review",
+            "unverified_historical_visibility",
+            "history_limit",
+        ]
+        | None
+    )
+    revision_id: UUID | None = None
+    value: Nonnegative | None = None
+    unit: Opaque | None = None

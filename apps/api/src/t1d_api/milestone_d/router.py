@@ -6,6 +6,7 @@ from typing import Any
 from uuid import UUID
 
 from fastapi import APIRouter, Request
+from sqlalchemy import text
 from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from sqlalchemy.orm import Session
 
@@ -13,7 +14,7 @@ from t1d_api.auth import Principal
 from t1d_api.contracts import Role
 from t1d_api.data.errors import DataError
 from t1d_api.data.router import BoundedExactRoute, KeyHeader, PrincipalDep, StudyHeader, database
-from t1d_api.data.schemas import CGMReceipt, MealReceipt
+from t1d_api.data.schemas import CGMReceipt, ExplicitTime, MealReceipt, Opaque
 from t1d_api.data.service import audit
 from t1d_api.db.session import Scope
 from t1d_api.nutrition.references import NutrientValue, bounded
@@ -32,10 +33,12 @@ from .contracts import (
     RecordKind,
     ReferenceInput,
     RevisionPage,
+    SettingResolution,
     StoredRevision,
 )
 from .imports import commit_preview, create_preview
 from .meals import calculate, confirm
+from .settings_resolution import lock_records, resolve_setting
 from .store import Table, append, check_scope, current, get, list_rows
 
 router = APIRouter(
@@ -94,12 +97,31 @@ def validate_links(session: Session, scope: Scope, principal: Principal, body: P
     if isinstance(body, DeliveryInput):
         product = current(session, "patient_extensions", scope, body.product_revision, "product")
         metadata = ProductInput.model_validate(product.payload)
-        if metadata.review != "approved" or metadata.available_from > body.event_time:
+        if (
+            metadata.review != "approved"
+            or metadata.available_from > body.event_time
+            or metadata.available_until is not None
+            and body.event_time >= metadata.available_until
+        ):
             raise DataError(422, "INVALID_INPUT")
         if body.predecessor is not None:
             prior = get(session, "patient_extensions", scope, body.predecessor, "delivery")
-            if prior.payload["event_kind"] != body.event_kind:
+            if prior.payload["event_kind"] != body.event_kind or prior.payload.get(
+                "plan_revision"
+            ) != (str(body.plan_revision) if body.plan_revision else None):
                 raise DataError(422, "INVALID_INPUT")
+            if (
+                body.event_kind == "planned"
+                and session.execute(
+                    text(
+                        "SELECT EXISTS (SELECT 1 FROM patient_extensions WHERE study_id=:study "
+                        "AND patient_id=:patient AND kind='delivery' "
+                        "AND payload->>'plan_revision'=:plan)"
+                    ),
+                    {"study": scope.study_id, "patient": scope.patient_id, "plan": str(prior.id)},
+                ).scalar_one()
+            ):
+                raise DataError(409, "EVENT_CONFLICT")
         if body.plan_revision:
             plan = current(session, "patient_extensions", scope, body.plan_revision, "delivery")
             if plan.payload["event_kind"] != "planned" or plan.payload["product_revision"] != str(
@@ -136,7 +158,20 @@ def save_record(
     scope = Scope(principal.subject_id, study, patient_id)
     with faults(), database(request).sessions.begin() as session:
         check_scope(session, scope, principal, write=True)
+        if kind in {"delivery", "product"}:
+            lock_records(session, scope, "insulin")
+        if kind == "profile":
+            lock_records(session, scope, "profile")
         validate_links(session, scope, principal, body)
+        payload = body.model_dump(mode="json")
+        # Omit only new optional fields with no evidence to retain old request digests.
+        optional = {
+            "product": ("available_until",),
+            "context": ("source_recorded_at", "missing_reason"),
+        }
+        for field in optional.get(kind, ()):
+            if payload.get(field) is None:
+                payload.pop(field, None)
         return append(
             session,
             table_for(kind),
@@ -144,7 +179,7 @@ def save_record(
             kind=kind,
             identity=body.identity,
             predecessor=body.predecessor,
-            payload=body.model_dump(mode="json"),
+            payload=payload,
             key=key,
             correlation=request.state.correlation_id,
         )
@@ -251,3 +286,28 @@ def confirm_meal(
             key,
             request.state.correlation_id,
         )
+
+
+@router.get("/settings/resolution", response_model=SettingResolution)
+def setting_resolution(
+    request: Request,
+    patient_id: UUID,
+    study: StudyHeader,
+    principal: PrincipalDep,
+    name: Opaque,
+    effective_at: ExplicitTime,
+    historical_cutoff: ExplicitTime | None = None,
+) -> SettingResolution:
+    scope = Scope(principal.subject_id, study, patient_id)
+    with faults(), database(request).sessions.begin() as session:
+        check_scope(session, scope, principal, write=False)
+        resolution = resolve_setting(session, scope, name, effective_at, historical_cutoff)
+        audit(
+            session,
+            scope,
+            "milestone_d_setting_resolution",
+            "profile",
+            resolution.revision_id,
+            request.state.correlation_id,
+        )
+        return resolution

@@ -117,6 +117,22 @@
           "title": "Identity",
           "type": "string"
         },
+        "missing_reason": {
+          "anyOf": [
+            {
+              "enum": [
+                "not_reported",
+                "unknown"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Missing Reason"
+        },
         "predecessor": {
           "anyOf": [
             {
@@ -136,6 +152,19 @@
           "pattern": "^[A-Za-z0-9_.:/-]+$",
           "title": "Source",
           "type": "string"
+        },
+        "source_recorded_at": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Source Recorded At"
         },
         "started_at": {
           "format": "date-time",
@@ -747,6 +776,21 @@
     "ImportInput": {
       "additionalProperties": false,
       "properties": {
+        "clock_zone": {
+          "anyOf": [
+            {
+              "maxLength": 128,
+              "minLength": 1,
+              "pattern": "^[A-Za-z0-9_.:/-]+$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Clock Zone"
+        },
         "csv": {
           "maxLength": 64000,
           "minLength": 1,
@@ -758,6 +802,15 @@
           "minLength": 1,
           "pattern": "^[A-Za-z0-9_.:/-]+$",
           "title": "Device",
+          "type": "string"
+        },
+        "format_version": {
+          "default": "synthetic-cgm-offset-v1",
+          "enum": [
+            "synthetic-cgm-offset-v1",
+            "synthetic-libre-csv-v1"
+          ],
+          "title": "Format Version",
           "type": "string"
         }
       },
@@ -772,8 +825,11 @@
       "additionalProperties": false,
       "properties": {
         "format_version": {
-          "const": "synthetic-cgm-offset-v1",
           "default": "synthetic-cgm-offset-v1",
+          "enum": [
+            "synthetic-cgm-offset-v1",
+            "synthetic-libre-csv-v1"
+          ],
           "title": "Format Version",
           "type": "string"
         },
@@ -805,9 +861,62 @@
     "ImportRow": {
       "additionalProperties": false,
       "properties": {
+        "category": {
+          "anyOf": [
+            {
+              "enum": [
+                "historical_sensor",
+                "scan_sensor"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Category"
+        },
+        "normalization_version": {
+          "anyOf": [
+            {
+              "const": "niddk-0.0555-v1",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Normalization Version"
+        },
+        "normalized_mmol_l": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Normalized Mmol L"
+        },
         "original_clock": {
           "title": "Original Clock",
           "type": "string"
+        },
+        "original_recorded_clock": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Original Recorded Clock"
         },
         "reason": {
           "anyOf": [
@@ -1185,6 +1294,19 @@
           "format": "date-time",
           "title": "Available From",
           "type": "string"
+        },
+        "available_until": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Available Until"
         },
         "brand": {
           "maxLength": 256,
@@ -1843,6 +1965,84 @@
         "expires_at"
       ],
       "title": "SessionResponse",
+      "type": "object"
+    },
+    "SettingResolution": {
+      "additionalProperties": false,
+      "properties": {
+        "reason": {
+          "anyOf": [
+            {
+              "enum": [
+                "missing",
+                "overlap",
+                "revoked",
+                "pending_review",
+                "unverified_historical_visibility",
+                "history_limit"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Reason"
+        },
+        "revision_id": {
+          "anyOf": [
+            {
+              "format": "uuid",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Revision Id"
+        },
+        "status": {
+          "enum": [
+            "available",
+            "unavailable"
+          ],
+          "title": "Status",
+          "type": "string"
+        },
+        "unit": {
+          "anyOf": [
+            {
+              "maxLength": 128,
+              "minLength": 1,
+              "pattern": "^[A-Za-z0-9_.:/-]+$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Unit"
+        },
+        "value": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Value"
+        }
+      },
+      "required": [
+        "status",
+        "reason"
+      ],
+      "title": "SettingResolution",
       "type": "object"
     },
     "SnapshotCaptureRequest": {

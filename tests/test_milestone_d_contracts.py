@@ -64,3 +64,51 @@ def test_partial_sleep_and_pending_profile_preserve_unknowns() -> None:
                 "settings": [],
             }
         )
+
+
+def test_archit_synthetic_libre_preserves_category_units_and_normalization() -> None:
+    from pathlib import Path
+
+    fixture = Path(__file__).parent / "fixtures/milestone-d/synthetic-libre-history.csv"
+    parsed = parse_csv(
+        ImportInput(
+            device="fictional-device",
+            format_version="synthetic-libre-csv-v1",
+            csv=fixture.read_text(),
+            clock_zone="America/New_York",
+        )
+    )
+    assert [row.status for row, _ in parsed] == [
+        "accepted",
+        "accepted",
+        "duplicate",
+        "quarantined",
+        "quarantined",
+        "conflict",
+        "conflict",
+    ]
+    first, first_item = parsed[0]
+    second, second_item = parsed[1]
+    assert first_item and second_item
+    assert first.category == "historical_sensor" and first.original_recorded_clock
+    assert second_item.glucose_unit == "mmol/L" and second.normalized_mmol_l == "5.5"
+    assert first.normalized_mmol_l == "6.1050"
+
+
+@pytest.mark.parametrize(
+    ("clock", "reason"),
+    [
+        ("2020-11-01T01:30:00", "AMBIGUOUS_CLOCK"),
+        ("2020-03-08T02:30:00", "NONEXISTENT_CLOCK"),
+        ("2020-01-01T07:00:00-04:00", "CLOCK_EVIDENCE_CONFLICT"),
+    ],
+)
+def test_iana_clock_evidence_fails_closed(clock: str, reason: str) -> None:
+    parsed = parse_csv(
+        ImportInput(
+            device="fixture",
+            clock_zone="America/New_York",
+            csv=f"measured_at,recorded_at,value,unit\n{clock},{clock},105,mg/dL\n",
+        )
+    )
+    assert parsed[0][0].reason == reason and parsed[0][1] is None

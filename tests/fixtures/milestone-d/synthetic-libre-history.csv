@@ -1,0 +1,8 @@
+device,category,measured,recorded,value,unit
+fictional-device,historical_sensor,2020-01-01T08:00:00,2020-01-01T08:00:00,110,mg/dL
+fictional-device,historical_sensor,2020-01-01T07:15:00,2020-01-01T07:15:00,5.5,mmol/L
+fictional-device,historical_sensor,2020-01-01T08:00:00,2020-01-01T08:00:00,110,mg/dL
+fictional-device,historical_sensor,2020-01-01T06:00:00,2020-01-01T06:00:00,110,invalid
+fictional-device,unsupported,2020-01-01T06:00:00,2020-01-01T06:00:00,110,mg/dL
+fictional-device,historical_sensor,2020-01-01T06:15:00,2020-01-01T06:15:00,90,mg/dL
+fictional-device,historical_sensor,2020-01-01T06:15:00,2020-01-01T06:15:00,95,mg/dL

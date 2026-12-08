@@ -103,7 +103,10 @@ export function MilestoneDWorkspace() {
       const file = data.get("file");
       if (!(file instanceof File) || !file.size || file.size > 64000) throw new Error("Choose a synthetic CSV of at most 64 kB.");
       const result = await milestoneD(session, session.bearer, signal).previewImport(
-        { device: get(data, "device"), csv: await file.text() }, crypto.randomUUID());
+        { device: get(data, "device"), csv: await file.text(),
+          format_version: get(data, "format") === "synthetic-libre-csv-v1"
+            ? "synthetic-libre-csv-v1" : "synthetic-cgm-offset-v1",
+          clock_zone: get(data, "clock-zone").trim() || null }, crypto.randomUUID());
       if (signal.aborted) return;
       setImportPreview(result); setImportKey(crypto.randomUUID());
       setSelected(result.rows.filter(row => row.status === "accepted").map(row => row.row));
@@ -164,6 +167,11 @@ export function MilestoneDWorkspace() {
         <h2 className="text-xl font-semibold">Synthetic CGM import</h2>
         <form onSubmit={loadFile} className="flex flex-wrap items-end gap-3">
           <label>Device reference<input className={field} name="device" defaultValue="synthetic-meter" required /></label>
+          <label>Fixture format<select name="format" className={field}>
+            <option value="synthetic-cgm-offset-v1">Synthetic offset CSV</option>
+            <option value="synthetic-libre-csv-v1">Synthetic Libre fixture</option>
+          </select></label>
+          <label>IANA timezone (optional)<input name="clock-zone" className={field} placeholder="America/New_York" /></label>
           <label>Historical CSV<input className={field} name="file" type="file" accept=".csv,text/csv" required /></label>
           <button className={button}>Preview import</button>
         </form>

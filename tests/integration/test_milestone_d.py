@@ -312,6 +312,8 @@ def test_profile_independent_clinician_and_reference_withdrawal(case: Case) -> N
         async def authenticate(self, request: Request) -> Principal:
             if request.headers.get("authorization") == "Bearer synthetic-review":
                 return reviewer
+            if request.headers.get("authorization") == "Bearer synthetic-revoker":
+                return case.principal.model_copy(update={"roles": frozenset({Role.CLINICIAN})})
             return case.principal
 
     app = create_app(Settings(environment="test", enable_milestone_d=True), database=case.database)
@@ -331,6 +333,12 @@ def test_profile_independent_clinician_and_reference_withdrawal(case: Case) -> N
         endpoint = f"{base}/records/profile"
         created = client.post(endpoint, headers=headers | {"Idempotency-Key": "draft"}, json=draft)
         assert created.status_code == 201
+        resolver = f"{base}/settings/resolution"
+        params = {"name": "fictional-parameter", "effective_at": NOW}
+        assert (
+            client.get(resolver, headers=headers, params=params).json()["reason"]
+            == "pending_review"
+        )
         review = draft | {
             "predecessor": created.json()["id"],
             "status": "approved",
@@ -356,6 +364,48 @@ def test_profile_independent_clinician_and_reference_withdrawal(case: Case) -> N
         )
         assert approved.status_code == 201, approved.text
         assert approved.json()["revision"] == 2
+        resolved = client.get(resolver, headers=headers, params=params).json()
+        assert resolved["revision_id"] == approved.json()["id"] and resolved["value"] == "1"
+        assert (
+            client.get(
+                resolver, headers=headers, params=params | {"historical_cutoff": NOW}
+            ).json()["reason"]
+            == "unverified_historical_visibility"
+        )
+        assert (
+            client.get(
+                resolver, headers=headers, params=params | {"effective_at": "2019-01-01T12:00:00Z"}
+            ).json()["reason"]
+            == "missing"
+        )
+        assert (
+            client.get(
+                f"/api/v2/patients/{case.foreign_patient}/milestone-d/settings/resolution",
+                headers=headers,
+                params=params,
+            ).status_code
+            == 404
+        )
+        revoked = client.post(
+            endpoint,
+            headers=headers
+            | {"Authorization": "Bearer synthetic-revoker", "Idempotency-Key": "revoked-settings"},
+            json=review
+            | {
+                "status": "revoked",
+                "unavailable_reason": "revoked",
+                "predecessor": approved.json()["id"],
+            },
+        )
+        assert revoked.status_code == 201, revoked.text
+        assert client.get(resolver, headers=headers, params=params).json()["reason"] == "revoked"
+        other = client.post(
+            endpoint,
+            headers=headers | {"Idempotency-Key": "overlap"},
+            json=draft | {"identity": "overlapping-setting"},
+        )
+        assert other.status_code == 201
+        assert client.get(resolver, headers=headers, params=params).json()["reason"] == "overlap"
 
         food, ref = seeds["foods"][0]
         withdrawn = client.post(
@@ -386,3 +436,218 @@ def test_profile_independent_clinician_and_reference_withdrawal(case: Case) -> N
         assert preview.status_code == 409
         rows = client.get(f"{base}/records/reference", headers=headers).json()["records"]
         assert {x["id"] for x in rows} >= {ref["id"], withdrawn.json()["id"]}
+
+
+def test_profile_resolution_serializes_after_uncommitted_revision(case: Case) -> None:
+    from concurrent.futures import ThreadPoolExecutor
+    from time import monotonic, sleep
+
+    from t1d_api.milestone_d.settings_resolution import lock_records
+    from t1d_api.milestone_d.store import append, check_scope
+
+    class Auth:
+        async def authenticate(self, request: object) -> Principal:
+            return case.principal
+
+    app = create_app(Settings(environment="test", enable_milestone_d=True), database=case.database)
+    app.dependency_overrides[get_authenticator] = Auth
+    endpoint = f"/api/v2/patients/{case.scope.patient_id}/milestone-d/settings/resolution"
+    params = {"name": "fixture", "effective_at": NOW}
+    headers = {"X-Study-ID": str(case.scope.study_id)}
+    with TestClient(app) as client, ThreadPoolExecutor(max_workers=1) as pool:
+        assert client.get(endpoint, params=params, headers=headers).json()["reason"] == "missing"
+        with case.database.sessions.begin() as writer:
+            check_scope(writer, case.scope, case.principal, write=True)
+            lock_records(writer, case.scope, "profile")
+            append(
+                writer,
+                "patient_extensions",
+                case.scope,
+                kind="profile",
+                identity="fixture",
+                key="commit-visibility",
+                correlation=uuid4(),
+                payload={
+                    "identity": "fixture",
+                    "effective_from": NOW,
+                    "evidence": "synthetic:fixture",
+                    "status": "pending",
+                    "unavailable_reason": "approval_pending",
+                    "settings": [{"name": "fixture", "value": "1", "unit": "fixture-unit"}],
+                },
+            )
+            future = pool.submit(client.get, endpoint, params=params, headers=headers)
+            deadline = monotonic() + 5
+            with case.admin.connect() as admin:
+                while monotonic() < deadline:
+                    waiting = admin.execute(
+                        text(
+                            "SELECT EXISTS (SELECT 1 FROM pg_locks WHERE locktype='advisory' "
+                            "AND database=(SELECT oid FROM pg_database "
+                            "WHERE datname=current_database()) "
+                            "AND NOT granted)"
+                        )
+                    ).scalar_one()
+                    if waiting:
+                        break
+                    assert not future.done()
+                    sleep(0.02)
+                else:
+                    pytest.fail("Resolver did not wait for the uncommitted profile")
+        assert future.result(timeout=5).json()["reason"] == "pending_review"
+
+
+def test_archit_libre_mapping_uses_persistent_preview_and_canonical_commit(case: Case) -> None:
+    from pathlib import Path
+
+    class Auth:
+        async def authenticate(self, request: object) -> Principal:
+            return case.principal
+
+    app = create_app(Settings(environment="test", enable_milestone_d=True), database=case.database)
+    app.dependency_overrides[get_authenticator] = Auth
+    fixture = Path(__file__).parents[1] / "fixtures/milestone-d/synthetic-libre-history.csv"
+    base = f"/api/v2/patients/{case.scope.patient_id}/milestone-d"
+    headers = {"X-Study-ID": str(case.scope.study_id)}
+    with TestClient(app) as client:
+        preview = client.post(
+            f"{base}/imports/preview",
+            headers=headers | {"Idempotency-Key": "archit-preview"},
+            json={
+                "device": "fictional-device",
+                "csv": fixture.read_text(),
+                "clock_zone": "America/New_York",
+                "format_version": "synthetic-libre-csv-v1",
+            },
+        )
+        assert preview.status_code == 201, preview.text
+        result = preview.json()
+        assert result["format_version"] == "synthetic-libre-csv-v1"
+        assert result["rows"][0]["category"] == "historical_sensor"
+        assert result["rows"][1]["normalized_mmol_l"] == "5.5"
+        with case.admin.connect() as connection:
+            assert connection.execute(text("SELECT count(*) FROM cgm_readings")).scalar_one() == 0
+        commit = client.post(
+            f"{base}/imports/commit",
+            headers=headers | {"Idempotency-Key": "archit-commit"},
+            json={"preview_id": result["id"], "sha256": result["sha256"], "accepted_rows": [1, 2]},
+        )
+        assert commit.status_code == 201, commit.text
+        assert commit.json()["accepted"] == 2
+        history = client.get(f"{base}/imports", headers=headers).json()["records"]
+        assert history[0]["payload"]["accepted_rows"] == [1, 2]
+        with case.admin.connect() as connection:
+            observed = connection.execute(
+                text("SELECT glucose_unit, event_time FROM cgm_readings ORDER BY event_time")
+            ).all()
+        assert [row.glucose_unit for row in observed] == ["mmol/L", "mg/dL"]
+        assert observed[0].event_time.isoformat() == "2020-01-01T12:15:00+00:00"
+
+
+def test_reconciled_import_replays_preexisting_receipt(case: Case) -> None:
+    from hashlib import sha256
+    from uuid import UUID
+
+    from t1d_api.data.schemas import CGMInput
+    from t1d_api.milestone_d.store import append, check_scope, get
+
+    class Auth:
+        async def authenticate(self, request: object) -> Principal:
+            return case.principal
+
+    app = create_app(Settings(environment="test", enable_milestone_d=True), database=case.database)
+    app.dependency_overrides[get_authenticator] = Auth
+    base = f"/api/v2/patients/{case.scope.patient_id}/milestone-d"
+    headers = {"X-Study-ID": str(case.scope.study_id)}
+    with TestClient(app) as client:
+        preview = client.post(
+            f"{base}/imports/preview",
+            headers=headers | {"Idempotency-Key": "preview"},
+            json={"device": "legacy-device", "csv": CSV},
+        ).json()
+        identity = UUID(preview["id"])
+        with case.database.sessions.begin() as session:
+            check_scope(session, case.scope, case.principal, write=True)
+            saved = get(session, "patient_extensions", case.scope, identity, "cgm_preview")
+        candidates = saved.payload["candidates"]
+        assert isinstance(candidates, dict)
+        item = CGMInput.model_validate(candidates["1"])
+
+        def legacy_record(session: Session, receipt: dict[str, Any]) -> None:
+            append(
+                session,
+                "patient_extensions",
+                case.scope,
+                kind="cgm_commit",
+                identity=str(identity),
+                key="old-commit",
+                correlation=uuid4(),
+                payload={
+                    "preview_id": str(identity),
+                    "sha256": preview["sha256"],
+                    "receipt": receipt,
+                },
+            )
+
+        key = "import:" + sha256(f"{identity}:old-commit".encode()).hexdigest()
+        old_receipt = case.service.ingest(
+            case.scope,
+            case.principal,
+            "cgm",
+            [item],
+            key,
+            uuid4(),
+            on_commit=legacy_record,
+        )
+        replay = client.post(
+            f"{base}/imports/commit",
+            headers=headers | {"Idempotency-Key": "old-commit"},
+            json={"preview_id": str(identity), "sha256": preview["sha256"], "accepted_rows": [1]},
+        )
+        assert replay.status_code == 201, replay.text
+        assert replay.json()["reading_ids"] == old_receipt["reading_ids"]
+        with case.admin.connect() as connection:
+            assert connection.execute(text("SELECT count(*) FROM cgm_readings")).scalar_one() == 1
+
+
+def test_optional_context_evidence_preserves_legacy_record_retry(case: Case) -> None:
+    from t1d_api.milestone_d.contracts import ContextInput
+    from t1d_api.milestone_d.store import append, check_scope
+
+    class Auth:
+        async def authenticate(self, request: object) -> Principal:
+            return case.principal
+
+    app = create_app(Settings(environment="test", enable_milestone_d=True), database=case.database)
+    app.dependency_overrides[get_authenticator] = Auth
+    body = {
+        "identity": "preexisting-context",
+        "context_kind": "sleep",
+        "started_at": NOW,
+        "completion": "partial",
+        "source": "synthetic:report",
+    }
+    legacy = ContextInput.model_validate(body).model_dump(
+        mode="json",
+        exclude={"source_recorded_at", "missing_reason"},
+    )
+    with case.database.sessions.begin() as session:
+        check_scope(session, case.scope, case.principal, write=True)
+        saved = append(
+            session,
+            "patient_extensions",
+            case.scope,
+            kind="context",
+            identity="preexisting-context",
+            key="previous-context",
+            correlation=uuid4(),
+            payload=legacy,
+        )
+    with TestClient(app) as client:
+        retry = client.post(
+            f"/api/v2/patients/{case.scope.patient_id}/milestone-d/records/context",
+            headers={"X-Study-ID": str(case.scope.study_id), "Idempotency-Key": "previous-context"},
+            json=body,
+        )
+        assert retry.status_code == 201, retry.text
+        assert retry.json()["id"] == str(saved.id)

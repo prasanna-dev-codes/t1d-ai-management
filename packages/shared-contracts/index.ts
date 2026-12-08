@@ -24,6 +24,8 @@ export type ContextInput = {
   readonly source: string;
   readonly value: string | null;
   readonly unit_or_scale: string | null;
+  readonly source_recorded_at: string | null;
+  readonly missing_reason: "not_reported" | "unknown" | null;
 };
 
 export type DeliveryInput = {
@@ -117,6 +119,8 @@ export type ImportCommit = {
 
 export type ImportInput = {
   readonly device: string;
+  readonly format_version: "synthetic-cgm-offset-v1" | "synthetic-libre-csv-v1";
+  readonly clock_zone: string | null;
   readonly csv: string;
 };
 
@@ -124,7 +128,7 @@ export type ImportPreview = {
   readonly id: string;
   readonly sha256: string;
   readonly rows: Array<ImportRow>;
-  readonly format_version: "synthetic-cgm-offset-v1";
+  readonly format_version: "synthetic-cgm-offset-v1" | "synthetic-libre-csv-v1";
 };
 
 export type ImportRow = {
@@ -132,6 +136,10 @@ export type ImportRow = {
   readonly status: "accepted" | "duplicate" | "conflict" | "quarantined";
   readonly reason: string | null;
   readonly original_clock: string;
+  readonly original_recorded_clock: string | null;
+  readonly category: "historical_sensor" | "scan_sensor" | null;
+  readonly normalized_mmol_l: string | null;
+  readonly normalization_version: "niddk-0.0555-v1" | null;
 };
 
 export type JsonValue = unknown;
@@ -204,6 +212,7 @@ export type ProductInput = {
   readonly concentration_unit: "U/mL" | null;
   readonly review: "provisional" | "approved" | "withdrawn";
   readonly available_from: string;
+  readonly available_until: string | null;
 };
 
 export type ProfileInput = {
@@ -296,6 +305,14 @@ export type SessionResponse = {
   readonly subject_id: string;
   readonly roles: Array<Role>;
   readonly expires_at: string;
+};
+
+export type SettingResolution = {
+  readonly status: "available" | "unavailable";
+  readonly reason: "missing" | "overlap" | "revoked" | "pending_review" | "unverified_historical_visibility" | "history_limit" | null;
+  readonly revision_id: string | null;
+  readonly value: string | null;
+  readonly unit: string | null;
 };
 
 export type SnapshotCaptureRequest = {

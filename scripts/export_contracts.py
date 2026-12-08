@@ -21,6 +21,7 @@ from t1d_api.milestone_d.contracts import (
     ProfileInput,
     ReferenceInput,
     RevisionPage,
+    SettingResolution,
     StoredRevision,
 )
 from t1d_memory.contracts import (
@@ -101,6 +102,7 @@ def artifacts() -> dict[Path, str]:
         ReferenceInput,
         RevisionPage,
         StoredRevision,
+        SettingResolution,
     ]
     for model in models:
         schema = model.model_json_schema(mode="serialization")

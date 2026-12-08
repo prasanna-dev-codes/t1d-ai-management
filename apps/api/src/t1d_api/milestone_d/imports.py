@@ -6,6 +6,7 @@ from hashlib import sha256
 from io import StringIO
 from typing import Any, Literal
 from uuid import UUID
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from pydantic import ValidationError
 from sqlalchemy import select, text
@@ -13,25 +14,34 @@ from sqlalchemy.orm import Session
 
 from t1d_api.auth import Principal
 from t1d_api.data.errors import DataError
-from t1d_api.data.schemas import CGMInput
+from t1d_api.data.schemas import CGMInput, glucose
 from t1d_api.data.service import DataService, audit, digest
 from t1d_api.db.models import EventRevision
 from t1d_api.db.session import Database, Scope
 
+from .clocks import ClockProblem, parse_clock
 from .contracts import ImportCommit, ImportInput, ImportPreview, ImportRow
 from .store import append, check_scope, get, latest
 
-_HEADER = ["measured_at", "recorded_at", "value", "unit"]
-_VERSION = "synthetic-cgm-offset-v1"
+_LEGACY_HEADER = ["measured_at", "recorded_at", "value", "unit"]
+_LIBRE_HEADER = ["device", "category", "measured", "recorded", "value", "unit"]
+
+
+def _evidence(raw: str) -> str:
+    return raw[:64] if all(char in "0123456789TtZz:+-. " for char in raw) else ""
 
 
 def parse_csv(body: ImportInput) -> list[tuple[ImportRow, CGMInput | None]]:
+    libre = body.format_version == "synthetic-libre-csv-v1"
+    if len(body.csv.encode()) > 64000:
+        raise DataError(413, "PAYLOAD_TOO_LARGE")
     try:
+        zone = ZoneInfo(body.clock_zone) if body.clock_zone else None
         reader = csv.reader(StringIO(body.csv, newline=""), strict=True)
-        if next(reader, None) != _HEADER:
+        if next(reader, None) != (_LIBRE_HEADER if libre else _LEGACY_HEADER):
             raise DataError(422, "INVALID_INPUT")
         records = list(reader)
-    except csv.Error as exc:
+    except (csv.Error, ZoneInfoNotFoundError, ValueError) as exc:
         raise DataError(422, "INVALID_INPUT") from exc
     if not 1 <= len(records) <= 100:
         raise DataError(422, "INVALID_INPUT")
@@ -40,96 +50,101 @@ def parse_csv(body: ImportInput) -> list[tuple[ImportRow, CGMInput | None]]:
     conflicts: set[str] = set()
     now = datetime.now(UTC)
     for ordinal, parts in enumerate(records, 1):
-        clock = parts[0][:64] if parts else ""
-        # Retain only timestamp-like source evidence, not arbitrary rejected file text.
-        if any(char not in "0123456789TtZz:+-. " for char in clock):
-            clock = ""
-        item = None
+        clock, recorded_clock = "", None
+        category: Literal["historical_sensor", "scan_sensor"] | None = None
         try:
-            if len(parts) != 4:
-                raise ValueError()
-            measured = datetime.fromisoformat(parts[0])
-            recorded = datetime.fromisoformat(parts[1])
-            if measured.utcoffset() is None or recorded.utcoffset() is None:
-                rows.append(
-                    (
-                        ImportRow(
-                            row=ordinal,
-                            status="quarantined",
-                            reason="EXPLICIT_OFFSET_REQUIRED",
-                            original_clock=clock,
-                        ),
-                        None,
-                    )
+            if libre:
+                device, raw_category, raw_clock, raw_recorded, value, unit = parts
+                if device != body.device:
+                    raise ClockProblem("DEVICE_MISMATCH")
+                if raw_category not in {"historical_sensor", "scan_sensor"}:
+                    raise ClockProblem("UNSUPPORTED_CATEGORY")
+                category = (
+                    "historical_sensor" if raw_category == "historical_sensor" else "scan_sensor"
                 )
-                continue
+            else:
+                raw_clock, raw_recorded, value, unit = parts
+            clock, recorded_clock = _evidence(raw_clock), _evidence(raw_recorded)
+            if not libre and zone is None:
+                measured, recorded = (
+                    datetime.fromisoformat(raw_clock),
+                    datetime.fromisoformat(raw_recorded),
+                )
+                if measured.utcoffset() is None or recorded.utcoffset() is None:
+                    raise ClockProblem("EXPLICIT_OFFSET_REQUIRED")
+            else:
+                measured = parse_clock(raw_clock, zone)
+                recorded = parse_clock(raw_recorded, zone)
             if not measured <= recorded <= now:
-                raise ValueError()
-            identity = sha256(
-                f"{body.device}:{measured.astimezone(UTC).isoformat()}".encode()
-            ).hexdigest()
+                raise ClockProblem("INVALID_RECORDING_TIME")
+            stamp = measured.astimezone(UTC).isoformat()
+            key = (
+                f"{body.device}:{stamp}"
+                if category is None
+                else f"{body.device}:{category}:{stamp}"
+            )
             item = CGMInput.model_validate(
                 {
-                    "source_event_ref": identity,
-                    "event_time": parts[0],
+                    "source_event_ref": sha256(key.encode()).hexdigest(),
+                    "event_time": measured,
+                    "device_ref": body.device,
                     "provenance": {
                         "source_type": "synthetic",
                         "source_ref": "synthetic:fixture",
                         "source_version": "1",
-                        "recorded_at": parts[1],
-                        "transformation_version": _VERSION,
+                        "recorded_at": recorded,
+                        "transformation_version": body.format_version,
                     },
-                    "glucose_value": parts[2],
-                    "glucose_unit": parts[3],
-                    "device_ref": body.device,
+                    "glucose_value": value,
+                    "glucose_unit": unit,
                     "sensor_status": "valid",
                 }
             )
-        except (ValidationError, ValueError):
+        except (ValidationError, ValueError) as exc:
+            reason = str(exc) if isinstance(exc, ClockProblem) else "INVALID_READING"
+            if reason == "TIMEZONE_UNAVAILABLE" and not libre:
+                reason = "EXPLICIT_OFFSET_REQUIRED"
             rows.append(
                 (
                     ImportRow(
                         row=ordinal,
                         status="quarantined",
-                        reason="INVALID_READING",
+                        reason=reason,
                         original_clock=clock,
+                        original_recorded_clock=recorded_clock,
+                        category=category,
                     ),
                     None,
                 )
             )
             continue
+        assert item.glucose_value is not None
+        conversion = glucose(item.glucose_value, item.glucose_unit, "mmol/L")
+        row = ImportRow(
+            row=ordinal,
+            status="accepted",
+            reason=None,
+            original_clock=clock,
+            original_recorded_clock=recorded_clock,
+            category=category,
+            normalized_mmol_l=str(conversion.value),
+            normalization_version=conversion.version,
+        )
         previous = seen.get(item.source_event_ref)
         if previous is not None:
-            status: Literal["duplicate", "conflict"] = (
-                "duplicate" if previous == item else "conflict"
-            )
+            status = "duplicate" if previous == item else "conflict"
             if status == "conflict":
                 conflicts.add(item.source_event_ref)
             rows.append(
-                (
-                    ImportRow(
-                        row=ordinal,
-                        status=status,
-                        reason="REPEATED_MEASUREMENT",
-                        original_clock=clock,
-                    ),
-                    None,
-                )
+                (row.model_copy(update={"status": status, "reason": "REPEATED_MEASUREMENT"}), None)
             )
-            continue
-        seen[item.source_event_ref] = item
-        rows.append(
-            (ImportRow(row=ordinal, status="accepted", reason=None, original_clock=clock), item)
-        )
+        else:
+            seen[item.source_event_ref] = item
+            rows.append((row, item))
     # A conflicting clock within one file requires adjudication of every candidate at that clock.
     return [
         (
-            ImportRow(
-                row=row.row,
-                status="conflict",
-                reason="REPEATED_MEASUREMENT",
-                original_clock=row.original_clock,
-            ),
+            row.model_copy(update={"status": "conflict", "reason": "REPEATED_MEASUREMENT"}),
             None,
         )
         if item and item.source_event_ref in conflicts
@@ -157,6 +172,9 @@ def create_preview(
             existing.actor_id != scope.actor_id
             or existing.payload["sha256"] != checksum
             or existing.payload["device"] != body.device
+            or existing.payload.get("format_version", "synthetic-cgm-offset-v1")
+            != body.format_version
+            or existing.payload.get("clock_zone") != body.clock_zone
         ):
             raise DataError(409, "IDEMPOTENCY_CONFLICT")
         audit(session, scope, "idempotent_replay", "cgm_preview", existing.id, correlation)
@@ -165,6 +183,7 @@ def create_preview(
                 "id": existing.id,
                 "sha256": checksum,
                 "rows": existing.payload["rows"],
+                "format_version": body.format_version,
             }
         )
     rows, candidates = [], {}
@@ -207,6 +226,8 @@ def create_preview(
         payload={
             "sha256": checksum,
             "device": body.device,
+            "format_version": body.format_version,
+            "clock_zone": body.clock_zone,
             "rows": [row.model_dump() for row in rows],
             "candidates": candidates,
         },
@@ -216,6 +237,7 @@ def create_preview(
             "id": saved.id,
             "sha256": saved.payload["sha256"],
             "rows": saved.payload["rows"],
+            "format_version": body.format_version,
         }
     )
 
@@ -231,6 +253,8 @@ def commit_preview(
     with db.sessions.begin() as session:
         check_scope(session, scope, principal, write=True)
         preview = get(session, "patient_extensions", scope, body.preview_id, "cgm_preview")
+    if preview.actor_id != scope.actor_id:
+        raise DataError(404, "RESOURCE_UNAVAILABLE")
     if preview.payload["sha256"] != body.sha256 or len(set(body.accepted_rows)) != len(
         body.accepted_rows
     ):
@@ -245,6 +269,16 @@ def commit_preview(
 
     def record(session: Session, receipt: dict[str, Any]) -> None:
         check_scope(session, scope, principal, write=True)
+        previous = latest(session, "patient_extensions", scope, "cgm_commit", str(preview.id))
+        payload: dict[str, Any] = {
+            "preview_id": str(preview.id),
+            "sha256": body.sha256,
+            "receipt": receipt,
+        }
+        # A V1 canonical retry already proves the selected readings match. Reuse the
+        # old manifest shape for pre-reconciliation receipts without modifying them.
+        if previous is None or "accepted_rows" in previous.payload:
+            payload["accepted_rows"] = sorted(body.accepted_rows)
         append(
             session,
             "patient_extensions",
@@ -253,7 +287,7 @@ def commit_preview(
             identity=str(preview.id),
             key=key,
             correlation=correlation,
-            payload={"preview_id": str(preview.id), "sha256": body.sha256, "receipt": receipt},
+            payload=payload,
         )
 
     return DataService(db).ingest(
