@@ -14,6 +14,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException as StarletteHTTPException
 from starlette.responses import Response
+from t1d_memory.graph import GraphIndex, Neo4jIndex
 from t1d_vision.candidate import CandidateRuntime
 from t1d_vision.contracts import VisionFault
 from t1d_vision.runtime import VisionRuntime
@@ -32,6 +33,8 @@ from t1d_api.data.errors import DataError
 from t1d_api.data.router import router as data_router
 from t1d_api.data.service import failure_audit
 from t1d_api.db.session import Database
+from t1d_api.memory_router import router as memory_router
+from t1d_api.memory_service import MemoryService
 from t1d_api.observability import request_logger
 from t1d_api.readiness import Runtime
 from t1d_api.vision_router import VisionProvider, candidate_router
@@ -63,6 +66,8 @@ def create_app(
     database: Database | None = None,
     vision_provider: VisionProvider | None = None,
     vision_candidate: CandidateRuntime | None = None,
+    enable_synthetic_memory: bool = False,
+    memory_graph: GraphIndex | None = None,
 ) -> FastAPI:
     config = settings if settings is not None else Settings()
     if vision_candidate is not None and config.environment != "test":
@@ -82,6 +87,18 @@ def create_app(
 
         state.probes = (*state.probes, database_probe)
     logger = request_logger()
+    if enable_synthetic_memory and config.environment != "test":
+        raise ValueError("Synthetic memory requires the test environment")
+    if memory_graph is not None and not enable_synthetic_memory:
+        raise ValueError("Graph injection requires explicit synthetic memory")
+    graph = memory_graph
+    if enable_synthetic_memory and graph is None and config.memory_neo4j_uri is not None:
+        assert config.memory_neo4j_user is not None and config.memory_neo4j_password is not None
+        graph = Neo4jIndex(
+            config.memory_neo4j_uri,
+            config.memory_neo4j_user,
+            config.memory_neo4j_password.get_secret_value(),
+        )
 
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
@@ -92,6 +109,8 @@ def create_app(
             state.started = False
             if db is not None:
                 db.close()
+            if graph is not None:
+                graph.close()
 
     app = FastAPI(
         title="T1D AI Research Foundation",
@@ -285,6 +304,9 @@ def create_app(
     app.include_router(router)
     app.include_router(data_router)
     app.include_router(vision_router)
+    if enable_synthetic_memory:
+        app.state.memory_service = MemoryService(db, graph)
+        app.include_router(memory_router)
     if vision_candidate is not None:
         app.state.vision_candidate = vision_candidate
         app.include_router(candidate_router)

@@ -37,7 +37,7 @@ class Case:
 
 
 @pytest.fixture
-def case(monkeypatch: pytest.MonkeyPatch) -> Iterator[Case]:
+def case(monkeypatch: pytest.MonkeyPatch, request: pytest.FixtureRequest) -> Iterator[Case]:
     raw = os.environ.get("T1D_TEST_ADMIN_URL")
     if not raw:
         pytest.skip("Run scripts/run_database_tests.py for isolated PostgreSQL integration tests")
@@ -50,7 +50,7 @@ def case(monkeypatch: pytest.MonkeyPatch) -> Iterator[Case]:
     admin = create_engine(url, hide_parameters=True)
     migration_url = url.render_as_string(hide_password=False)
     monkeypatch.setenv("T1D_MIGRATION_DATABASE_URL", migration_url)
-    command.upgrade(Config("alembic.ini"), "head")
+    command.upgrade(Config("alembic.ini"), getattr(request, "param", "head"))
     runtime = url.set(username="t1d_runtime", password=os.environ["T1D_TEST_RUNTIME_PASSWORD"])
     db = Database(runtime.render_as_string(hide_password=False))
     actor, study, patient, other, other_study = [uuid4() for _ in range(5)]
