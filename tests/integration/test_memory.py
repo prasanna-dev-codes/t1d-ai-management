@@ -885,14 +885,16 @@ def test_snapshot_api_capture_and_replay_use_protected_contract(snapshot_case: C
         assert second.json()["result"]["episodes"] == snapshot["result"]["episodes"]
 
 
+@pytest.mark.parametrize("snapshot", [False, True])
 def test_consent_revocation_serializes_with_retrieval_and_denies_retry(
-    case: Case, monkeypatch: pytest.MonkeyPatch
+    case: Case, monkeypatch: pytest.MonkeyPatch, snapshot: bool
 ) -> None:
     from concurrent.futures import ThreadPoolExecutor
     from queue import Queue
     from typing import Any
 
     from t1d_api import memory_service
+    from t1d_api.memory_snapshots import MemorySnapshot, save_snapshot
     from t1d_memory.contracts import Evidence
     from t1d_memory.ranking import rank as original_rank
 
@@ -920,7 +922,7 @@ def test_consent_revocation_serializes_with_retrieval_and_denies_retry(
 
     with ThreadPoolExecutor(max_workers=1) as pool:
 
-        def rank_while_revocation_waits(*args: Any, **kwargs: Any) -> list[Evidence]:
+        def start_blocked_withdrawal() -> None:
             pending = pool.submit(revoke)
             revocations.append(pending)
             pid = backend.get(timeout=5)
@@ -933,15 +935,37 @@ def test_consent_revocation_serializes_with_retrieval_and_denies_retry(
                     assert not pending.done(), "Revocation committed before the retrieval lock"
                     assert time.monotonic() < deadline, "No lock wait observed"
                     time.sleep(0.02)
+
+        def rank_while_revocation_waits(*args: Any, **kwargs: Any) -> list[Evidence]:
+            start_blocked_withdrawal()
             return original_rank(*args, **kwargs)
 
-        monkeypatch.setattr(memory_service, "rank", rank_while_revocation_waits)
-        assert service.retrieve(case.scope, case.principal, request, uuid4()).episodes
+        def save_while_revocation_waits(
+            session: Session, scope: Scope, captured: MemorySnapshot
+        ) -> None:
+            start_blocked_withdrawal()
+            save_snapshot(session, scope, captured)
+
+        if snapshot:
+            monkeypatch.setattr(memory_service, "save_snapshot", save_while_revocation_waits)
+            captured = service.capture(
+                case.scope,
+                case.principal,
+                SnapshotCaptureRequest(anchor_meal_id=anchors[-1]),
+                uuid4(),
+            )
+            assert captured.result.episodes
+        else:
+            monkeypatch.setattr(memory_service, "rank", rank_while_revocation_waits)
+            assert service.retrieve(case.scope, case.principal, request, uuid4()).episodes
     assert len(revocations) == 1
     revocations[0].result(timeout=0)
     # The access control transaction serialized after the first audited retrieval.
     with pytest.raises(DataError) as denied:
-        service.retrieve(case.scope, case.principal, request, uuid4())
+        if snapshot:
+            service.replay(case.scope, case.principal, captured.snapshot_id, uuid4())
+        else:
+            service.retrieve(case.scope, case.principal, request, uuid4())
     assert denied.value.status == 404
     with Session(case.admin) as session:
         assert (
@@ -949,7 +973,8 @@ def test_consent_revocation_serializes_with_retrieval_and_denies_retry(
                 list(
                     session.scalars(
                         select(AuditEvent).where(
-                            AuditEvent.action == "memory_retrieval",
+                            AuditEvent.action
+                            == ("memory_snapshot_capture" if snapshot else "memory_retrieval"),
                         )
                     )
                 )
@@ -1085,3 +1110,46 @@ finally:
     assert replay.result.model_dump(exclude={"audit_reference"}) == saved.result.model_dump(
         exclude={"audit_reference"}
     )
+
+
+def test_snapshot_quarantined_latest_meal_suppresses_old_projection(snapshot_case: Case) -> None:
+    case = snapshot_case
+    anchors = seed(case)
+    service = MemoryService(case.database)
+    service.rebuild(case.scope, case.principal, uuid4())
+    request = SnapshotCaptureRequest(anchor_meal_id=anchors[-1])
+    initial = service.capture(case.scope, case.principal, request, uuid4())
+    with Session(case.admin) as session, session.begin():
+        session.add(
+            DataSource(
+                study_id=case.scope.study_id,
+                source_ref="synthetic:fixture",
+                source_version="2",
+                source_type="model",
+                approved=True,
+                license_reference="synthetic-marker-only",
+            )
+        )
+    correction = MealInput.model_validate(
+        {
+            "source_event_ref": "memory-meal-0",
+            "event_time": WHEN,
+            "provenance": {
+                "source_type": "model",
+                "source_ref": "synthetic:fixture",
+                "source_version": "2",
+                "recorded_at": WHEN,
+            },
+            "revision": 2,
+            "supersedes_id": anchors[0],
+            "status": "draft",
+            "components": [{"food_label": "idli"}],
+        }
+    )
+    case.service.ingest(
+        case.scope, case.principal, "meal", [correction], "snapshot-quarantine", uuid4()
+    )
+    fresh = service.capture(case.scope, case.principal, request, uuid4())
+    assert [row.anchor_meal_id for row in fresh.result.episodes] == [anchors[1]]
+    replay = service.replay(case.scope, case.principal, initial.snapshot_id, uuid4())
+    assert replay.result.episodes == initial.result.episodes
