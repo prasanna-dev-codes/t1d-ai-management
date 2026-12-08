@@ -1,6 +1,9 @@
 """Actual PostgreSQL/pgvector/API tests plus optional actual Neo4j, synthetic only."""
 
 import os
+import re
+import subprocess
+import time
 from datetime import UTC, datetime, timedelta
 from uuid import UUID, uuid4
 
@@ -428,6 +431,78 @@ def test_memory_real_neo4j_projection_replay_isolation_and_outage(case: Case) ->
         graph.close()
 
 
+def test_memory_real_graph_service_stop_and_restore(case: Case) -> None:
+    from neo4j import GraphDatabase
+    from neo4j.exceptions import ServiceUnavailable
+
+    name = os.getenv("T1D_TEST_NEO4J_CONTAINER", "")
+    if not name:
+        pytest.skip("Requires the disposable Neo4j runner")
+    assert re.fullmatch(r"t1d-memory-tests-[a-f0-9]{12}", name)
+
+    def docker(*args: str) -> str:
+        return subprocess.check_output(
+            ["docker", *args],
+            text=True,
+            stderr=subprocess.PIPE,
+            timeout=25,
+        ).strip()
+
+    assert (
+        docker(
+            "inspect",
+            "--format",
+            '{{index .Config.Labels "t1d.purpose"}}',
+            name,
+        )
+        == "disposable-memory-tests"
+    )
+    anchors = seed(case)
+    password = os.environ["T1D_TEST_NEO4J_PASSWORD"]
+    graph = Neo4jIndex(os.environ["T1D_TEST_NEO4J_URI"], "neo4j", password)
+    service = MemoryService(case.database, graph)
+    try:
+        assert service.rebuild(case.scope, case.principal, uuid4()).graph_status == "synchronized"
+        request = query(anchors[-1], "hybrid-v1")
+        assert len(service.retrieve(case.scope, case.principal, request, uuid4()).episodes) == 2
+        docker("stop", "--time", "10", name)
+        try:
+            with pytest.raises(DataError) as unavailable:
+                service.retrieve(case.scope, case.principal, request, uuid4())
+            assert unavailable.value.code == "MEMORY_GRAPH_UNAVAILABLE"
+        finally:
+            docker("start", name)
+    finally:
+        graph.close()
+    address = docker("port", name, "7687/tcp")
+    assert re.fullmatch(r"127[.]0[.]0[.]1:[0-9]+", address)
+    uri = "bolt://" + address
+    with GraphDatabase.driver(uri, auth=("neo4j", password), connection_timeout=2) as probe:
+        deadline = time.monotonic() + 90
+        while True:
+            try:
+                probe.verify_connectivity()
+                break
+            except ServiceUnavailable:
+                if time.monotonic() >= deadline:
+                    raise
+                time.sleep(1)
+    recovered = Neo4jIndex(uri, "neo4j", password)
+    try:
+        service = MemoryService(case.database, recovered)
+        rebuild = service.rebuild(case.scope, case.principal, uuid4())
+        assert rebuild.graph_status == "synchronized" and rebuild.inserted == 0
+        result = service.retrieve(
+            case.scope,
+            case.principal,
+            query(anchors[-1], "hybrid-v1"),
+            uuid4(),
+        )
+        assert len(result.episodes) == 2
+    finally:
+        recovered.close()
+
+
 @pytest.mark.parametrize("case", ["0002_runtime_chunk_guard"], indirect=True)
 def test_upgrade_populated_phase02_to_memory(case: Case) -> None:
     from alembic import command
@@ -520,3 +595,51 @@ def test_characterize_uncommitted_correction_replay_gap(
     # Characterizes a known failure against V2 D01. Replace with equality after pinning.
     assert {e.anchor_meal_id for e in before.episodes} == set(anchors[:2])
     assert [e.anchor_meal_id for e in after.episodes] == [anchors[1]]
+
+
+def test_consent_revoked_during_retrieval_and_at_retry(
+    case: Case, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from typing import Any
+
+    from t1d_api import memory_service
+
+    anchors = seed(case)
+    service = MemoryService(case.database)
+    service.rebuild(case.scope, case.principal, uuid4())
+    from t1d_memory.contracts import Evidence
+    from t1d_memory.ranking import rank as original_rank
+
+    def revoke_after_ranking(*args: Any, **kwargs: Any) -> list[Evidence]:
+        ranked = original_rank(*args, **kwargs)
+        assert ranked
+        with Session(case.admin) as session, session.begin():
+            session.add(
+                ConsentRecord(
+                    study_id=case.scope.study_id,
+                    patient_id=case.scope.patient_id,
+                    version=2,
+                    status="revoked",
+                    effective_at=datetime.now(UTC),
+                    actor_id=case.scope.actor_id,
+                    synthetic=True,
+                )
+            )
+        return ranked
+
+    monkeypatch.setattr(memory_service, "rank", revoke_after_ranking)
+    for _ in range(2):
+        with pytest.raises(DataError) as denied:
+            service.retrieve(case.scope, case.principal, query(anchors[-1]), uuid4())
+        assert denied.value.status == 404
+    with Session(case.admin) as session:
+        assert (
+            list(
+                session.scalars(
+                    select(AuditEvent).where(
+                        AuditEvent.action == "memory_retrieval",
+                    )
+                )
+            )
+            == []
+        )

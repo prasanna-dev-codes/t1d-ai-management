@@ -32,7 +32,6 @@ def main() -> int:
                     "docker",
                     "run",
                     "--detach",
-                    "--rm",
                     "--name",
                     name,
                     "--label",
@@ -75,6 +74,7 @@ def main() -> int:
                     time.sleep(1)
             driver.close()
             environment = os.environ.copy()
+            environment["T1D_TEST_NEO4J_CONTAINER"] = name
             environment["T1D_TEST_NEO4J_URI"] = uri
             environment["T1D_TEST_NEO4J_PASSWORD"] = password
             print(
@@ -100,9 +100,7 @@ def main() -> int:
             return 1
         finally:
             if started:
-                subprocess.run(
-                    ["docker", "stop", "--time", "15", name], capture_output=True, check=False
-                )
+                subprocess.run(["docker", "rm", "--force", name], capture_output=True, check=False)
 
 
 if __name__ == "__main__":
