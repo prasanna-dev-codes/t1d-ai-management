@@ -1153,3 +1153,37 @@ def test_snapshot_quarantined_latest_meal_suppresses_old_projection(snapshot_cas
     assert [row.anchor_meal_id for row in fresh.result.episodes] == [anchors[1]]
     replay = service.replay(case.scope, case.principal, initial.snapshot_id, uuid4())
     assert replay.result.episodes == initial.result.episodes
+
+
+def test_snapshot_rejects_tampered_neo4j_food_edge(snapshot_case: Case) -> None:
+    uri = os.environ.get("T1D_TEST_NEO4J_URI")
+    if not uri:
+        pytest.skip("Run scripts/run_memory_tests.py for actual Neo4j qualification")
+    case = snapshot_case
+    graph = Neo4jIndex(uri, "neo4j", os.environ["T1D_TEST_NEO4J_PASSWORD"])
+    try:
+        anchors = seed(case)
+        service = MemoryService(case.database, graph)
+        service.rebuild(case.scope, case.principal, uuid4())
+        request = SnapshotCaptureRequest(
+            anchor_meal_id=anchors[-1],
+            retrieval_profile_version="hybrid-v1",
+        )
+        saved = service.capture(case.scope, case.principal, request, uuid4())
+        with graph.driver.session(database="neo4j") as session:
+            changed = session.run(
+                "MATCH (e:T1DMemoryEpisode {study:$study,patient:$patient,id:$id})"
+                "-[r:T1D_CONTAINS]->() DELETE r RETURN count(r) AS changed",
+                study=str(case.scope.study_id),
+                patient=str(case.scope.patient_id),
+                id=str(saved.result.episodes[0].episode_id),
+            ).single(strict=True)
+            assert changed["changed"] > 0
+        with pytest.raises(DataError, match="MEMORY_PROJECTION_INCONSISTENT"):
+            service.capture(case.scope, case.principal, request, uuid4())
+        replay = service.replay(case.scope, case.principal, saved.snapshot_id, uuid4())
+        assert replay.result.episodes == saved.result.episodes
+        service.rebuild(case.scope, case.principal, uuid4())
+        assert service.capture(case.scope, case.principal, request, uuid4()).result.episodes
+    finally:
+        graph.close()
