@@ -1,0 +1,249 @@
+{
+  "status": "synthetic_examples_for_joint_review",
+  "canonical_routes": "V1 history only; proposed operation names below are logical labels, without URL bindings",
+  "scope": {
+    "study_id": "10000000-0000-4000-8000-000000000001",
+    "patient_id": "20000000-0000-4000-8000-000000000001"
+  },
+  "proposed": {
+    "cgm_preview": {
+      "request": {
+        "source_format_revision": "fictional-abbott-fixture-1",
+        "file_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "timezone_evidence": "America/New_York",
+        "consent_basis": "synthetic-fixture"
+      },
+      "result": {
+        "preview_id": "30000000-0000-4000-8000-000000000001",
+        "canonical_writes": 0,
+        "counts": {
+          "permitted": 1,
+          "exact_duplicate": 1,
+          "conflict": 1,
+          "ambiguous_timestamp": 1
+        },
+        "permitted_source_rows": [
+          "row-1"
+        ],
+        "quarantine": [
+          {
+            "row": "row-4",
+            "reason": "AMBIGUOUS_LOCAL_TIME"
+          }
+        ]
+      }
+    },
+    "cgm_commit": {
+      "request": {
+        "preview_id": "30000000-0000-4000-8000-000000000001",
+        "preview_sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+        "accepted_source_rows": [
+          "row-1"
+        ],
+        "idempotency_key": "synthetic-import-retry-1"
+      },
+      "result": {
+        "import_id": "40000000-0000-4000-8000-000000000001",
+        "state": "committed",
+        "created": 1,
+        "excluded_conflicts": 1,
+        "excluded_quarantined": 1
+      }
+    },
+    "historical_readings": {
+      "records": [
+        {
+          "source_row": "row-1",
+          "event_time": "2020-01-01T12:00:00Z",
+          "recorded_at": "2020-01-01T12:01:00Z",
+          "received_at": "2020-01-04T09:30:00Z",
+          "available_at": "2020-01-04T09:31:00Z",
+          "raw_clock": "2020-01-01 07:00",
+          "clock_evidence": "-05:00",
+          "value": "105",
+          "unit": "mg/dL",
+          "revision": 1
+        }
+      ],
+      "next_cursor": null
+    },
+    "import_status": {
+      "import_id": "40000000-0000-4000-8000-000000000001",
+      "state": "committed",
+      "mapping_revision": "fictional-abbott-fixture-1",
+      "exact_duplicates": 1,
+      "conflicts": 1,
+      "quarantined": 1
+    },
+    "insulin_product": {
+      "identity": "synthetic-test-pen",
+      "revision": 1,
+      "review_status": "verified_synthetic_fixture",
+      "formulation": "fictional",
+      "market": "synthetic-test-only",
+      "presentation": "pen",
+      "concentration": null,
+      "missing_reason": "SYNTHETIC_NO_PRODUCT_LABEL"
+    },
+    "insulin_events": [
+      {
+        "event_ref": "synthetic-1",
+        "kind": "reported_actual",
+        "event_time": "2020-01-01T12:30:00Z",
+        "reported_amount": "1.00",
+        "unit": "U",
+        "product_revision": "synthetic-test-pen:1",
+        "source": "synthetic_self_report",
+        "revision": 1
+      },
+      {
+        "event_ref": "synthetic-2",
+        "kind": "planned",
+        "event_time": "2020-01-01T13:00:00Z",
+        "delivered_amount": null,
+        "missing_reason": "PLAN_ONLY",
+        "product_revision": "synthetic-test-pen:1",
+        "revision": 1
+      },
+      {
+        "event_ref": "synthetic-3",
+        "kind": "plan_cancellation",
+        "event_time": "2020-01-01T12:50:00Z",
+        "plan_ref": "synthetic-2",
+        "delivered_amount": null,
+        "missing_reason": "CANCELLED_PLAN",
+        "revision": 1
+      }
+    ],
+    "clinical_settings": {
+      "profile_ref": "synthetic-profile-1",
+      "revision": 2,
+      "predecessor_revision": 1,
+      "effective_from": "2020-01-01T00:00:00Z",
+      "available_at": "2020-01-04T09:31:00Z",
+      "review_status": "pending",
+      "values": null,
+      "missing_reason": "APPROVAL_PENDING"
+    },
+    "context": [
+      {
+        "ref": "activity-1",
+        "kind": "activity",
+        "started_at": "2020-01-01T14:00:00Z",
+        "ended_at": "2020-01-01T14:20:00Z",
+        "source": "synthetic",
+        "revision": 1
+      },
+      {
+        "ref": "sleep-1",
+        "kind": "sleep",
+        "started_at": "2020-01-01T22:00:00Z",
+        "ended_at": null,
+        "completion": "partial",
+        "missing_reason": "END_UNAVAILABLE",
+        "source": "synthetic",
+        "revision": 1
+      }
+    ],
+    "combined_timeline": {
+      "ordering": "event_time ascending with stable identity tie-break",
+      "records": [
+        {
+          "kind": "cgm",
+          "ref": "row-1",
+          "revision": 1,
+          "event_time": "2020-01-01T12:00:00Z"
+        },
+        {
+          "kind": "meal",
+          "ref": "synthetic-mixed-meal",
+          "revision": 2,
+          "event_time": "2020-01-01T12:15:00Z"
+        }
+      ],
+      "next_cursor": null
+    }
+  },
+  "scoped_errors": [
+    {
+      "case": "missing_credentials",
+      "http": 401
+    },
+    {
+      "case": "foreign_scope_or_withdrawn_consent",
+      "http": 404,
+      "reason": "RESOURCE_UNAVAILABLE"
+    },
+    {
+      "case": "stale_predecessor",
+      "http": 409,
+      "reason": "EVENT_CONFLICT"
+    },
+    {
+      "case": "required_audit_failure",
+      "http": 503,
+      "reason": "DATABASE_UNAVAILABLE"
+    }
+  ],
+  "decisions_pending": [
+    "route shapes and naming",
+    "opaque identity formats",
+    "batch atomicity and partial preview policy",
+    "clinical product verification fields",
+    "strict snapshot versus legacy cutoff",
+    "timeline pagination and visibility semantics"
+  ],
+  "vertical_acceptance": [
+    {
+      "step": "preview_historical_cgm",
+      "canonical_write_delta": 0
+    },
+    {
+      "step": "explicit_commit",
+      "accepted_rows": [
+        "row-1"
+      ],
+      "same_key_replay_creates": 0,
+      "changed_key_payload": "conflict"
+    },
+    {
+      "step": "render_reading",
+      "time_field": "event_time"
+    },
+    {
+      "step": "confirm_measured_mixed_meal",
+      "component_count": 2,
+      "review_required": true
+    },
+    {
+      "step": "correct_meal",
+      "prior_revision": 1,
+      "next_revision": 2
+    },
+    {
+      "step": "record_delivery_and_plan",
+      "event_refs": [
+        "synthetic-1",
+        "synthetic-2",
+        "synthetic-3"
+      ]
+    },
+    {
+      "step": "show_profile_and_context",
+      "profile_state": "pending",
+      "sleep_state": "partial"
+    },
+    {
+      "step": "render_canonical_timeline",
+      "sort": "event_time"
+    },
+    {
+      "step": "revoke_consent_then_read",
+      "http": 404
+    },
+    {
+      "step": "required_audit_failure_then_read",
+      "http": 503
+    }
+  ]
+}

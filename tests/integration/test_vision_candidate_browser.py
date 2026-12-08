@@ -9,20 +9,24 @@ import socket
 import subprocess
 import threading
 import time
+from datetime import UTC, datetime
 from functools import partial
 from pathlib import Path
 from typing import Any
 from urllib.request import urlopen
+from uuid import uuid4
 
 import pytest
 import uvicorn
 from fastapi import HTTPException, Request
 from PIL import Image
-from sqlalchemy import func, select
+from sqlalchemy import func, select, text
+from sqlalchemy.orm import Session
 from t1d_api.app import create_app
 from t1d_api.auth import Principal, get_authenticator
 from t1d_api.config import Settings
-from t1d_api.db.models import Meal, NutritionRecord
+from t1d_api.data.schemas import CGMInput
+from t1d_api.db.models import ConsentRecord, Meal, NutritionRecord
 from t1d_vision.candidate import CandidateRuntime, process_candidate
 from t1d_vision.runtime import ProcessBudget
 
@@ -83,6 +87,31 @@ def test_browser_candidate(case: Case, tmp_path: Path) -> None:
             return case.principal
 
     app.dependency_overrides[get_authenticator] = Auth
+    case.service.ingest(
+        case.scope,
+        case.principal,
+        "cgm",
+        [
+            CGMInput.model_validate(
+                {
+                    "source_event_ref": "authorized-browser-cgm",
+                    "event_time": "2020-01-01T12:00:00Z",
+                    "provenance": {
+                        "source_type": "synthetic",
+                        "source_ref": "synthetic:fixture",
+                        "source_version": "1",
+                        "recorded_at": "2020-01-02T12:00:00Z",
+                    },
+                    "device_ref": "synthetic-meter",
+                    "sensor_status": "valid",
+                    "glucose_value": "105",
+                    "glucose_unit": "mg/dL",
+                }
+            )
+        ],
+        "authorized-browser-cgm",
+        uuid4(),
+    )
     auth_png = tmp_path / "food.png"
     auth_png.write_bytes(png())
     invalid = tmp_path / "invalid.png"
@@ -114,7 +143,11 @@ def test_browser_candidate(case: Case, tmp_path: Path) -> None:
                                 "3309",
                             ],
                             cwd=web / "apps/web",
-                            env=dict(env, T1D_ENABLE_VISION_CANDIDATE_UI=enabled),
+                            env=dict(
+                                env,
+                                T1D_ENABLE_VISION_CANDIDATE_UI=enabled,
+                                T1D_ENABLE_AUTHORIZED_RESEARCH_UI=enabled,
+                            ),
                             stdout=log,
                             stderr=subprocess.STDOUT,
                         )
@@ -165,6 +198,61 @@ def test_browser_candidate(case: Case, tmp_path: Path) -> None:
                                 check=True,
                                 timeout=75,
                             )
+                            history_config = dict(
+                                config,
+                                enabled=enabled,
+                                origin=app_origin,
+                                study=str(case.scope.study_id),
+                                patient=str(case.scope.patient_id),
+                                foreign=str(case.foreign_patient),
+                            )
+                            subprocess.run(
+                                ["node", "tests/integration/authorized_history_browser.mjs"],
+                                input=json.dumps(history_config),
+                                text=True,
+                                check=True,
+                                timeout=40,
+                            )
+                            if enabled == "1":
+                                with case.admin.begin() as connection:
+                                    connection.execute(
+                                        text("REVOKE INSERT ON audit_events FROM t1d_runtime")
+                                    )
+                                try:
+                                    subprocess.run(
+                                        [
+                                            "node",
+                                            "tests/integration/authorized_history_browser.mjs",
+                                        ],
+                                        input=json.dumps(dict(history_config, auditFailure=True)),
+                                        text=True,
+                                        check=True,
+                                        timeout=40,
+                                    )
+                                finally:
+                                    with case.admin.begin() as connection:
+                                        connection.execute(
+                                            text("GRANT INSERT ON audit_events TO t1d_runtime")
+                                        )
+                                with Session(case.admin) as session, session.begin():
+                                    session.add(
+                                        ConsentRecord(
+                                            study_id=case.scope.study_id,
+                                            patient_id=case.scope.patient_id,
+                                            version=2,
+                                            status="revoked",
+                                            effective_at=datetime.now(UTC),
+                                            actor_id=case.scope.actor_id,
+                                            synthetic=True,
+                                        )
+                                    )
+                                subprocess.run(
+                                    ["node", "tests/integration/authorized_history_browser.mjs"],
+                                    input=json.dumps(dict(history_config, revoked=True)),
+                                    text=True,
+                                    check=True,
+                                    timeout=40,
+                                )
                             break
                         except subprocess.CalledProcessError:
                             log.seek(0)
