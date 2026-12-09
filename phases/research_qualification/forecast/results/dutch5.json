@@ -1,0 +1,183 @@
+{
+  "publisher_commit": "36379d9397d05bb00ac20cf91a5a2b648fecfafe",
+  "protocol_sha256": "f23f1b5b5a25a4577245a70ad2fdcd1520e08e0ce00511e9640758d255e7bea7",
+  "device": "Medtronic",
+  "horizons_minutes": [
+    30,
+    60,
+    90,
+    120
+  ],
+  "retrospective_sensor_only": true,
+  "source": {
+    "sha256": "8186202f9e9340e1119cf418a5b74cad9fbd2476827c32078eae289dd1bb6e52",
+    "git_blob_sha1": "85b89fd084c3fe15dc26c9aed9a55b4c4d858689",
+    "input_counts": {
+      "rows_total": 271750,
+      "empty_sensor_rows": 129507,
+      "sensor_rows": 142243
+    },
+    "people_with_source_readings": 8
+  },
+  "result": {
+    "admitted": true,
+    "gate": {
+      "participant_minimum": true,
+      "point_mae_better_all_horizons": true,
+      "coverage_all_horizons": false,
+      "width_all_horizons": false
+    },
+    "pass": false,
+    "window_counts": {
+      "ambiguous_glucose_excluded": 0,
+      "conflicting_timestamps_excluded": 12,
+      "verified_glucose_records": 142218,
+      "candidate_windows": 20750,
+      "accepted_windows": 20750,
+      "cadence_or_clock_breaks": 640,
+      "identical_timestamp_duplicates_collapsed": 1
+    },
+    "available_factor_counts": {
+      "cgm": 20750,
+      "carbs": 0,
+      "insulin_on_board": 0,
+      "insulin_sensitivity_factor": 0,
+      "physical_activity": 0,
+      "sleep_hours": 0,
+      "daily_routine": 7027,
+      "early_morning_pattern_proxy": 0,
+      "activity_after_insulin": 0,
+      "body_weight_bmi": 0,
+      "insulin_type": 0
+    },
+    "signed_candidate": {
+      "windows": 20750,
+      "participants": 8,
+      "balanced_coverage": [
+        0.8824889869854432,
+        0.8950645994833858,
+        0.8758171289891292,
+        0.8708234997122295
+      ],
+      "balanced_width_ratio": [
+        1.2372152907674736,
+        1.289841922409233,
+        1.2942501029343916,
+        1.2810233197495953
+      ],
+      "balanced_interval_score": [
+        115.76017846819263,
+        180.6050875931181,
+        230.0069526368643,
+        243.76523127877428
+      ],
+      "point_mae": [
+        18.47926352263402,
+        31.305819339918838,
+        40.607657460234215,
+        47.32771225491706
+      ],
+      "persistence_mae": [
+        21.276294359359394,
+        35.87810839995828,
+        45.73922038246564,
+        53.532917714977636
+      ],
+      "below_interval": [
+        0.045273904377433796,
+        0.0456206033131605,
+        0.04650413270607215,
+        0.05132809796615254
+      ],
+      "above_interval": [
+        0.07223710863700765,
+        0.0593147972033356,
+        0.07767873830467928,
+        0.07784840232149838
+      ],
+      "would_abstain_nonpositive_lower": 117,
+      "would_abstain_balanced_fraction": 0.0052173193202205825,
+      "balance_coverage_gate": false,
+      "balance_width_gate": false,
+      "coverage_cluster_bootstrap_95_percent": [
+        [
+          0.8496541131274132,
+          0.8835816647797032,
+          0.8426285716731537,
+          0.8359752744914558
+        ],
+        [
+          0.9034732495822564,
+          0.9071688374397645,
+          0.9035523867926673,
+          0.9020148113734895
+        ]
+      ]
+    },
+    "original_v5": {
+      "windows": 20750,
+      "participants": 8,
+      "balanced_coverage": [
+        0.8232036779962056,
+        0.7914395904814352,
+        0.7794889197608836,
+        0.7522375508984896
+      ],
+      "balanced_width_ratio": [
+        0.9999999999999485,
+        1.0000000000004237,
+        0.9999999999998266,
+        0.9999999999999971
+      ],
+      "balanced_interval_score": [
+        127.83123178152594,
+        211.3409785884032,
+        271.49543213222614,
+        300.37490650906864
+      ],
+      "point_mae": [
+        18.47926352263402,
+        31.305819339918838,
+        40.607657460234215,
+        47.32771225491706
+      ],
+      "persistence_mae": [
+        21.276294359359394,
+        35.87810839995828,
+        45.73922038246564,
+        53.532917714977636
+      ],
+      "below_interval": [
+        0.06862236434204692,
+        0.06843579700897111,
+        0.06578408723593963,
+        0.05975471707863523
+      ],
+      "above_interval": [
+        0.10817395766163747,
+        0.14012461250950128,
+        0.15472699300309295,
+        0.18800773202283239
+      ],
+      "would_abstain_nonpositive_lower": 4,
+      "would_abstain_balanced_fraction": 0.00016674093274641376,
+      "balance_coverage_gate": false,
+      "balance_width_gate": true,
+      "coverage_cluster_bootstrap_95_percent": [
+        [
+          0.8052826467099552,
+          0.7491599197002806,
+          0.7391509453756899,
+          0.6539687492325008
+        ],
+        [
+          0.8418150380706128,
+          0.8254112465271087,
+          0.8159310484802625,
+          0.820768884923333
+        ]
+      ]
+    },
+    "calibration_sha256": "72569f0cfcae473c690bcfbb9a4354e1671ce1b57790c09b25b98b1259f969c9"
+  }
+}

@@ -1,0 +1,2 @@
+# Preserve the bytes verified by the packaged synthetic model manifest.
+apps/api/src/t1d_api/synthetic_forecast/artifacts/*.json text eol=lf

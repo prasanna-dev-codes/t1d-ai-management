@@ -1,0 +1,158 @@
+{
+  "protocol": "india-product-references-v1",
+  "reviewed": "2026-12-09",
+  "market": "India",
+  "approved_runtime_entries": false,
+  "documents": [
+    {
+      "id": "novo",
+      "title": "Novo Nordisk India product and manufacturing schedule",
+      "version": "Indian Railways, rows 9, 11, 12",
+      "sha256": "4b30d3d2ec4e59b54849dbf682eaa7d078435b37f064568d47bec0dc5f937a18",
+      "url": "https://rb.indianrailways.gov.in/public/ourOrganization/public/pdf/Novo%20Nordisk%20India%20Pvt_%20Ltd_7fb3629e_1761620070752.pdf"
+    },
+    {
+      "id": "cdsco",
+      "title": "CDSCO product theft alert",
+      "version": "Enforc-11021(11)/46/2025-eoffice",
+      "sha256": "7274534d0f51ea557cd70da207f3f77c4c4e2471e0af0c08490e6e091170fa98",
+      "url": "https://cdsco.gov.in/opencms/resources/UploadCDSCOWeb/2018/UploadAlertsFiles/Novo%20Nordisk%20alert.pdf"
+    },
+    {
+      "id": "sanofi",
+      "title": "Lantus and Lantus SoloStar prescribing information",
+      "version": "October 2025; CCDS 20",
+      "sha256": "d84df6bb00f8de5e33f29d9161215352dcc0a8b9a773dbbf55e4e219a2d532f2",
+      "url": "https://www.sanofi.com/assets/countries/india/docs/science-and-innovation/for-healthcare-professionals/product-information/pharmaceuticals/Lantus---Lantus-SoloStar-PI-Oct-2025.pdf"
+    },
+    {
+      "id": "basalog",
+      "title": "BASALOG One domestic prescribing information",
+      "version": "Leaflet revised June 2019, retrieved via indexed manufacturer document; direct URL returned 404",
+      "sha256": null,
+      "url": "https://www.biocon.com/docs/domestic-market-pi/metabolics/BASALOG%20ONE%20PI.pdf"
+    },
+    {
+      "id": "esic",
+      "title": "DG-ESIC Central Rate Contract 162",
+      "version": "2025-04-08 to 2027-04-07, item 1899",
+      "sha256": "9ceb2a4190150c1df658029d02410b4ef363e4422168740d4bd0dd8261fa3ef2",
+      "url": "https://esic.gov.in/attachments/circularfile/cffc9b6953bd35be2d1fa58e17ec22a0.pdf"
+    }
+  ],
+  "presentations": [
+    {
+      "brand": "NovoRapid FlexPen",
+      "ingredient": "insulin aspart",
+      "formulation": "solution for injection",
+      "concentration": 100,
+      "concentration_unit": "units/mL",
+      "presentation": "prefilled pen",
+      "fill_mL": 3,
+      "manufacturer": "Novo Nordisk Produção Farmacêutica do Brasil",
+      "documents": [
+        "novo"
+      ],
+      "unresolved": "Indian insert required"
+    },
+    {
+      "brand": "NovoRapid Penfill",
+      "ingredient": "insulin aspart",
+      "formulation": "solution for injection",
+      "concentration": 100,
+      "concentration_unit": "units/mL",
+      "presentation": "cartridge",
+      "fill_mL": 3,
+      "manufacturer": "Novo Nordisk Produção Farmacêutica do Brasil",
+      "documents": [
+        "novo"
+      ],
+      "unresolved": "Indian insert required"
+    },
+    {
+      "brand": "Fiasp FlexTouch",
+      "ingredient": "insulin aspart, faster-acting formulation",
+      "formulation": "solution for injection",
+      "concentration": 100,
+      "concentration_unit": "units/mL",
+      "presentation": "prefilled pen",
+      "fill_mL": 3,
+      "manufacturer": "Novo Nordisk A/S, Denmark",
+      "documents": [
+        "novo",
+        "cdsco"
+      ],
+      "unresolved": "Indian insert required"
+    },
+    {
+      "brand": "Lantus SoloStar",
+      "ingredient": "insulin glargine",
+      "formulation": "solution for injection",
+      "concentration": 100,
+      "concentration_unit": "units/mL",
+      "presentation": "prefilled pen",
+      "fill_mL": 3,
+      "manufacturer": "Sanofi-Aventis Deutschland GmbH",
+      "documents": [
+        "sanofi"
+      ],
+      "unresolved": "Verify pack revision independently"
+    },
+    {
+      "brand": "Lantus",
+      "ingredient": "insulin glargine",
+      "formulation": "solution for injection",
+      "concentration": 100,
+      "concentration_unit": "units/mL",
+      "presentation": "cartridge",
+      "fill_mL": 3,
+      "manufacturer": "Sanofi-Aventis Deutschland GmbH",
+      "documents": [
+        "sanofi"
+      ],
+      "unresolved": "Verify pack revision independently"
+    },
+    {
+      "brand": "Lantus",
+      "ingredient": "insulin glargine",
+      "formulation": "solution for injection",
+      "concentration": 100,
+      "concentration_unit": "units/mL",
+      "presentation": "vial",
+      "fill_mL": 10,
+      "manufacturer": "Sanofi-Aventis Deutschland GmbH",
+      "documents": [
+        "sanofi"
+      ],
+      "unresolved": "Vial excluded from pen workflow"
+    },
+    {
+      "brand": "BASALOG One",
+      "ingredient": "insulin glargine",
+      "formulation": "solution for injection",
+      "concentration": 100,
+      "concentration_unit": "units/mL",
+      "presentation": "prefilled pen",
+      "fill_mL": 3,
+      "manufacturer": null,
+      "documents": [
+        "basalog"
+      ],
+      "unresolved": "Confirm current pack, exact manufacturer and current insert; marketer Biocon Biologics India Limited"
+    },
+    {
+      "brand": "Basalog Refil",
+      "ingredient": "insulin glargine",
+      "formulation": "solution for injection",
+      "concentration": 100,
+      "concentration_unit": "units/mL",
+      "presentation": "cartridge",
+      "fill_mL": 3,
+      "manufacturer": null,
+      "documents": [
+        "esic"
+      ],
+      "unresolved": "Biocon Biologics Limited is the listed supplier; exact manufacturer and Indian insert pending"
+    }
+  ]
+}
