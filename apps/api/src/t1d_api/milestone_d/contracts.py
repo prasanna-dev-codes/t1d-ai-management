@@ -238,6 +238,26 @@ class ResearchExtensionReference(Input):
     classification: Literal["delivered", "insulin_intent", "patient_context"]
 
 
+class ResearchProtocolEvidence(Input):
+    version: Literal["research-protocol-evidence-v1"] = "research-protocol-evidence-v1"
+    protocol: Literal["active_insulin", "meal_simulation", "correction_simulation", "combined"]
+    status: Literal["unavailable"] = "unavailable"
+    uncertainty: Literal["unqualified"] = "unqualified"
+    setting_evidence: Literal["unbound"] = "unbound"
+    nutrient_evidence: Literal["historical-confirmation-provenance"] = (
+        "historical-confirmation-provenance"
+    )
+    capture_sha256: str
+    audit_correlation_id: UUID
+    meal_revision: UUID | None
+    food_revisions: list[UUID]
+    nutrient_revisions: list[UUID]
+    cgm_revisions: list[UUID]
+    delivery_revisions: list[UUID]
+    product_revisions: list[UUID]
+    reason_codes: list[str]
+
+
 class ResearchEvidenceReport(Input):
     scope: Literal["disposable-synthetic-research"] = "disposable-synthetic-research"
     id: UUID
@@ -255,6 +275,9 @@ class ResearchEvidenceReport(Input):
         default_factory=list, json_schema_extra={"x-omittable": True}
     )
     protocol_unavailable: dict[str, list[str]]
+    protocol_evidence: list[ResearchProtocolEvidence] = Field(
+        default_factory=list, json_schema_extra={"x-omittable": True}
+    )
     personalization_readiness: Literal["criteria_pending"] = "criteria_pending"
     limitations: list[str]
 

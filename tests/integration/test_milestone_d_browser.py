@@ -118,19 +118,43 @@ def test_milestone_d_browser(case: Case, tmp_path: Path) -> None:
                     **config,
                     **seeds,
                     "origin": origin,
+                    "api": api,
                     "csv": CSV,
                     "candidatePhoto": photo if candidate is not None else None,
                     "study": str(case.scope.study_id),
                     "patient": str(case.scope.patient_id),
                 }
-                subprocess.run(
+                scenario = subprocess.run(
                     ["node", "tests/integration/milestone_d_browser.mjs"],
                     input=json.dumps(payload),
                     text=True,
                     check=True,
                     timeout=100,
+                    stdout=subprocess.PIPE,
                 )
+                proofs = json.loads(scenario.stdout)
+                assert len(proofs) == 2
                 with case.admin.connect() as connection:
+                    for proof in proofs:
+                        actions = connection.execute(
+                            text(
+                                "SELECT action,id FROM audit_events "
+                                "WHERE study_id=:study AND patient_id=:patient "
+                                "AND actor_ref=:actor "
+                                "AND resource_id=:manifest AND outcome='recorded' "
+                                "AND id IN (:capture,:release)"
+                            ),
+                            proof
+                            | {
+                                "study": case.scope.study_id,
+                                "patient": case.scope.patient_id,
+                                "actor": str(case.scope.actor_id),
+                            },
+                        ).all()
+                        assert {action: str(identity) for action, identity in actions} == {
+                            "forecast_capture": proof["capture"],
+                            "forecast_evidence_export": proof["release"],
+                        }
                     assert (
                         connection.execute(
                             text(
@@ -164,13 +188,15 @@ def test_milestone_d_browser(case: Case, tmp_path: Path) -> None:
                     forecast_audit = connection.execute(
                         text(
                             "SELECT action,count(*) FROM audit_events WHERE action IN "
-                            "('forecast_capture','forecast_replay','research_evidence_report') "
+                            "('forecast_capture','forecast_replay','forecast_evidence_export', "
+                            "'research_evidence_report') "
                             "GROUP BY action"
                         )
                     ).tuples()
                     assert dict(forecast_audit.all()) == {
                         "forecast_capture": 2,
                         "forecast_replay": 1,
+                        "forecast_evidence_export": 2,
                         "research_evidence_report": 2,
                     }
                 with Session(case.admin) as session, session.begin():
@@ -187,7 +213,9 @@ def test_milestone_d_browser(case: Case, tmp_path: Path) -> None:
                     )
                 subprocess.run(
                     ["node", "tests/integration/milestone_d_browser.mjs"],
-                    input=json.dumps(payload | {"revoked": True}),
+                    input=json.dumps(
+                        payload | {"revoked": True, "manifest": proofs[0]["manifest"]}
+                    ),
                     text=True,
                     check=True,
                     timeout=30,

@@ -11,7 +11,11 @@ from t1d_api.memory_extension_store import verify_extensions
 from t1d_api.memory_release import lock_memory_evidence
 from t1d_api.memory_service import MemoryService, principal_check
 from t1d_api.memory_snapshots import verify_sources
-from t1d_api.milestone_d.contracts import ResearchEvidenceReport, ResearchExtensionReference
+from t1d_api.milestone_d.contracts import (
+    ResearchEvidenceReport,
+    ResearchExtensionReference,
+    ResearchProtocolEvidence,
+)
 from t1d_api.research_protocols import assess_protocols
 from t1d_api.research_readiness import assess_readiness
 
@@ -39,6 +43,9 @@ def evidence_report(
     protocols = assess_protocols(capture, confirmed_meal_revision=selected)
     cutoff = capture.canonical.cutoff
     readiness = assess_readiness(capture.canonical)
+    measurements = next((rows for identity, rows in capture.weighing if identity == selected), ())
+    delivery = [entry.reference for entry in capture.actual_delivery]
+    capture_digest = capture.canonical.digest()
     result = ResearchEvidenceReport(
         id=uuid4(),
         from_time=capture.window_start,
@@ -54,13 +61,34 @@ def evidence_report(
         actual_delivery_count=len(capture.actual_delivery),
         insulin_intent_count=len(capture.insulin_intent),
         context_count=len(capture.context),
-        canonical_sha256=capture.canonical.digest(),
+        canonical_sha256=capture_digest,
         evidence_revision_ids=sorted([*event_ids, *(ref.revision_id for ref in extensions)]),
         extension_evidence=[
             ResearchExtensionReference.model_validate(ref, from_attributes=True)
             for ref in sorted(extensions, key=lambda entry: (entry.kind, entry.revision_id))
         ],
         protocol_unavailable={entry.protocol: list(entry.reason_codes) for entry in protocols},
+        protocol_evidence=[
+            ResearchProtocolEvidence(
+                protocol=entry.protocol,
+                capture_sha256=capture_digest,
+                audit_correlation_id=correlation,
+                meal_revision=entry.meal_revision,
+                food_revisions=sorted({row.food_revision for row in measurements})
+                if entry.meal_revision
+                else [],
+                nutrient_revisions=sorted({row.reference_revision for row in measurements})
+                if entry.meal_revision
+                else [],
+                cgm_revisions=list(entry.glucose_revisions),
+                delivery_revisions=[ref.revision_id for ref in delivery],
+                product_revisions=sorted(
+                    {ref.product_revision for ref in delivery if ref.product_revision is not None}
+                ),
+                reason_codes=list(entry.reason_codes),
+            )
+            for entry in protocols
+        ],
         personalization_readiness=readiness.state,
         limitations=sorted({*capture.limitations, *readiness.limitations}),
     )

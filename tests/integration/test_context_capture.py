@@ -6,6 +6,7 @@ from uuid import UUID, uuid4
 
 import pytest
 from fastapi.testclient import TestClient
+from sqlalchemy import text
 from t1d_api.app import create_app
 from t1d_api.auth import Principal, get_authenticator
 from t1d_api.config import Settings
@@ -115,6 +116,32 @@ def test_context_capture_pins_typed_actual_intent_and_weighing(case: Case) -> No
         assert evidence[sleep["id"]]["source_version"] == "1"
         assert evidence[reported["id"]]["product_revision"] == catalogue["product"]["id"]
         assert "INDEPENDENT_PROTOCOL_APPROVAL_REQUIRED" in body["protocol_unavailable"]["combined"]
+        by_protocol = {row["protocol"]: row for row in body["protocol_evidence"]}
+        combined = by_protocol["combined"]
+        meal_ids = receipt["meal_ids"]
+        assert isinstance(meal_ids, list)
+        assert combined["meal_revision"] == meal_ids[0]
+        assert combined["food_revisions"] == [food["id"]]
+        assert combined["nutrient_revisions"] == [reference["id"]]
+        assert combined["delivery_revisions"] == [reported["id"]]
+        assert combined["uncertainty"] == "unqualified"
+        assert combined["capture_sha256"] == body["canonical_sha256"]
+        assert by_protocol["correction_simulation"]["meal_revision"] is None
+        assert by_protocol["active_insulin"]["cgm_revisions"] == []
+        with case.admin.connect() as connection:
+            recorded = connection.execute(
+                text(
+                    "SELECT count(*) FROM audit_events WHERE correlation_id=:correlation "
+                    "AND action='research_evidence_report' AND outcome='recorded' "
+                    "AND resource_id=:report AND actor_ref=:actor"
+                ),
+                {
+                    "correlation": combined["audit_correlation_id"],
+                    "report": body["id"],
+                    "actor": str(case.scope.actor_id),
+                },
+            ).scalar_one()
+            assert recorded == 1
     captured = capture_contextual_inputs(
         case.database,
         case.scope,

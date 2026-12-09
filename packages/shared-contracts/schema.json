@@ -2688,6 +2688,14 @@
           "title": "Personalization Readiness",
           "type": "string"
         },
+        "protocol_evidence": {
+          "items": {
+            "$ref": "#/$defs/ResearchProtocolEvidence"
+          },
+          "title": "Protocol Evidence",
+          "type": "array",
+          "x-omittable": true
+        },
         "protocol_unavailable": {
           "additionalProperties": {
             "items": {
@@ -2798,6 +2806,133 @@
         "classification"
       ],
       "title": "ResearchExtensionReference",
+      "type": "object"
+    },
+    "ResearchProtocolEvidence": {
+      "additionalProperties": false,
+      "properties": {
+        "audit_correlation_id": {
+          "format": "uuid",
+          "title": "Audit Correlation Id",
+          "type": "string"
+        },
+        "capture_sha256": {
+          "title": "Capture Sha256",
+          "type": "string"
+        },
+        "cgm_revisions": {
+          "items": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "title": "Cgm Revisions",
+          "type": "array"
+        },
+        "delivery_revisions": {
+          "items": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "title": "Delivery Revisions",
+          "type": "array"
+        },
+        "food_revisions": {
+          "items": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "title": "Food Revisions",
+          "type": "array"
+        },
+        "meal_revision": {
+          "anyOf": [
+            {
+              "format": "uuid",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Meal Revision"
+        },
+        "nutrient_evidence": {
+          "const": "historical-confirmation-provenance",
+          "default": "historical-confirmation-provenance",
+          "title": "Nutrient Evidence",
+          "type": "string"
+        },
+        "nutrient_revisions": {
+          "items": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "title": "Nutrient Revisions",
+          "type": "array"
+        },
+        "product_revisions": {
+          "items": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "title": "Product Revisions",
+          "type": "array"
+        },
+        "protocol": {
+          "enum": [
+            "active_insulin",
+            "meal_simulation",
+            "correction_simulation",
+            "combined"
+          ],
+          "title": "Protocol",
+          "type": "string"
+        },
+        "reason_codes": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Reason Codes",
+          "type": "array"
+        },
+        "setting_evidence": {
+          "const": "unbound",
+          "default": "unbound",
+          "title": "Setting Evidence",
+          "type": "string"
+        },
+        "status": {
+          "const": "unavailable",
+          "default": "unavailable",
+          "title": "Status",
+          "type": "string"
+        },
+        "uncertainty": {
+          "const": "unqualified",
+          "default": "unqualified",
+          "title": "Uncertainty",
+          "type": "string"
+        },
+        "version": {
+          "const": "research-protocol-evidence-v1",
+          "default": "research-protocol-evidence-v1",
+          "title": "Version",
+          "type": "string"
+        }
+      },
+      "required": [
+        "protocol",
+        "capture_sha256",
+        "audit_correlation_id",
+        "meal_revision",
+        "food_revisions",
+        "nutrient_revisions",
+        "cgm_revisions",
+        "delivery_revisions",
+        "product_revisions",
+        "reason_codes"
+      ],
+      "title": "ResearchProtocolEvidence",
       "type": "object"
     },
     "RetrievalRequest": {

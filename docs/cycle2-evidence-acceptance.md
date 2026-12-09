@@ -43,16 +43,22 @@ records contain identifiers and operational metadata.
 - **E — BLOCKED.** Existing activation remains fixture-only. An
   observed-outcome qualification transition needs the new verified binding
   and must reject unsuccessful or incomplete reports.
-- **F — BLOCKED.** Existing non-numerical reasons remain available.
-  Per-protocol provenance and approved setting/uncertainty bindings remain open.
-- **G — BLOCKED.** The current Chrome flow and database tests are linked by
-  contracts, but the full scenario through outcome evaluation, independent
-  lifecycle review and withdrawal has not been implemented as one lineage.
-- **H — BLOCKED.** Tests check persisted capture and export audits.
-  A full scenario evidence manifest still depends on D and G.
+- **F — BLOCKED.** The report now binds applicable CGM, delivery, product,
+  meal and historical food and nutrient revisions per protocol with its
+  capture digest and audit correlation. It labels uncertainty unqualified
+  and settings unbound. The clinical-setting revision and full temporal and
+  source provenance contract remain open.
+- **G — BLOCKED.** The Chrome scenario now ties both forecast exports to
+  the same registered candidate's baseline and candidate manifests, verifies
+  the persisted capture/export audits for the same scope and actor, and
+  confirms export denial after withdrawal. Outcome evaluation and independent
+  lifecycle review are still absent from that lineage.
+- **H — BLOCKED.** The Chrome fixture returns a machine-readable list of
+  forecast and audit identities that the real database test checks. A full
+  scenario evidence manifest still depends on D and G.
 - **I — Regression gate.** See exact candidate test reports.
 - **J — Publication gate.** See exact candidate hosted CI and recovery records.
-- **K — External dependency register.** Independent representative validation,
+- **K — PASS for classification.** Independent representative validation,
   artifact and data rights, separate long-term evidence retention approval,
   clinical review, production governance and the Windows qualification
   environment remain distinct from synthetic engineering.
@@ -79,3 +85,14 @@ No whole workstream merge was performed.
 
 Milestones E and F engineering remain open. Milestone G entry remains a
 NO-GO on the unmet engineering criteria above.
+
+## Reproduce the linked slice
+
+Use the locked environment and disposable Chrome, PostgreSQL/TimescaleDB,
+pgvector and Neo4j setup in [the engineering closure instructions](cycle2-engineering-closure.md).
+Run `uv run --frozen --no-sync python scripts/run_memory_tests.py -k 'canonical_forecast_features or context_capture or milestone_d_browser'`.
+The Chrome driver prints only synthetic forecast and audit identities. The
+runner reconciles those identities against persisted scope, actor, action,
+resource and outcome. The protocol report integration checks the audit
+correlation against the persisted report action and verifies that intent
+is excluded from delivery references.

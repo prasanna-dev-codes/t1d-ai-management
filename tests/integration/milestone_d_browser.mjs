@@ -15,7 +15,12 @@ try {
   await page.getByLabel("Patient UUID").fill(config.patient);
   await page.getByLabel("Session credential").fill("milestone-d-test");
   await click("Open authorized workspace");
+  const exportEvidence = manifest => page.request.post(
+    config.api + `/api/v1/patients/${config.patient}/synthetic-forecasts/${manifest}/evidence`,
+    { headers: { "X-Study-ID": config.study, Authorization: "Bearer milestone-d-test" } },
+  );
   if (config.revoked) {
+    assert.equal((await exportEvidence(config.manifest)).status(), 404);
     await page.getByRole("alert").filter({ hasText: "scope or feature is unavailable" }).waitFor();
     assert(await page.getByRole("heading", { name: "Canonical timeline" }).count() === 0);
   } else {
@@ -123,6 +128,16 @@ try {
     await page.getByText(/Experimental prediction · capture/).waitFor();
     const candidate = (await page.getByText(/^Manifest /).innerText()).slice("Manifest ".length);
     assert.notEqual(candidate, baseline);
+    const proofs = [];
+    for (const manifest of [baseline, candidate]) {
+      const exported = await exportEvidence(manifest);
+      assert.equal(exported.status(), 200);
+      const proof = await exported.json();
+      assert.equal(proof.forecast.inputs.id, manifest);
+      assert.equal(proof.committed_visibility, "verified-fresh-capture");
+      assert.equal(proof.artifact_reproduced, true);
+      proofs.push({ manifest, capture: proof.capture_audit_id, release: proof.export_audit_id });
+    }
     await page.getByLabel("Frozen baseline manifest").fill(baseline);
     await page.getByLabel("Candidate manifest").fill(candidate);
     await click("Register synthetic candidate");
@@ -133,6 +148,7 @@ try {
     await click("Read candidate history");
     await row.waitFor();
     await page.getByText("Evaluation: independent evidence pending", { exact: true }).waitFor();
+    console.log(JSON.stringify(proofs));
 
   }
 } finally {

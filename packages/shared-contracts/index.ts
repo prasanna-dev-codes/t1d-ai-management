@@ -424,6 +424,7 @@ export type ResearchEvidenceReport = {
   readonly evidence_revision_ids: Array<string>;
   readonly extension_evidence?: Array<ResearchExtensionReference>;
   readonly protocol_unavailable: Record<string, Array<string>>;
+  readonly protocol_evidence?: Array<ResearchProtocolEvidence>;
   readonly personalization_readiness: "criteria_pending";
   readonly limitations: Array<string>;
 };
@@ -436,6 +437,24 @@ export type ResearchExtensionReference = {
   readonly source_version: string;
   readonly product_revision: string | null;
   readonly classification: "delivered" | "insulin_intent" | "patient_context";
+};
+
+export type ResearchProtocolEvidence = {
+  readonly version: "research-protocol-evidence-v1";
+  readonly protocol: "active_insulin" | "meal_simulation" | "correction_simulation" | "combined";
+  readonly status: "unavailable";
+  readonly uncertainty: "unqualified";
+  readonly setting_evidence: "unbound";
+  readonly nutrient_evidence: "historical-confirmation-provenance";
+  readonly capture_sha256: string;
+  readonly audit_correlation_id: string;
+  readonly meal_revision: string | null;
+  readonly food_revisions: Array<string>;
+  readonly nutrient_revisions: Array<string>;
+  readonly cgm_revisions: Array<string>;
+  readonly delivery_revisions: Array<string>;
+  readonly product_revisions: Array<string>;
+  readonly reason_codes: Array<string>;
 };
 
 export type RetrievalRequest = {

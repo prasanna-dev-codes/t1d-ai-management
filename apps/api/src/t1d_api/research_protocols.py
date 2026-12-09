@@ -20,6 +20,8 @@ class ProtocolAvailability:
     protocol: ProtocolKind
     status: Literal["unavailable"]
     reason_codes: tuple[str, ...]
+    glucose_revisions: tuple[UUID, ...]
+    meal_revision: UUID | None
 
 
 def assess_protocols(
@@ -40,8 +42,11 @@ def assess_protocols(
         common.append("ACTUAL_DELIVERY_EVIDENCE_INCOMPLETE")
 
     glucose: list[str] = []
+    glucose_revisions: tuple[UUID, ...] = ()
     try:
-        canonical_forecast_features(evidence.canonical)
+        glucose_revisions = tuple(
+            row.id for row in canonical_forecast_features(evidence.canonical).readings
+        )
     except Abstain:
         glucose.append("GLUCOSE_RESEARCH_INPUT_UNAVAILABLE")
 
@@ -60,7 +65,14 @@ def assess_protocols(
 
     def unavailable(protocol: ProtocolKind, reasons: list[str]) -> ProtocolAvailability:
         return ProtocolAvailability(
-            "research-protocol-availability-v1", protocol, "unavailable", tuple(reasons)
+            "research-protocol-availability-v1",
+            protocol,
+            "unavailable",
+            tuple(reasons),
+            glucose_revisions if protocol != "active_insulin" else (),
+            confirmed_meal_revision
+            if meal_ready and protocol in {"meal_simulation", "combined"}
+            else None,
         )
 
     return (
