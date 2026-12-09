@@ -13,6 +13,9 @@ and records the clinical simulation deferral. The
 [design decision](../../docs/decisions/011-phase08-research-safety.md) records
 the safety boundary.
 
+The V2 qualification adds retrospective glucose-range errors, the Cycle 2 HTTP
+and browser checks, and a [pen research protocol review packet](CLINICAL_RESEARCH_REVIEW.md).
+
 ## Run locally
 
 From the repository root in PowerShell, using the existing workspace

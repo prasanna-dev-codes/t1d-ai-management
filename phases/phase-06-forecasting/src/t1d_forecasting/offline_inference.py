@@ -311,6 +311,12 @@ def forecast_analogues(
 
 
 def forecast_payload(points: Any, radii: Any) -> dict[str, Any]:
+    points = np.asarray(points)
+    radii = np.asarray(radii)
+    if points.dtype.kind not in "fiu" or radii.dtype.kind not in "fiu":
+        raise ValueError("Invalid forecast computation")
+    points = points.astype(float, copy=False)
+    radii = radii.astype(float, copy=False)
     if (
         points.shape != (1, 4)
         or radii.shape != (1, 4)
@@ -320,7 +326,11 @@ def forecast_payload(points: Any, radii: Any) -> dict[str, Any]:
     ):
         raise ValueError("Invalid forecast computation")
     # No positive-clipping fiction: invalid physical-domain intervals abstain.
-    eligible = bool((points - radii > 0).all())
+    with np.errstate(over="ignore"):
+        lower, upper = points - radii, points + radii
+    if not np.isfinite(lower).all() or not np.isfinite(upper).all():
+        raise ValueError("Invalid forecast computation")
+    eligible = bool((lower > 0).all())
     return {
         "status": "eligible_offline_research" if eligible else "abstained",
         "experimental": True,
@@ -330,8 +340,8 @@ def forecast_payload(points: Any, radii: Any) -> dict[str, Any]:
             {
                 "horizon_minutes": h,
                 "glucose_mg_dl": float(points[0, j]),
-                "lower_mg_dl": float(points[0, j] - radii[0, j]),
-                "upper_mg_dl": float(points[0, j] + radii[0, j]),
+                "lower_mg_dl": float(lower[0, j]),
+                "upper_mg_dl": float(upper[0, j]),
             }
             for j, h in enumerate((30, 60, 90, 120))
         ]
