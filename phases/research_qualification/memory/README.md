@@ -28,7 +28,7 @@ From the repository root, use the project's pinned Python 3.12 development envir
 
 ```powershell
 $env:PYTHONPATH = 'apps/api/src;phases/phase-05-memory/src;phases/research_qualification/memory'
-python phases/research_qualification/memory/evaluate.py results.json
+python phases/research_qualification/memory/evaluate_memory.py results.json
 python phases/research_qualification/memory/review.py prepare review-packet
 python -m pytest -q phases/research_qualification/memory phases/phase-05-memory/tests tests/test_memory_extension_evidence.py
 ```
@@ -49,7 +49,7 @@ Adjudication covers exactly the identified disagreements. The evaluator reports 
 | Item | Description |
 | --- | --- |
 | Intended use | Offline comparison of same-participant historical meals on approved synthetic records |
-| Version and dependencies | observed-context-v1 in evaluate.py, Phase 05 episode builder, canonical typed-evidence selector, deterministic Python arithmetic |
+| Version and dependencies | observed-context-v1 in evaluate_memory.py, Phase 05 episode builder, canonical typed-evidence selector, deterministic Python arithmetic |
 | Inputs | Study/patient-scoped completed episodes, confirmed foods, macronutrients, available actual pen quantity, activity category and complete sleep duration |
 | Outputs | Ordered identifiers of up to three earlier episodes and aggregate evaluation metrics |
 | Missingness | Compare mutually observed context fields; when none overlap use only food/nutrition. Never impute actual insulin from intent |

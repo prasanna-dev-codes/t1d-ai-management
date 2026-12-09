@@ -8,7 +8,7 @@ from pathlib import Path
 from typing import Literal
 
 from challenge import Observation, history
-from evaluate import PROFILES, K, order
+from evaluate_memory import PROFILES, K, order
 from pydantic import BaseModel, ConfigDict, Field
 from t1d_memory.episodes import canonical_hash
 from t1d_memory.evaluation import metrics

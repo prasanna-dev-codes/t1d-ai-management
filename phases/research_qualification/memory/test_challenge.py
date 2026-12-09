@@ -5,7 +5,7 @@ from datetime import timedelta
 import pytest
 import review
 from challenge import history
-from evaluate import PROFILES, compare, digest, order
+from evaluate_memory import PROFILES, compare, digest, order
 from pydantic import ValidationError
 
 
@@ -74,7 +74,7 @@ def test_compare_counts_empty_histories_and_missingness(cases):
 
 
 def test_recency_rejects_future_inputs(cases):
-    from evaluate import candidate_score
+    from evaluate_memory import candidate_score
 
     query = cases[-1].query
     with pytest.raises(ValueError, match="Future"):
