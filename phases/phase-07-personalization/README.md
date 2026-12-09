@@ -10,6 +10,9 @@ exercise context. Corrections use each participant's earlier observed errors.
 
 ## Evaluation
 
+The [Phase 07 qualification report](OFFLINE_QUALIFICATION.md) includes the 3-, 7-, and
+14-day observation comparison, Bristol transfer results, verified CLI fallbacks and test outcomes.
+
 The first seven days of each held-out history form the cold-start track.
 Warm evaluation starts after that period. For Ohio, only earlier training-file
 outcomes supply Phase 07 residual feedback. Warm scoring uses the official

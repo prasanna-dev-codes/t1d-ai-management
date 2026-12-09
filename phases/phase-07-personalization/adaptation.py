@@ -57,6 +57,18 @@ def _recorded_timing(inputs: list[tuple[float, ...]], context: Any) -> Any:
     return np.column_stack((*groups, context[:, 0], context[:, 2]))
 
 
+def initial_correction(residuals: Any) -> Any:
+    """Locked first-period bias estimate, shared by replay and observation-window research."""
+    count = len(residuals)
+    if count < _MIN_HISTORY:
+        return np.zeros(4)
+    return np.clip(
+        np.median(residuals, axis=0) * count / (count + _SHRINKAGE),
+        -_MAX_CORRECTION,
+        _MAX_CORRECTION,
+    )
+
+
 def replay(
     rows: list[Window],
     baseline: Any,
@@ -116,15 +128,7 @@ def replay(
             feedback.append((max(available, row.label_end), index))
     feedback.sort()
     initial = [i for known, i in feedback if known <= warm_until]
-    initial_offset = (
-        np.clip(
-            np.median(residual[initial], axis=0) * len(initial) / (len(initial) + _SHRINKAGE),
-            -_MAX_CORRECTION,
-            _MAX_CORRECTION,
-        )
-        if len(initial) >= _MIN_HISTORY
-        else np.zeros(4)
-    )
+    initial_offset = initial_correction(residual[initial])
     forecasts = {method: points.copy() for method in METHODS}
     meal_methods = (MEAL_MEMORY, CONTEXT_METHOD) if contextual_meals else (MEAL_MEMORY,)
     if meals is not None:

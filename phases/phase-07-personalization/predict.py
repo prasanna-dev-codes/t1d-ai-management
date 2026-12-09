@@ -89,6 +89,7 @@ def predict(
         "base_model_sha256": hashes,
         "personalization_sha256": profile_hash,
         "profile_by_horizon": profiles,
+        "point_changed_from_frozen_by_horizon": (points[0] != baseline[-1]).tolist(),
         "availability": "unverified-event-time-replay",
         "history_track": "warm" if warm else "cold",
         "eligible_feedback_windows": len(feedback),
