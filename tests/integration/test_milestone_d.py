@@ -286,7 +286,10 @@ def test_milestone_d_persisted_workflow(case: Case) -> None:
         assert client.get(f"{base}/records/food", headers=headers).status_code == 404
 
 
-def test_milestone_d_confirmed_meal_and_import_feed_memory_snapshot(case: Case) -> None:
+def test_milestone_d_confirmed_meal_and_import_feed_memory_snapshot(
+    case: Case,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     class Auth:
         async def authenticate(self, request: object) -> Principal:
             return case.principal
@@ -369,7 +372,15 @@ def test_milestone_d_confirmed_meal_and_import_feed_memory_snapshot(case: Case) 
         assert episode["response"]["observed_span_fraction"] == 1.0
         assert episode["response"]["maximum_gap_minutes"] == 5.0
         verify_bound_extension_replay(
-            case, client, base, memory, headers, catalogue["product"]["id"], snapshot, start
+            case,
+            client,
+            base,
+            memory,
+            headers,
+            catalogue["product"]["id"],
+            snapshot,
+            start,
+            monkeypatch,
         )
 
 
@@ -382,6 +393,7 @@ def verify_bound_extension_replay(
     product: str,
     legacy: dict[str, Any],
     start: datetime,
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     with case.admin.begin() as connection:
         connection.execute(
@@ -456,6 +468,69 @@ def verify_bound_extension_replay(
         "patient_context",
     }
 
+    from concurrent.futures import ThreadPoolExecutor
+    from queue import Queue
+    from threading import Event
+    from time import sleep as wait_poll
+
+    from t1d_api import memory_service
+    from t1d_api.data.service import audit as original_audit
+
+    reached, finish = Event(), Event()
+    writer_pids: Queue[int] = Queue()
+
+    def pause_audit(*args: Any, **kwargs: Any) -> None:
+        reached.set()
+        assert finish.wait(5)
+        original_audit(*args, **kwargs)
+
+    def approval(approved: bool, source_version: str) -> None:
+        with case.admin.begin() as connection:
+            if not approved:
+                writer_pids.put(connection.execute(text("SELECT pg_backend_pid()")).scalar_one())
+            connection.execute(
+                text(
+                    "UPDATE data_sources SET approved=:approved WHERE study_id=:study "
+                    "AND source_ref='synthetic:fixture' AND source_version=:version"
+                ),
+                {"approved": approved, "study": case.scope.study_id, "version": source_version},
+            )
+
+    for current, version in ((legacy, "1"), (saved, "2")):
+        target = f"{snapshot_route}/{current['snapshot_id']}/replay"
+        reached.clear()
+        finish.clear()
+        # Withdrawal committed first denies the frozen evidence.
+        approval(False, version)
+        assert client.post(target, headers=headers).status_code == 503
+        approval(True, version)
+        writer_pids.get_nowait()
+
+        with monkeypatch.context() as probe:
+            probe.setattr(memory_service, "audit", pause_audit)
+            with ThreadPoolExecutor(max_workers=2) as workers:
+                replay_probe = workers.submit(client.post, target, headers=headers)
+                try:
+                    assert reached.wait(5)
+                    writer = workers.submit(approval, False, version)
+                    writer_pid = writer_pids.get(timeout=5)
+                    with case.admin.connect() as connection:
+                        for _ in range(100):
+                            if connection.execute(
+                                text("SELECT cardinality(pg_blocking_pids(:pid))"),
+                                {"pid": writer_pid},
+                            ).scalar_one():
+                                break
+                            wait_poll(0.02)
+                        else:
+                            pytest.fail("Source withdrawal did not block on the protected release")
+                finally:
+                    finish.set()
+                assert replay_probe.result(timeout=5).status_code == 200
+                writer.result(timeout=5)
+        assert client.post(target, headers=headers).status_code == 503
+        approval(True, version)
+
     corrected = client.post(
         f"{base}/records/context",
         headers=headers | {"Idempotency-Key": "unlinked-correction"},
@@ -518,6 +593,64 @@ def verify_bound_extension_replay(
         client.post(f"{snapshot_route}/{legacy['snapshot_id']}/replay", headers=headers).status_code
         == 200
     )
+
+    from concurrent.futures import TimeoutError
+
+    from sqlalchemy.orm import Session
+    from t1d_api.db.models import ConsentRecord
+
+    approval(True, "2")
+    consent_version = 1
+
+    def set_consent(version: int, status: str) -> None:
+        with Session(case.admin) as session, session.begin():
+            session.add(
+                ConsentRecord(
+                    study_id=case.scope.study_id,
+                    patient_id=case.scope.patient_id,
+                    version=version,
+                    status=status,
+                    effective_at=datetime.now(UTC),
+                    actor_id=case.scope.actor_id,
+                    synthetic=True,
+                )
+            )
+
+    writer_started = Event()
+
+    def revoke(version: int) -> None:
+        writer_started.set()
+        set_consent(version, "revoked")
+
+    for current in (legacy, saved):
+        target = f"{snapshot_route}/{current['snapshot_id']}/replay"
+        consent_version += 1
+        set_consent(consent_version, "revoked")
+        assert client.post(target, headers=headers).status_code == 404
+        consent_version += 1
+        set_consent(consent_version, "granted")
+        reached.clear()
+        finish.clear()
+        writer_started.clear()
+
+        consent_version += 1
+        with monkeypatch.context() as probe:
+            probe.setattr(memory_service, "audit", pause_audit)
+            with ThreadPoolExecutor(max_workers=2) as workers:
+                replay_probe = workers.submit(client.post, target, headers=headers)
+                try:
+                    assert reached.wait(5)
+                    writer = workers.submit(revoke, consent_version)
+                    assert writer_started.wait(5)
+                    with pytest.raises(TimeoutError):
+                        writer.result(timeout=0.2)
+                finally:
+                    finish.set()
+                assert replay_probe.result(timeout=5).status_code == 200
+                writer.result(timeout=5)
+        assert client.post(target, headers=headers).status_code == 404
+        consent_version += 1
+        set_consent(consent_version, "granted")
 
 
 def test_profile_independent_clinician_and_reference_withdrawal(case: Case) -> None:

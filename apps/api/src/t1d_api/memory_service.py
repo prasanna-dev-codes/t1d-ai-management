@@ -30,6 +30,7 @@ from t1d_api.data.errors import DataError
 from t1d_api.data.service import audit, failure_audit
 from t1d_api.db.session import Database, Scope, authorize
 from t1d_api.memory_extension_store import extension_membership, read_extensions, verify_extensions
+from t1d_api.memory_release import lock_memory_evidence
 from t1d_api.memory_snapshots import (
     MemorySnapshot,
     MemorySnapshotV2,
@@ -178,6 +179,7 @@ class MemoryService:
                 events = canonical_events(session, scope, query.input_cutoff)
                 inputs = self.ranking_inputs(session, scope, query, events)
                 result = self.rank_result(inputs, result_id, correlation)
+                lock_memory_evidence(session, scope, [event.id for event in events], fresh=True)
                 # Late arrivals/corrections known by cutoff and revocation are checked
                 # again after derived search; no cached graph result grants access.
                 final_events = canonical_events(session, scope, query.input_cutoff)
@@ -359,6 +361,7 @@ class MemoryService:
                 )
             with db.sessions.begin() as session:
                 self.authorize_synthetic(session, scope)
+                lock_memory_evidence(session, scope, core.source_revision_ids, refs, fresh=True)
                 if canonical_events(session, scope, cutoff) != events:
                     raise DataError(503, "MEMORY_SNAPSHOT_CHANGED")
                 stored, watermark = load_episodes(session, scope, cutoff)
@@ -396,6 +399,8 @@ class MemoryService:
                 result = self.rank_result(core.inputs, identity, correlation)
                 if result_digest(result) != core.result_sha256:
                     raise DataError(503, "MEMORY_SNAPSHOT_UNAVAILABLE")
+                refs = snapshot.extension_refs if isinstance(snapshot, MemorySnapshotV2) else ()
+                lock_memory_evidence(session, scope, core.source_revision_ids, refs, fresh=False)
                 if isinstance(snapshot, MemorySnapshotV2):
                     verify_extensions(
                         session, scope, core.captured_at, snapshot.extension_refs, fresh=False

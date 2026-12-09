@@ -75,3 +75,21 @@ readiness allow-list to the isolated checkout. Select
 confirmed_meal_and_import_feed_memory_snapshot using scripts/run_database_tests.py.
 The source section intentionally demonstrates the gap. Invert its expectation
 to require blocked source UPDATE when qualifying the coordinated fix.
+
+## Integrated resolution
+
+The integration candidate selectively imports the typed memory changes from
+Archit's c07c1e7 history with original authorship. Migration
+`0008_scoped_source_locks` succeeds `0007_forecast_manifests`. It is needed
+because FOR SHARE requires an UPDATE privilege that the runtime role
+intentionally lacks. The scoped SECURITY DEFINER helper takes only bounded
+source pairs and requires current patient authorization. Runtime receives
+EXECUTE only. The helper locks one sorted union of exact source pairs and
+checks approval from the locked tuples.
+
+Capture and replay acquire patient authorization, then the source union,
+then the existing Milestone D insulin advisory lock when a product revision
+is involved. Source verification and extension/product revalidation run
+before the mandatory audit and commit. Versioned memory payloads and digests
+are unchanged. The real-service regression observes PostgreSQL blocking
+with pg_blocking_pids for v1 canonical and v2 extension-only withdrawals.

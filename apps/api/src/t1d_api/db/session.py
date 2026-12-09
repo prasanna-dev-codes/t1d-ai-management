@@ -80,6 +80,7 @@ class Database:
                     "0005_patient_extensions",
                     "0006_food_references",
                     "0007_forecast_manifests",
+                    "0008_scoped_source_locks",
                 }
             ):
                 raise DataError(503, "DATABASE_CONFIGURATION")

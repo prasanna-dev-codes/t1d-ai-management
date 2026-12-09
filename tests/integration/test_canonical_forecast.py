@@ -340,7 +340,7 @@ def _check_transport(case: Case, abstention: str | None) -> None:
 @pytest.mark.parametrize("case", ["0006_food_references"], indirect=True)
 def test_forecast_upgrade_from_populated_0006(case: Case) -> None:
     config = Config("alembic.ini")
-    command.upgrade(config, "head")
+    command.upgrade(config, "0007_forecast_manifests")
     with case.admin.begin() as connection:
         assert connection.execute(text("SELECT version_num FROM alembic_version")).scalar_one() == (
             "0007_forecast_manifests"
@@ -355,6 +355,11 @@ def test_forecast_upgrade_from_populated_0006(case: Case) -> None:
             ),
             {"id": uuid4(), "study": case.scope.study_id, "patient": case.scope.patient_id},
         )
+    command.upgrade(config, "head")
+    assert case.database.check()
+    command.downgrade(config, "0007_forecast_manifests")
+    with case.admin.connect() as connection:
+        assert connection.execute(text("SELECT count(*) FROM forecast_manifests")).scalar_one() == 1
     with pytest.raises(RuntimeError, match="forecast manifests exist"):
         command.downgrade(config, "0006_food_references")
     with case.admin.begin() as connection:
