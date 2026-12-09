@@ -20,7 +20,7 @@ class MetabolicInputs:
     def digest(self) -> str:
         return canonical_hash(
             {
-                "schema": "canonical-metabolic-inputs-v1",
+                "schema": "canonical-metabolic-inputs-v2",
                 "cutoff": self.cutoff.isoformat(),
                 "events": [event.model_dump(mode="json") for event in self.events],
             }

@@ -100,6 +100,13 @@ def canonical_events(
                     data["quality_flags"] = tuple(row.quality_flags)
                     data["recorded_at"] = row.recorded_at
                     data["ingested_at"] = row.ingested_at
+                    data["source_binding"] = {
+                        "source_ref": row.source_ref,
+                        "source_version": row.source_version,
+                        "source_event_ref": row.source_event_ref,
+                        "stream_ref": row.stream_ref,
+                        "event_offset": row.original_offset,
+                    }
                 available = row.available_at
                 if kind == "meal":
                     components = components_by_meal.get(row.id, [])

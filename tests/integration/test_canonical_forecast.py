@@ -95,6 +95,15 @@ def test_canonical_forecast_features(
             canonical_forecast_features(inputs)
         return
 
+    for index, event in enumerate(inputs.events):
+        assert event.data["source_binding"] == {
+            "source_ref": "synthetic:fixture",
+            "source_version": "1",
+            "source_event_ref": f"canonical-forecast-{index}",
+            "stream_ref": "synthetic-device",
+            "event_offset": "0:00:00",
+        }
+        assert event.data["recorded_at"] == rows[index].event_time
     readiness = assess_readiness(inputs)
     assert readiness.state == "criteria_pending"
     assert readiness.valid_cgm_instants == 12
