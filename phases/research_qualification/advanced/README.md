@@ -23,7 +23,7 @@ PR #4 stays at `146b677fdbc2203ddff17b5574e93eaf06e50693`. Prasanna's reviewed b
 | M. Prospective study readiness | PASS for protocol and dry run | Five- and fifteen-minute trials account for omissions, receipts, corrections and withdrawal. Independent custody, approval and genuine outcomes remain external. [Analysis plan](study/ANALYSIS_PLAN.md) |
 | N. Paper material | PASS for review draft | Methods, transfer comparisons, negative findings, references, plots and component sensitivity analyses. [Manuscript](paper/MANUSCRIPT.md) |
 | O. Reproducibility | PASS for distributable workflow | Source, locks, authorized training and evaluation instructions, missing assets, expected outputs and frozen model cards. [Reproduction guide](REPRODUCE.md) |
-| P. Recovery handoff | PASS upon exact recovery verification in manifest.json | The external recovery record binds final commit, restored test evidence, exact hosted checks, complete bundle and member checksums. See START-HERE.md and manifest.json in the release ZIP. |
+| P. Recovery handoff | PASS for the verified ZIP | The external recovery record binds final commit, restored test evidence, exact hosted checks, complete bundle and member checksums. See START-HERE.md and manifest.json in the release ZIP. |
 
 ## Recommended profiles and remaining decisions
 
@@ -40,4 +40,4 @@ Prasanna owns the bounded canonical history query, journal integration, applicat
 
 ## Test and evidence inventory
 
-The combined Windows suite exercised 403 tests successfully with two documented environment skips. The web suite exercised 40 tests. The default CI job, dedicated Phase 05–08 research suite, real database job and graph-backed suite overlap. Their counts are recorded separately. The ZIP's verification/github-actions.json points to each exact-commit check and its result. verification/restored-tests.txt records the clean bundle checkout rerun. Use manifest.json for final release status, repository references and Git recovery verification.
+The combined Windows suite exercised 404 tests successfully with two documented environment skips. The web suite exercised 40 tests. The default CI job, dedicated Phase 05–08 research suite, real database job and graph-backed suite overlap. Their counts are recorded separately. The ZIP's verification/github-actions.json points to each exact-commit check and its result. verification/restored-tests.txt records the clean bundle checkout rerun. Use manifest.json for final release status, repository references and Git recovery verification.
