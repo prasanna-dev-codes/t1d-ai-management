@@ -24,6 +24,7 @@ from sqlalchemy import Engine, event, text
 _sql_counters: ContextVar[tuple[list[int], ...]] = ContextVar("benchmark_sql", default=())
 _samples: dict[str, list[tuple[float, float, int, int]]] = defaultdict(list)
 _sizes: list[dict[str, int]] = []
+_plans: list[dict[str, Any]] = []
 
 
 def distribution(values: list[float]) -> dict[str, float | None]:
@@ -94,6 +95,33 @@ def _storage(admin: Engine) -> dict[str, int]:
     return {key: int(value) for key, value in row.items()}
 
 
+def _plan_nodes(plan: dict[str, Any]) -> list[dict[str, str]]:
+    """Retain only operation and index names, excluding predicates and fixture identifiers."""
+    summary = {"node": plan["Node Type"]}
+    if "Index Name" in plan:
+        summary["index"] = plan["Index Name"]
+    return [summary, *(row for child in plan.get("Plans", []) for row in _plan_nodes(child))]
+
+
+def _scoped_history_plan(case: Any, meals: int) -> dict[str, Any]:
+    from t1d_api.db.session import authorize
+
+    with case.database.sessions.begin() as session:
+        authorize(session, case.scope, False)
+        plan = session.execute(
+            text(
+                "EXPLAIN (FORMAT JSON) SELECT id FROM event_revisions "
+                "WHERE study_id=:study AND patient_id=:patient ORDER BY event_time,id LIMIT 20"
+            ),
+            {"study": case.scope.study_id, "patient": case.scope.patient_id},
+        ).scalar_one()
+    return {
+        "fixture_meals": meals,
+        "scope": "ordered revision lookup",
+        "nodes": _plan_nodes(plan[0]["Plan"]),
+    }
+
+
 @pytest.fixture(autouse=True)
 def observe_disposable_suite(
     request: pytest.FixtureRequest, monkeypatch: pytest.MonkeyPatch
@@ -136,12 +164,14 @@ def observe_disposable_suite(
         event.remove(Engine, "before_cursor_execute", _count)
         if measure_storage:
             after = _storage(case.admin)
+            meals = int(request.node.callspec.params["meals"])
             _sizes.append(
                 {
-                    "fixture_meals": int(request.node.callspec.params["meals"]),
+                    "fixture_meals": meals,
                     **{key: after[key] - value for key, value in before.items()},
                 }
             )
+            _plans.append(_scoped_history_plan(case, meals))
 
 
 def pytest_sessionfinish(session: pytest.Session, exitstatus: int) -> None:
@@ -173,6 +203,7 @@ def pytest_sessionfinish(session: pytest.Session, exitstatus: int) -> None:
         "logical_cpu": os.cpu_count(),
         "physical_ram_bytes": psutil.virtual_memory().total,
         "storage_growth": _sizes,
+        "scoped_index_plans": _plans,
         "operations": rows,
     }
     Path(path).write_text(json.dumps(result, indent=2, allow_nan=False) + "\n", encoding="utf-8")
