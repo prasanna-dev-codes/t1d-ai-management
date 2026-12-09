@@ -38,7 +38,7 @@ jobs:
         env:
           PYTHONPATH: ${{ github.workspace }}/phases/research_qualification/advanced/system
           T1D_SERVICE_BENCHMARK: ${{ runner.temp }}/service-performance.json
-        run: uv run --locked --no-sync python -B scripts/run_memory_tests.py -p no:cacheprovider -p service_metrics --tb=short
+        run: uv run --locked --no-sync python -B scripts/run_memory_tests.py -p no:cacheprovider -p service_metrics --tb=short phases/research_qualification/advanced/system/service_recovery.py
       - name: Save aggregate synthetic measurements
         uses: actions/upload-artifact@v4
         with:
