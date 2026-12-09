@@ -1,7 +1,7 @@
 # Proposed forecast manifest retention and release
 
-Status is proposed for joint review. This proposal does not allocate an
-Alembic revision or authorize activation, production retention or a new API.
+Status is owner-approved for disposable synthetic research. This decision allocates an
+Alembic revision and excludes production retention and patient-facing activation.
 
 Keep forecast evidence under the existing V2 snapshot principles. The initial
 format records the committed cutoff, exact consumed CGM revisions, feature and
@@ -10,22 +10,41 @@ opaque audit linkage. A digest of the complete canonical capture is provenance.
 Exact reproduction uses the stored, ordered model inputs. The digest alone
 cannot reconstruct excluded source rows or establish historical visibility.
 
-## Retention decisions
+## Proposed owner policy
 
-- Specify an approved, versioned lifetime independently of Phase 05 for any
-  permitted synthetic pilot. Allocate a lifetime only after coordination.
-  Evidence and reproducible results should expire together unless separately
-  approved. Check expiry using the database clock at release and replay.
-- On consent withdrawal, deny subsequent protected reads immediately through
-  existing authorization. A historical snapshot conveys no continuing access.
-  A source withdrawal withholds dependent evidence even if consent persists.
-- Expiry prevents access. Finalize an explicit deletion and audit retention
-  schedule before rollout. Separate protected research payload deletion from
-  authorized operational audit retention. Audit should retain identifiers and
-  outcomes with no raw readings. Review erasure, backup expiry and legal holds.
-- Grant access only to authorized scoped research roles. Never expose evidence
-  through projections or direct storage. No forecast retention is inherited
-  from the 24-hour synthetic Phase 05 policy.
+**Owner approved for disposable synthetic qualification.** Policy ID is
+`synthetic-forecast-retention-v1`. Scope is a disposable synthetic-only
+research pilot. It does not authorize production retention or real-patient data.
+
+- Evidence and its reproducible result share one expiry boundary, 24 hours
+  after authoritative database-backed capture. PostgreSQL time determines
+  expiry at release and replay.
+- Recheck current scoped authorization, consent and applicable source approval
+  for every protected release. Consent withdrawal denies subsequent protected
+  reads. Source withdrawal denies release of dependent evidence.
+- Expiry denies access. Physical deletion requires a separately verified
+  cleanup operation. Operational audit retention follows its separately
+  governed policy.
+- Required audit and the applicable release commit atomically. Audit records
+  contain opaque identifiers and outcomes, with no raw CGM measurements.
+- This policy is independent of Phase 05 retention, even where the durations
+  match. Serving remains independently default-off.
+
+## Migration and evidence coordination
+
+The owner allocates `0007_forecast_manifests` with parent `0006_food_references`.
+Prasanna owns persistence and migration. This allocation is exclusive to the forecast workstream.
+The checked tips were shared V2 `260ab4f6ee2f05cf837bed921d508b0790620ee7`,
+Archit Phase 05 `c07c1e7cd54f4093df6f67c10fc1fee86153223f`, and Prasanna
+Cycle 2 `84392ba59ba8294ad91aeea3d051333b67f3ca2c`. All three end their
+migration chains at `0006_food_references`. Recheck before allocation.
+
+Archit’s branch adds a versioned Phase 05 payload with typed context extension
+references and per-episode membership, while retaining the v1 decoder in the
+existing storage. Coordinate canonical revision identity, extension reference
+shape, source withdrawal checks, and expiry semantics before persistence.
+Preserve both Phase 05 payload versions. Pin consumed CGM event revision IDs
+for forecast evidence; do not reinterpret Phase 05 extension IDs as CGM IDs.
 
 ## Proposed release transaction
 

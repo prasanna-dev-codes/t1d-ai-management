@@ -120,3 +120,28 @@ def test_synthetic_portion_unavailability_is_explicit() -> None:
         provider_id="fixture",
         provider_version="1",
     ) == PortionUnavailable("provider_unavailable")
+
+
+@pytest.mark.parametrize("provenance", ["unreviewed:image", "synthetic:image"])
+def test_fixture_estimate_rejects_untrusted_provenance(provenance: str) -> None:
+    from uuid import UUID
+
+    from t1d_api.nutrition.estimation import Estimate, propose_fixture_portion
+
+    calls = []
+
+    def provider(image: bytes, provenance: str) -> Estimate:
+        calls.append((image, provenance))
+        return Estimate(Decimal("100"), None, "fixture-model", "fixture-prompt", "synthetic:other")
+
+    with pytest.raises(ValueError, match="provenance"):
+        propose_fixture_portion(
+            b"fixture",
+            provenance,
+            UUID(int=1),
+            provider,
+            enabled=True,
+            provider_id="fixture",
+            provider_version="1",
+        )
+    assert calls == ([(b"fixture", provenance)] if provenance == "synthetic:image" else [])
