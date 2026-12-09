@@ -1,5 +1,5 @@
 import type { CGMReceipt, ImportCommit, ImportInput, ImportPreview, MealCalculation, MealReceipt,
-  MeasuredMeal, PortionReviewResult, RevisionPage, StoredRevision, SyntheticForecastResponse } from "@t1d/shared-contracts";
+  MeasuredMeal, PortionReviewResult, ResearchEvidenceReport, RevisionPage, StoredRevision, SyntheticForecastResponse } from "@t1d/shared-contracts";
 import { apiBaseUrl } from "./api";
 import { validScope, type VisionScope } from "./vision";
 
@@ -48,6 +48,7 @@ export function milestoneD(scope: VisionScope, bearer: string, signal: AbortSign
   }
   return {
     forecast,
+    evidenceReport: () => request<ResearchEvidenceReport>("/research-evidence"),
     records: (kind: RecordKind) => request<RevisionPage>(`/records/${kind}`),
     save: (kind: RecordKind, body: object, key: string) => request<StoredRevision>(`/records/${kind}`, body, key),
     imports: () => request<RevisionPage>("/imports"),

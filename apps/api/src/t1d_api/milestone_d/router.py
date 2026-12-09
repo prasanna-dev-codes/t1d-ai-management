@@ -36,12 +36,14 @@ from .contracts import (
     ProfileInput,
     RecordKind,
     ReferenceInput,
+    ResearchEvidenceReport,
     RevisionPage,
     SettingResolution,
     StoredRevision,
 )
 from .imports import commit_preview, create_preview
 from .meals import calculate, confirm
+from .report import evidence_report
 from .settings_resolution import lock_records, resolve_setting
 from .store import Table, append, check_scope, current, get, list_rows
 
@@ -384,4 +386,22 @@ def review_portion(
             uncertainty_grams=None if uncertainty is None else str(uncertainty),
             provider="synthetic-fixture",
             version="v1",
+        )
+
+
+@router.get("/research-evidence", response_model=ResearchEvidenceReport)
+def research_evidence(
+    request: Request,
+    patient_id: UUID,
+    study: StudyHeader,
+    principal: PrincipalDep,
+) -> ResearchEvidenceReport:
+    if request.app.state.synthetic_reports is not True:
+        raise DataError(404, "RESOURCE_UNAVAILABLE")
+    with faults():
+        return evidence_report(
+            database(request),
+            Scope(principal.subject_id, study, patient_id),
+            principal,
+            request.state.correlation_id,
         )

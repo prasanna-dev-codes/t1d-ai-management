@@ -73,6 +73,7 @@ def create_app(
     memory_graph: GraphIndex | None = None,
     enable_synthetic_forecasts: bool = False,
     enable_synthetic_portions: bool = False,
+    enable_synthetic_reports: bool = False,
 ) -> FastAPI:
     config = settings if settings is not None else Settings()
     if vision_candidate is not None and config.environment != "test":
@@ -97,6 +98,8 @@ def create_app(
         config.environment != "test" or not config.enable_milestone_d
     ):
         raise ValueError("Synthetic portions require an isolated Milestone D test app")
+    if enable_synthetic_reports and (config.environment != "test" or not config.enable_milestone_d):
+        raise ValueError("Synthetic reports require an isolated Milestone D test app")
     logger = request_logger()
     if enable_synthetic_memory and config.environment != "test":
         raise ValueError("Synthetic memory requires the test environment")
@@ -134,6 +137,7 @@ def create_app(
     app.state.database = db
     app.state.settings = config
     app.state.synthetic_portions = enable_synthetic_portions
+    app.state.synthetic_reports = enable_synthetic_reports
     app.state.runtime = state
     app.state.authenticator = DenyAllAuthenticator()
     app.state.vision_provider = (

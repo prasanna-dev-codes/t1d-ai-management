@@ -1907,6 +1907,108 @@
       "title": "ReferenceInput",
       "type": "object"
     },
+    "ResearchEvidenceReport": {
+      "additionalProperties": false,
+      "properties": {
+        "actual_delivery_count": {
+          "title": "Actual Delivery Count",
+          "type": "integer"
+        },
+        "canonical_sha256": {
+          "title": "Canonical Sha256",
+          "type": "string"
+        },
+        "confirmed_meal_count": {
+          "title": "Confirmed Meal Count",
+          "type": "integer"
+        },
+        "context_count": {
+          "title": "Context Count",
+          "type": "integer"
+        },
+        "evidence_revision_ids": {
+          "items": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "title": "Evidence Revision Ids",
+          "type": "array"
+        },
+        "from_time": {
+          "format": "date-time",
+          "title": "From Time",
+          "type": "string"
+        },
+        "id": {
+          "format": "uuid",
+          "title": "Id",
+          "type": "string"
+        },
+        "insulin_intent_count": {
+          "title": "Insulin Intent Count",
+          "type": "integer"
+        },
+        "limitations": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Limitations",
+          "type": "array"
+        },
+        "observed_cgm_count": {
+          "title": "Observed Cgm Count",
+          "type": "integer"
+        },
+        "personalization_readiness": {
+          "const": "criteria_pending",
+          "default": "criteria_pending",
+          "title": "Personalization Readiness",
+          "type": "string"
+        },
+        "protocol_unavailable": {
+          "additionalProperties": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "title": "Protocol Unavailable",
+          "type": "object"
+        },
+        "scope": {
+          "const": "disposable-synthetic-research",
+          "default": "disposable-synthetic-research",
+          "title": "Scope",
+          "type": "string"
+        },
+        "through_time": {
+          "format": "date-time",
+          "title": "Through Time",
+          "type": "string"
+        },
+        "weighed_meal_count": {
+          "title": "Weighed Meal Count",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "id",
+        "from_time",
+        "through_time",
+        "observed_cgm_count",
+        "confirmed_meal_count",
+        "weighed_meal_count",
+        "actual_delivery_count",
+        "insulin_intent_count",
+        "context_count",
+        "canonical_sha256",
+        "evidence_revision_ids",
+        "protocol_unavailable",
+        "limitations"
+      ],
+      "title": "ResearchEvidenceReport",
+      "type": "object"
+    },
     "RetrievalRequest": {
       "additionalProperties": false,
       "properties": {

@@ -80,6 +80,10 @@ try {
     await page.getByText("Insulin and context details are unavailable in this view.", { exact: true }).waitFor();
     await click("Replay saved evidence");
     await page.getByText(/Replayed snapshot ·/).waitFor();
+    await click("Generate evidence report");
+    await page.getByText("Meals with weighing provenance: 1", { exact: true }).waitFor();
+    await page.getByText("Protocol availability and provenance", { exact: true }).click();
+    await page.getByText(/combined · unavailable/).waitFor();
     await page.getByLabel("Verified product").selectOption(config.product.id);
     await click("Record event");
     await page.getByText(/reported_actual · r1/).waitFor();

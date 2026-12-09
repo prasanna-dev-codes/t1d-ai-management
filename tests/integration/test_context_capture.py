@@ -21,7 +21,11 @@ def test_context_capture_pins_typed_actual_intent_and_weighing(case: Case) -> No
         async def authenticate(self, request: object) -> Principal:
             return case.principal
 
-    app = create_app(Settings(environment="test", enable_milestone_d=True), database=case.database)
+    app = create_app(
+        Settings(environment="test", enable_milestone_d=True),
+        database=case.database,
+        enable_synthetic_reports=True,
+    )
     app.dependency_overrides[get_authenticator] = Auth
     base = f"/api/v2/patients/{case.scope.patient_id}/milestone-d"
     headers = {"X-Study-ID": str(case.scope.study_id)}
@@ -91,6 +95,20 @@ def test_context_capture_pins_typed_actual_intent_and_weighing(case: Case) -> No
                 ],
             },
         )
+        report_url = f"{base}/research-evidence"
+        denied = client.get(report_url, headers={"X-Study-ID": str(case.foreign_study)})
+        assert denied.status_code == 404
+        report = client.get(report_url, headers=headers)
+        assert report.status_code == 200, report.text
+        body = report.json()
+        assert (
+            body["weighed_meal_count"]
+            == body["actual_delivery_count"]
+            == body["insulin_intent_count"]
+            == 1
+        )
+        assert body["context_count"] == 1
+        assert "INDEPENDENT_PROTOCOL_APPROVAL_REQUIRED" in body["protocol_unavailable"]["combined"]
     captured = capture_contextual_inputs(
         case.database,
         case.scope,

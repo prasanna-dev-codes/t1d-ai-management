@@ -228,6 +228,24 @@ class ImportCommit(Input):
     accepted_rows: Annotated[list[int], Field(min_length=1, max_length=100)]
 
 
+class ResearchEvidenceReport(Input):
+    scope: Literal["disposable-synthetic-research"] = "disposable-synthetic-research"
+    id: UUID
+    from_time: ExplicitTime
+    through_time: ExplicitTime
+    observed_cgm_count: int
+    confirmed_meal_count: int
+    weighed_meal_count: int
+    actual_delivery_count: int
+    insulin_intent_count: int
+    context_count: int
+    canonical_sha256: str
+    evidence_revision_ids: list[UUID]
+    protocol_unavailable: dict[str, list[str]]
+    personalization_readiness: Literal["criteria_pending"] = "criteria_pending"
+    limitations: list[str]
+
+
 class PortionReviewRequest(Input):
     food_revision: UUID
 

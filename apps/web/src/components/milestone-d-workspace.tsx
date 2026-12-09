@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import type { ImportPreview, MealCalculation, MeasuredMeal, PortionReviewResult, SnapshotRetrievalResult, StoredRevision, SyntheticForecastResponse } from "@t1d/shared-contracts";
+import type { ImportPreview, MealCalculation, MeasuredMeal, PortionReviewResult, ResearchEvidenceReport, SnapshotRetrievalResult, StoredRevision, SyntheticForecastResponse } from "@t1d/shared-contracts";
 import { milestoneD, type RecordKind } from "@/lib/milestone-d";
 import { researchMemory } from "@/lib/research-memory";
 import { VisionTester } from "./vision-tester";
@@ -26,10 +26,11 @@ function latest(rows: StoredRevision[]) {
   return rows.filter(row => !rows.some(other => other.identity === row.identity && other.revision > row.revision));
 }
 
-export function MilestoneDWorkspace({ enableMealVision = false, enableMealMemory = false, enableForecastResearch = false }: {
+export function MilestoneDWorkspace({ enableMealVision = false, enableMealMemory = false, enableForecastResearch = false, enableEvidenceReport = false }: {
   enableMealVision?: boolean;
   enableMealMemory?: boolean;
   enableForecastResearch?: boolean;
+  enableEvidenceReport?: boolean;
 }) {
   const access = useRef<Access | null>(null);
   const operation = useRef<AbortController | null>(null);
@@ -44,6 +45,7 @@ export function MilestoneDWorkspace({ enableMealVision = false, enableMealMemory
   const [search, setSearch] = useState("");
   const [meal, setMeal] = useState<{ request: MeasuredMeal; totals: MealCalculation; key: string }>();
   const [recentMeal, setRecentMeal] = useState<{ request: MeasuredMeal; id: string }>();
+  const [evidenceReport, setEvidenceReport] = useState<ResearchEvidenceReport>();
   const [forecast, setForecast] = useState<SyntheticForecastResponse>();
   const [memory, setMemory] = useState<SnapshotRetrievalResult>();
   const [error, setError] = useState("");
@@ -54,7 +56,7 @@ export function MilestoneDWorkspace({ enableMealVision = false, enableMealMemory
   function reset() {
     operation.current?.abort();
     access.current = null;
-    setVisionSession(undefined); setMemory(undefined); setForecast(undefined);
+    setVisionSession(undefined); setMemory(undefined); setForecast(undefined); setEvidenceReport(undefined);
     setCatalogue(emptyCatalogues); setHistory(undefined); setImports([]); setImportPreview(undefined);
     setMeal(undefined); setRecentMeal(undefined); setLines([emptyLine()]); setSearch(""); setSelected([]);
     setStatus(""); setError(""); setBusy(false);
@@ -87,7 +89,7 @@ export function MilestoneDWorkspace({ enableMealVision = false, enableMealMemory
       await task(session, active.signal);
     } catch (failure) {
       if (!active.signal.aborted) {
-        setVisionSession(undefined); setMemory(undefined); setForecast(undefined);
+        setVisionSession(undefined); setMemory(undefined); setForecast(undefined); setEvidenceReport(undefined);
         setCatalogue(emptyCatalogues); setHistory(undefined); setImports([]);
         setImportPreview(undefined); setMeal(undefined); setRecentMeal(undefined);
         setError(failure instanceof Error && [
@@ -208,6 +210,36 @@ export function MilestoneDWorkspace({ enableMealVision = false, enableMealMemory
         </>}
         <p>{imports.length} committed imports in the current history page.</p>
       </section>
+      {enableEvidenceReport && <section className="space-y-3">
+        <h2 className="text-xl font-semibold">Synthetic evidence report</h2>
+        <button type="button" className={button} onClick={() => {
+          setEvidenceReport(undefined);
+          void run(async (session, signal) => {
+            const report = await milestoneD(session, session.bearer, signal).evidenceReport();
+            if (!signal.aborted) setEvidenceReport(report);
+          });
+        }}>Generate evidence report</button>
+        {evidenceReport && <>
+          <p>Evidence window: {evidenceReport.from_time} to {evidenceReport.through_time}</p>
+          <ul>
+            <li>Observed glucose measurements: {evidenceReport.observed_cgm_count}</li>
+            <li>Confirmed meals: {evidenceReport.confirmed_meal_count}</li>
+            <li>Meals with weighing provenance: {evidenceReport.weighed_meal_count}</li>
+            <li>Actual delivery records with bound sources: {evidenceReport.actual_delivery_count}</li>
+            <li>Insulin intent records: {evidenceReport.insulin_intent_count}</li>
+            <li>Bound context records: {evidenceReport.context_count}</li>
+          </ul>
+          <p>Personalization research: {evidenceReport.personalization_readiness === "criteria_pending" ? "readiness criteria pending" : "unavailable"}.</p>
+          <details>
+            <summary>Protocol availability and provenance</summary>
+            <p>Evidence revision count: {evidenceReport.evidence_revision_ids.length}</p>
+            <p className="break-all">Canonical capture SHA-256: {evidenceReport.canonical_sha256}</p>
+            {Object.entries(evidenceReport.protocol_unavailable).map(([protocol, reasons]) =>
+              <p key={protocol}>{protocol.replaceAll("_", " ")} · unavailable · {reasons.join(", ")}</p>)}
+            {evidenceReport.limitations.map(reason => <p key={reason}>{reason}</p>)}
+          </details>
+        </>}
+      </section>}
       {enableForecastResearch && <section className="space-y-3">
         <h2 className="text-xl font-semibold">Synthetic forecast research</h2>
         <p>Experimental predictions for disposable synthetic records.</p>

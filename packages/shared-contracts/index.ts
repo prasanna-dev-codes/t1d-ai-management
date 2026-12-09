@@ -291,6 +291,24 @@ export type ReferenceInput = {
   readonly review: "provisional" | "approved" | "withdrawn";
 };
 
+export type ResearchEvidenceReport = {
+  readonly scope: "disposable-synthetic-research";
+  readonly id: string;
+  readonly from_time: string;
+  readonly through_time: string;
+  readonly observed_cgm_count: number;
+  readonly confirmed_meal_count: number;
+  readonly weighed_meal_count: number;
+  readonly actual_delivery_count: number;
+  readonly insulin_intent_count: number;
+  readonly context_count: number;
+  readonly canonical_sha256: string;
+  readonly evidence_revision_ids: Array<string>;
+  readonly protocol_unavailable: Record<string, Array<string>>;
+  readonly personalization_readiness: "criteria_pending";
+  readonly limitations: Array<string>;
+};
+
 export type RetrievalRequest = {
   readonly input_cutoff: string;
   readonly anchor_meal_id: string;
