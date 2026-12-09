@@ -1,0 +1,168 @@
+{
+  "publisher_commit": "36379d9397d05bb00ac20cf91a5a2b648fecfafe",
+  "protocol_sha256": "f23f1b5b5a25a4577245a70ad2fdcd1520e08e0ce00511e9640758d255e7bea7",
+  "device": "Abbott",
+  "horizons_minutes": [
+    30,
+    60,
+    90,
+    120
+  ],
+  "retrospective_sensor_only": true,
+  "source": {
+    "sha256": "2ecfef7a245aff65e24720f748121cefce61a1108d91a2996f71c52571e5a9ef",
+    "git_blob_sha1": "369d412f46e3cc20ddb63d3c7205611baec6b214",
+    "input_counts": {
+      "rows_total": 58577,
+      "sensor_rows": 51002,
+      "invalid_sensor_rows_excluded": 37,
+      "nonhistorical_rows_excluded": 7538
+    },
+    "people_with_source_readings": 10
+  },
+  "result": {
+    "admitted": true,
+    "gate": {
+      "participant_minimum": true,
+      "point_mae_better_all_horizons": true,
+      "coverage_all_horizons": false,
+      "width_all_horizons": true
+    },
+    "pass": false,
+    "window_counts": {
+      "ambiguous_glucose_excluded": 0,
+      "conflicting_timestamps_excluded": 23,
+      "cadence_or_clock_breaks": 5166,
+      "accepted_windows": 9385
+    },
+    "ridge": {
+      "windows": 9385,
+      "participants": 10,
+      "balanced_coverage": [
+        0.797681010015312,
+        0.7894360965490779,
+        0.8059102616098579,
+        0.8069834105824846
+      ],
+      "balanced_width_ratio": [
+        0.9801334778454728,
+        0.9568494738346995,
+        0.9825505033149127,
+        0.9664950127572245
+      ],
+      "balanced_interval_score": [
+        116.18835964722379,
+        208.87835790533836,
+        256.1482513280062,
+        285.9465481218223
+      ],
+      "point_mae": [
+        14.544702914650783,
+        25.11758213348348,
+        32.411723765486336,
+        38.255466650070815
+      ],
+      "persistence_mae": [
+        16.171866333782805,
+        26.541033731860114,
+        34.206549716606936,
+        40.58280412901762
+      ],
+      "below_interval": [
+        0.10181323954711019,
+        0.1031328334992481,
+        0.09629243721194047,
+        0.09238639835844276
+      ],
+      "above_interval": [
+        0.10050575043769573,
+        0.10743106995179051,
+        0.09779730117832044,
+        0.10063019105919295
+      ],
+      "would_abstain_nonpositive_lower": 95,
+      "would_abstain_balanced_fraction": 0.010044969111728754,
+      "balance_coverage_gate": false,
+      "balance_width_gate": true,
+      "coverage_cluster_bootstrap_95_percent": [
+        [
+          0.7641304946762258,
+          0.7586173137374854,
+          0.774100073917634,
+          0.7717884425153273
+        ],
+        [
+          0.8272810260894434,
+          0.8187446162739727,
+          0.83352722853378,
+          0.8396392929237785
+        ]
+      ]
+    },
+    "persistence": {
+      "windows": 9385,
+      "participants": 10,
+      "balanced_coverage": [
+        0.7854417876337072,
+        0.787790639206054,
+        0.7965396385608698,
+        0.8018181590375703
+      ],
+      "balanced_width_ratio": [
+        0.9999999999999292,
+        1.0000000000000262,
+        0.9999999999999213,
+        0.999999999999993
+      ],
+      "balanced_interval_score": [
+        133.59609358005852,
+        218.72672903242042,
+        268.55310803596893,
+        301.75202087155293
+      ],
+      "point_mae": [
+        16.171866333782805,
+        26.541033731860114,
+        34.206549716606936,
+        40.58280412901762
+      ],
+      "persistence_mae": [
+        16.171866333782805,
+        26.541033731860114,
+        34.206549716606936,
+        40.58280412901762
+      ],
+      "below_interval": [
+        0.11126581358832373,
+        0.10823074439628051,
+        0.10603314245461988,
+        0.10402442088219263
+      ],
+      "above_interval": [
+        0.10329239877808516,
+        0.10397861639778146,
+        0.09742721898462756,
+        0.09415742008035492
+      ],
+      "would_abstain_nonpositive_lower": 233,
+      "would_abstain_balanced_fraction": 0.02965467732947733,
+      "balance_coverage_gate": false,
+      "balance_width_gate": true,
+      "coverage_cluster_bootstrap_95_percent": [
+        [
+          0.7501629601752823,
+          0.7560468143083414,
+          0.7632328478909797,
+          0.768534813519965
+        ],
+        [
+          0.8162937897302163,
+          0.817533740478298,
+          0.8271938455172008,
+          0.8325331978415262
+        ]
+      ]
+    },
+    "artifact_sha256": "c01ec24a06a0fc761abd05a3d9a3a62998d10fbfacede5ef1ab5d5fae88ae894"
+  }
+}
