@@ -37,7 +37,10 @@ from t1d_api.memory_router import router as memory_router
 from t1d_api.memory_service import MemoryService
 from t1d_api.milestone_d.router import router as milestone_d_router
 from t1d_api.observability import request_logger
+from t1d_api.personalization_router import router as personalization_router
 from t1d_api.readiness import Runtime
+from t1d_api.synthetic_forecast.persistence import ForecastPersistence
+from t1d_api.synthetic_forecast.router import router as synthetic_forecast_router
 from t1d_api.vision_router import VisionProvider, candidate_router
 from t1d_api.vision_router import router as vision_router
 
@@ -69,6 +72,10 @@ def create_app(
     vision_candidate: CandidateRuntime | None = None,
     enable_synthetic_memory: bool = False,
     memory_graph: GraphIndex | None = None,
+    enable_synthetic_forecasts: bool = False,
+    enable_synthetic_portions: bool = False,
+    enable_synthetic_reports: bool = False,
+    enable_synthetic_personalization: bool = False,
 ) -> FastAPI:
     config = settings if settings is not None else Settings()
     if vision_candidate is not None and config.environment != "test":
@@ -87,6 +94,16 @@ def create_app(
             return await asyncio.to_thread(db.check)
 
         state.probes = (*state.probes, database_probe)
+    if enable_synthetic_forecasts and (config.environment != "test" or db is None):
+        raise ValueError("Synthetic forecasts require an isolated test app and a database")
+    if enable_synthetic_portions and (
+        config.environment != "test" or not config.enable_milestone_d
+    ):
+        raise ValueError("Synthetic portions require an isolated Milestone D test app")
+    if enable_synthetic_reports and (config.environment != "test" or not config.enable_milestone_d):
+        raise ValueError("Synthetic reports require an isolated Milestone D test app")
+    if enable_synthetic_personalization and (config.environment != "test" or db is None):
+        raise ValueError("Synthetic personalization requires an isolated test app and a database")
     logger = request_logger()
     if enable_synthetic_memory and config.environment != "test":
         raise ValueError("Synthetic memory requires the test environment")
@@ -123,6 +140,8 @@ def create_app(
     )
     app.state.database = db
     app.state.settings = config
+    app.state.synthetic_portions = enable_synthetic_portions
+    app.state.synthetic_reports = enable_synthetic_reports
     app.state.runtime = state
     app.state.authenticator = DenyAllAuthenticator()
     app.state.vision_provider = (
@@ -307,11 +326,16 @@ def create_app(
     if config.enable_milestone_d:
         app.include_router(milestone_d_router)
     app.include_router(vision_router)
+    if enable_synthetic_personalization:
+        app.include_router(personalization_router)
     if enable_synthetic_memory:
         app.state.memory_service = MemoryService(
             db, graph, snapshot_ttl_seconds=config.memory_snapshot_ttl_seconds
         )
         app.include_router(memory_router)
+    if enable_synthetic_forecasts and db is not None:
+        app.state.synthetic_forecasts = ForecastPersistence(db, enable_synthetic=True)
+        app.include_router(synthetic_forecast_router)
     if vision_candidate is not None:
         app.state.vision_candidate = vision_candidate
         app.include_router(candidate_router)

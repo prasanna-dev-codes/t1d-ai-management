@@ -28,11 +28,19 @@ MAX_EVENTS_PER_KIND = 5000
 MAX_EPISODES = 1000
 
 
-def canonical_events(session: Session, scope: Scope, cutoff: datetime) -> list[Event]:
+def canonical_events(
+    session: Session,
+    scope: Scope,
+    cutoff: datetime,
+    *,
+    include_quarantined: bool = False,
+    kinds: tuple[Kind, ...] = ("meal", "cgm", "insulin", "activity"),
+) -> list[Event]:
     output = []
-    kinds: list[Kind] = ["meal", "cgm", "insulin", "activity"]
     for kind in kinds:
-        rows = EventRepository(session, scope).history(kind, cutoff, MAX_EVENTS_PER_KIND, None)
+        rows = EventRepository(session, scope).history(
+            kind, cutoff, MAX_EVENTS_PER_KIND, None, include_quarantined=include_quarantined
+        )
         if len(rows) > MAX_EVENTS_PER_KIND:
             raise DataError(503, "MEMORY_HISTORY_LIMIT")
         # Fixed-size batches avoid two SQL round trips for every CGM sample.
@@ -88,6 +96,17 @@ def canonical_events(session: Session, scope: Scope, cutoff: datetime) -> list[E
                 if payload is None:
                     raise DataError(503, "MEMORY_SOURCE_UNAVAILABLE")
                 data = {column.name: payload[column.name] for column in model.__table__.columns}
+                if include_quarantined:
+                    data["quality_flags"] = tuple(row.quality_flags)
+                    data["recorded_at"] = row.recorded_at
+                    data["ingested_at"] = row.ingested_at
+                    data["source_binding"] = {
+                        "source_ref": row.source_ref,
+                        "source_version": row.source_version,
+                        "source_event_ref": row.source_event_ref,
+                        "stream_ref": row.stream_ref,
+                        "event_offset": row.original_offset,
+                    }
                 available = row.available_at
                 if kind == "meal":
                     components = components_by_meal.get(row.id, [])

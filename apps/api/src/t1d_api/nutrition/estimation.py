@@ -1,9 +1,12 @@
 """In-process image estimation boundary for isolated synthetic fixtures."""
 
 from dataclasses import dataclass
+from datetime import datetime
 from decimal import Decimal
-from typing import Protocol
+from typing import Literal, Protocol
+from uuid import UUID
 
+from .calculation import Portion
 from .references import bounded
 
 
@@ -45,3 +48,45 @@ def estimate_fixture(
     if result.input_provenance != provenance:
         raise ValueError("Estimate provenance mismatch")
     return result
+
+
+@dataclass(frozen=True)
+class PortionProposal:
+    food_revision_id: UUID
+    provider_id: str
+    provider_version: str
+    estimate: Estimate
+    method: Literal["synthetic-image-fixture"] = "synthetic-image-fixture"
+
+    def draft_portion(self, proposed_at: datetime) -> Portion:
+        """Supply an estimated portion to preview only."""
+        return Portion(
+            self.estimate.grams, "g", "estimated", self.estimate.input_provenance, proposed_at
+        )
+
+
+@dataclass(frozen=True)
+class PortionUnavailable:
+    reason: Literal["feature_disabled", "provider_unavailable"]
+
+
+def propose_fixture_portion(
+    image: bytes,
+    provenance: str,
+    food_revision_id: UUID,
+    provider: SyntheticEstimator | None = None,
+    *,
+    enabled: bool = False,
+    provider_id: str,
+    provider_version: str,
+) -> PortionProposal | PortionUnavailable:
+    """Bind a synthetic draft estimate to the food revision chosen for review."""
+    if not enabled:
+        return PortionUnavailable("feature_disabled")
+    if provider is None:
+        return PortionUnavailable("provider_unavailable")
+    if not provider_id.strip() or not provider_version.strip():
+        raise ValueError("Incomplete provider identity")
+    estimate = estimate_fixture(image, provenance, provider, enabled=True)
+    assert estimate is not None
+    return PortionProposal(food_revision_id, provider_id, provider_version, estimate)

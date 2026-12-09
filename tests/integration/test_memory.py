@@ -22,6 +22,7 @@ from t1d_api.db.models import AccessGrant, AuditEvent, ConsentRecord, DataSource
 from t1d_api.db.session import Scope, authorize
 from t1d_api.memory_service import MemoryService
 from t1d_api.memory_store import canonical_events
+from t1d_api.metabolic_inputs import capture_metabolic_inputs
 from t1d_memory.contracts import RetrievalRequest, SnapshotCaptureRequest
 from t1d_memory.graph import GraphUnavailable, Neo4jIndex
 
@@ -613,6 +614,7 @@ def test_snapshot_late_commit_replays_original_and_fresh_hides_old_revision(
             assert stamped.wait(5), "Correction never reached the transaction barrier"
             request = SnapshotCaptureRequest(anchor_meal_id=anchors[-1])
             before = memory.capture(case.scope, case.principal, request, uuid4())
+            inputs_before = capture_metabolic_inputs(case.database, case.scope)
         finally:
             release.set()
         correction_receipt = pending.result(timeout=5)
@@ -623,6 +625,15 @@ def test_snapshot_late_commit_replays_original_and_fresh_hides_old_revision(
         ).one()
         assert correction_row.available_at <= before.captured_at
         assert correction_row.quality_state == "quarantined"
+    replacement_id = UUID(correction_receipt["meal_ids"][0])
+    inputs_after = capture_metabolic_inputs(case.database, case.scope)
+    assert correction_row.available_at <= inputs_before.cutoff
+    assert anchors[0] in {event.id for event in inputs_before.events}
+    assert replacement_id not in {event.id for event in inputs_before.events}
+    assert anchors[0] not in {event.id for event in inputs_after.events}
+    replacement = next(event for event in inputs_after.events if event.id == replacement_id)
+    assert replacement.quality == "quarantined"
+    assert inputs_before.digest() != inputs_after.digest()
     assert {e.anchor_meal_id for e in before.result.episodes} == set(anchors[:2])
     for _ in range(2):
         replay = memory.replay(case.scope, case.principal, before.snapshot_id, uuid4())

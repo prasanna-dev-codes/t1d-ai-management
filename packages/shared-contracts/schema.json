@@ -73,6 +73,600 @@
       "title": "Candidate",
       "type": "object"
     },
+    "CandidateHistory": {
+      "additionalProperties": false,
+      "properties": {
+        "revisions": {
+          "items": {
+            "$ref": "#/$defs/CandidateRevision"
+          },
+          "title": "Revisions",
+          "type": "array"
+        }
+      },
+      "required": [
+        "revisions"
+      ],
+      "title": "CandidateHistory",
+      "type": "object"
+    },
+    "CandidateRegistration": {
+      "additionalProperties": false,
+      "properties": {
+        "baseline_manifest": {
+          "format": "uuid",
+          "title": "Baseline Manifest",
+          "type": "string"
+        },
+        "candidate_manifest": {
+          "format": "uuid",
+          "title": "Candidate Manifest",
+          "type": "string"
+        }
+      },
+      "required": [
+        "baseline_manifest",
+        "candidate_manifest"
+      ],
+      "title": "CandidateRegistration",
+      "type": "object"
+    },
+    "CandidateRevision": {
+      "additionalProperties": false,
+      "properties": {
+        "actor_id": {
+          "format": "uuid",
+          "title": "Actor Id",
+          "type": "string"
+        },
+        "audit_id": {
+          "format": "uuid",
+          "title": "Audit Id",
+          "type": "string"
+        },
+        "candidate": {
+          "$ref": "#/$defs/CandidateState"
+        },
+        "recorded_at": {
+          "format": "date-time",
+          "title": "Recorded At",
+          "type": "string"
+        },
+        "revision": {
+          "title": "Revision",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "revision",
+        "recorded_at",
+        "actor_id",
+        "audit_id",
+        "candidate"
+      ],
+      "title": "CandidateRevision",
+      "type": "object"
+    },
+    "CandidateState": {
+      "additionalProperties": false,
+      "properties": {
+        "baseline": {
+          "$ref": "#/$defs/EvidenceWindow"
+        },
+        "candidate": {
+          "$ref": "#/$defs/EvidenceWindow"
+        },
+        "evaluation": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/EvidenceWindow"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "evaluation_protocol": {
+          "const": "held-out-synthetic-reproduction-v1",
+          "default": "held-out-synthetic-reproduction-v1",
+          "title": "Evaluation Protocol",
+          "type": "string"
+        },
+        "evaluator": {
+          "anyOf": [
+            {
+              "format": "uuid",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Evaluator"
+        },
+        "feature_version": {
+          "const": "cgm12-five-minute-age-aware-v1",
+          "default": "cgm12-five-minute-age-aware-v1",
+          "title": "Feature Version",
+          "type": "string"
+        },
+        "identity": {
+          "format": "uuid",
+          "title": "Identity",
+          "type": "string"
+        },
+        "monitors": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/EvidenceWindow"
+          },
+          "title": "Monitors",
+          "type": "array"
+        },
+        "outcome_evaluation": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/OutcomeEvaluation"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "x-omittable": true
+        },
+        "outcome_report_sha256": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Outcome Report Sha256",
+          "x-omittable": true
+        },
+        "patient_id": {
+          "format": "uuid",
+          "title": "Patient Id",
+          "type": "string"
+        },
+        "preparation_protocol": {
+          "const": "prebuilt-synthetic-profiles-v1",
+          "default": "prebuilt-synthetic-profiles-v1",
+          "title": "Preparation Protocol",
+          "type": "string"
+        },
+        "preprocessing_version": {
+          "const": "synthetic-research-grid5-fresh5-v2",
+          "default": "synthetic-research-grid5-fresh5-v2",
+          "title": "Preprocessing Version",
+          "type": "string"
+        },
+        "readiness": {
+          "const": "independent_clinical_qualification_unavailable",
+          "default": "independent_clinical_qualification_unavailable",
+          "title": "Readiness",
+          "type": "string"
+        },
+        "reviewer": {
+          "anyOf": [
+            {
+              "format": "uuid",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Reviewer"
+        },
+        "rollback_reason": {
+          "anyOf": [
+            {
+              "enum": [
+                "review_withdrawn",
+                "fixture_retired",
+                "monitoring_concern"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Rollback Reason"
+        },
+        "state": {
+          "enum": [
+            "registered",
+            "evaluated",
+            "approved",
+            "rejected",
+            "active",
+            "rolled_back",
+            "retired"
+          ],
+          "title": "State",
+          "type": "string"
+        },
+        "study_id": {
+          "format": "uuid",
+          "title": "Study Id",
+          "type": "string"
+        },
+        "submitter": {
+          "format": "uuid",
+          "title": "Submitter",
+          "type": "string"
+        },
+        "version": {
+          "const": "synthetic-personalization-journal-v1",
+          "default": "synthetic-personalization-journal-v1",
+          "title": "Version",
+          "type": "string"
+        }
+      },
+      "required": [
+        "identity",
+        "study_id",
+        "patient_id",
+        "submitter",
+        "state",
+        "baseline",
+        "candidate"
+      ],
+      "title": "CandidateState",
+      "type": "object"
+    },
+    "CandidateTransition": {
+      "additionalProperties": false,
+      "properties": {
+        "action": {
+          "enum": [
+            "evaluate",
+            "approve",
+            "reject",
+            "activate",
+            "activate_outcomes",
+            "monitor",
+            "rollback",
+            "retire"
+          ],
+          "title": "Action",
+          "type": "string"
+        },
+        "expected_revision": {
+          "title": "Expected Revision",
+          "type": "integer"
+        },
+        "manifest_id": {
+          "anyOf": [
+            {
+              "format": "uuid",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Manifest Id"
+        },
+        "rollback_reason": {
+          "anyOf": [
+            {
+              "enum": [
+                "review_withdrawn",
+                "fixture_retired",
+                "monitoring_concern"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Rollback Reason"
+        }
+      },
+      "required": [
+        "expected_revision",
+        "action"
+      ],
+      "title": "CandidateTransition",
+      "type": "object"
+    },
+    "CanonicalEligibility": {
+      "additionalProperties": false,
+      "properties": {
+        "capture_sha256": {
+          "title": "Capture Sha256",
+          "type": "string"
+        },
+        "committed_view_at": {
+          "format": "date-time",
+          "title": "Committed View At",
+          "type": "string"
+        },
+        "items": {
+          "items": {
+            "$ref": "#/$defs/CanonicalFeatureEvidence"
+          },
+          "title": "Items",
+          "type": "array"
+        },
+        "version": {
+          "const": "canonical-research-eligibility-v1",
+          "default": "canonical-research-eligibility-v1",
+          "title": "Version",
+          "type": "string"
+        }
+      },
+      "required": [
+        "capture_sha256",
+        "committed_view_at",
+        "items"
+      ],
+      "title": "CanonicalEligibility",
+      "type": "object"
+    },
+    "CanonicalFeatureEvidence": {
+      "additionalProperties": false,
+      "properties": {
+        "approval_evidence": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Approval Evidence"
+        },
+        "available_at": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Available At"
+        },
+        "dependencies": {
+          "items": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "title": "Dependencies",
+          "type": "array"
+        },
+        "end_at": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "End At"
+        },
+        "event_at": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Event At"
+        },
+        "feature": {
+          "title": "Feature",
+          "type": "string"
+        },
+        "ledger_recorded_at": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Ledger Recorded At"
+        },
+        "method": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Method"
+        },
+        "normalized_unit": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Normalized Unit"
+        },
+        "original_unit": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Original Unit"
+        },
+        "quality": {
+          "anyOf": [
+            {
+              "enum": [
+                "accepted",
+                "warning",
+                "quarantined"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Quality"
+        },
+        "reason": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Reason"
+        },
+        "reviewer_id": {
+          "anyOf": [
+            {
+              "format": "uuid",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Reviewer Id"
+        },
+        "revision_id": {
+          "anyOf": [
+            {
+              "format": "uuid",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Revision Id"
+        },
+        "source_recorded_at": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Source Recorded At"
+        },
+        "source_ref": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Source Ref"
+        },
+        "source_version": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Source Version"
+        },
+        "status": {
+          "enum": [
+            "eligible",
+            "missing",
+            "unavailable",
+            "quarantined",
+            "unsupported",
+            "not_applicable"
+          ],
+          "title": "Status",
+          "type": "string"
+        },
+        "uncertainty": {
+          "default": "unqualified",
+          "enum": [
+            "unqualified",
+            "reported",
+            "not_applicable"
+          ],
+          "title": "Uncertainty",
+          "type": "string"
+        },
+        "value": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Value"
+        }
+      },
+      "required": [
+        "feature",
+        "status"
+      ],
+      "title": "CanonicalFeatureEvidence",
+      "type": "object"
+    },
     "ContextInput": {
       "additionalProperties": false,
       "properties": {
@@ -165,6 +759,22 @@
           ],
           "default": null,
           "title": "Source Recorded At"
+        },
+        "source_version": {
+          "anyOf": [
+            {
+              "maxLength": 128,
+              "minLength": 1,
+              "pattern": "^[A-Za-z0-9_.:/-]+$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Source Version",
+          "x-omittable": true
         },
         "started_at": {
           "format": "date-time",
@@ -314,6 +924,22 @@
           "pattern": "^[A-Za-z0-9_.:/-]+$",
           "title": "Source",
           "type": "string"
+        },
+        "source_version": {
+          "anyOf": [
+            {
+              "maxLength": 128,
+              "minLength": 1,
+              "pattern": "^[A-Za-z0-9_.:/-]+$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Source Version",
+          "x-omittable": true
         },
         "unit": {
           "anyOf": [
@@ -553,6 +1179,81 @@
       "title": "Evidence",
       "type": "object"
     },
+    "EvidenceWindow": {
+      "additionalProperties": false,
+      "properties": {
+        "artifact_sha256": {
+          "title": "Artifact Sha256",
+          "type": "string"
+        },
+        "from_time": {
+          "format": "date-time",
+          "title": "From Time",
+          "type": "string"
+        },
+        "manifest_id": {
+          "format": "uuid",
+          "title": "Manifest Id",
+          "type": "string"
+        },
+        "manifest_sha256": {
+          "title": "Manifest Sha256",
+          "type": "string"
+        },
+        "metric_status": {
+          "const": "observed_outcomes_unavailable",
+          "default": "observed_outcomes_unavailable",
+          "title": "Metric Status",
+          "type": "string"
+        },
+        "profile": {
+          "enum": [
+            "persistence-v1",
+            "linear-v1",
+            "ridge-v1"
+          ],
+          "title": "Profile",
+          "type": "string"
+        },
+        "result_sha256": {
+          "title": "Result Sha256",
+          "type": "string"
+        },
+        "source_revisions": {
+          "items": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "title": "Source Revisions",
+          "type": "array"
+        },
+        "sources": {
+          "items": {
+            "$ref": "#/$defs/ForecastSource"
+          },
+          "title": "Sources",
+          "type": "array"
+        },
+        "through_time": {
+          "format": "date-time",
+          "title": "Through Time",
+          "type": "string"
+        }
+      },
+      "required": [
+        "manifest_id",
+        "source_revisions",
+        "sources",
+        "from_time",
+        "through_time",
+        "artifact_sha256",
+        "profile",
+        "result_sha256",
+        "manifest_sha256"
+      ],
+      "title": "EvidenceWindow",
+      "type": "object"
+    },
     "FoodInput": {
       "additionalProperties": false,
       "properties": {
@@ -639,6 +1340,478 @@
         "review"
       ],
       "title": "FoodInput",
+      "type": "object"
+    },
+    "ForecastEvidenceExport": {
+      "additionalProperties": false,
+      "properties": {
+        "artifact_reproduced": {
+          "const": true,
+          "default": true,
+          "title": "Artifact Reproduced",
+          "type": "boolean"
+        },
+        "capture_audit_id": {
+          "format": "uuid",
+          "title": "Capture Audit Id",
+          "type": "string"
+        },
+        "committed_visibility": {
+          "const": "verified-fresh-capture",
+          "default": "verified-fresh-capture",
+          "title": "Committed Visibility",
+          "type": "string"
+        },
+        "export_audit_id": {
+          "format": "uuid",
+          "title": "Export Audit Id",
+          "type": "string"
+        },
+        "forecast": {
+          "$ref": "#/$defs/StoredForecast"
+        },
+        "independently_observed_outcomes": {
+          "const": "not-assessed",
+          "default": "not-assessed",
+          "title": "Independently Observed Outcomes",
+          "type": "string"
+        },
+        "issued_at": {
+          "format": "date-time",
+          "title": "Issued At",
+          "type": "string"
+        },
+        "points": {
+          "items": {
+            "$ref": "#/$defs/ForecastPoint"
+          },
+          "title": "Points",
+          "type": "array"
+        },
+        "stored_manifest_sha256": {
+          "title": "Stored Manifest Sha256",
+          "type": "string"
+        },
+        "version": {
+          "const": "synthetic-forecast-evidence-export-v1",
+          "default": "synthetic-forecast-evidence-export-v1",
+          "title": "Version",
+          "type": "string"
+        }
+      },
+      "required": [
+        "forecast",
+        "stored_manifest_sha256",
+        "capture_audit_id",
+        "issued_at",
+        "export_audit_id",
+        "points"
+      ],
+      "title": "ForecastEvidenceExport",
+      "type": "object"
+    },
+    "ForecastInputManifest": {
+      "additionalProperties": false,
+      "properties": {
+        "actor_id": {
+          "format": "uuid",
+          "title": "Actor Id",
+          "type": "string"
+        },
+        "artifact_sha256": {
+          "pattern": "^[0-9a-f]{64}$",
+          "title": "Artifact Sha256",
+          "type": "string"
+        },
+        "audit_reference": {
+          "format": "uuid",
+          "title": "Audit Reference",
+          "type": "string"
+        },
+        "cadence_minutes": {
+          "const": 5,
+          "default": 5,
+          "title": "Cadence Minutes",
+          "type": "integer"
+        },
+        "canonical_inputs_sha256": {
+          "pattern": "^[0-9a-f]{64}$",
+          "title": "Canonical Inputs Sha256",
+          "type": "string"
+        },
+        "capture_boundary": {
+          "const": "fresh-committed-view",
+          "default": "fresh-committed-view",
+          "title": "Capture Boundary",
+          "type": "string"
+        },
+        "cutoff": {
+          "format": "date-time",
+          "title": "Cutoff",
+          "type": "string"
+        },
+        "expires_at": {
+          "format": "date-time",
+          "title": "Expires At",
+          "type": "string"
+        },
+        "feature_inputs_sha256": {
+          "pattern": "^[0-9a-f]{64}$",
+          "title": "Feature Inputs Sha256",
+          "type": "string"
+        },
+        "feature_version": {
+          "const": "cgm12-five-minute-age-aware-v1",
+          "default": "cgm12-five-minute-age-aware-v1",
+          "title": "Feature Version",
+          "type": "string"
+        },
+        "horizons_minutes": {
+          "items": {
+            "enum": [
+              30,
+              60,
+              90,
+              120
+            ],
+            "type": "integer"
+          },
+          "maxItems": 4,
+          "minItems": 1,
+          "title": "Horizons Minutes",
+          "type": "array"
+        },
+        "id": {
+          "format": "uuid",
+          "title": "Id",
+          "type": "string"
+        },
+        "model_profile": {
+          "enum": [
+            "persistence-v1",
+            "linear-v1",
+            "ridge-v1"
+          ],
+          "title": "Model Profile",
+          "type": "string"
+        },
+        "model_version_id": {
+          "format": "uuid",
+          "title": "Model Version Id",
+          "type": "string"
+        },
+        "operation": {
+          "const": "synthetic-cgm-forecast",
+          "default": "synthetic-cgm-forecast",
+          "title": "Operation",
+          "type": "string"
+        },
+        "patient_id": {
+          "format": "uuid",
+          "title": "Patient Id",
+          "type": "string"
+        },
+        "preprocessing_version": {
+          "const": "synthetic-research-grid5-fresh5-v2",
+          "default": "synthetic-research-grid5-fresh5-v2",
+          "title": "Preprocessing Version",
+          "type": "string"
+        },
+        "readings": {
+          "items": {
+            "$ref": "#/$defs/Reading"
+          },
+          "maxItems": 12,
+          "minItems": 12,
+          "title": "Readings",
+          "type": "array"
+        },
+        "result_id": {
+          "format": "uuid",
+          "title": "Result Id",
+          "type": "string"
+        },
+        "result_sha256": {
+          "pattern": "^[0-9a-f]{64}$",
+          "title": "Result Sha256",
+          "type": "string"
+        },
+        "retention_policy_ref": {
+          "maxLength": 128,
+          "minLength": 1,
+          "title": "Retention Policy Ref",
+          "type": "string"
+        },
+        "study_id": {
+          "format": "uuid",
+          "title": "Study Id",
+          "type": "string"
+        },
+        "uncertainty_method": {
+          "const": "synthetic-patient-max-split-residual-v1",
+          "default": "synthetic-patient-max-split-residual-v1",
+          "title": "Uncertainty Method",
+          "type": "string"
+        },
+        "version": {
+          "const": "synthetic-forecast-input-v1",
+          "default": "synthetic-forecast-input-v1",
+          "title": "Version",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "study_id",
+        "patient_id",
+        "actor_id",
+        "audit_reference",
+        "result_id",
+        "cutoff",
+        "expires_at",
+        "retention_policy_ref",
+        "canonical_inputs_sha256",
+        "feature_inputs_sha256",
+        "artifact_sha256",
+        "model_version_id",
+        "model_profile",
+        "horizons_minutes",
+        "readings",
+        "result_sha256"
+      ],
+      "title": "ForecastInputManifest",
+      "type": "object"
+    },
+    "ForecastPoint": {
+      "additionalProperties": false,
+      "properties": {
+        "glucose_mg_dl": {
+          "exclusiveMinimum": 0,
+          "title": "Glucose Mg Dl",
+          "type": "number"
+        },
+        "horizon_minutes": {
+          "enum": [
+            30,
+            60,
+            90,
+            120
+          ],
+          "title": "Horizon Minutes",
+          "type": "integer"
+        },
+        "lower_mg_dl": {
+          "exclusiveMinimum": 0,
+          "title": "Lower Mg Dl",
+          "type": "number"
+        },
+        "target_time": {
+          "format": "date-time",
+          "title": "Target Time",
+          "type": "string"
+        },
+        "upper_mg_dl": {
+          "exclusiveMinimum": 0,
+          "title": "Upper Mg Dl",
+          "type": "number"
+        }
+      },
+      "required": [
+        "horizon_minutes",
+        "target_time",
+        "glucose_mg_dl",
+        "lower_mg_dl",
+        "upper_mg_dl"
+      ],
+      "title": "ForecastPoint",
+      "type": "object"
+    },
+    "ForecastReceipt": {
+      "additionalProperties": false,
+      "properties": {
+        "artifact_sha256": {
+          "pattern": "^[0-9a-f]{64}$",
+          "title": "Artifact Sha256",
+          "type": "string"
+        },
+        "audit_correlation_id": {
+          "format": "uuid",
+          "title": "Audit Correlation Id",
+          "type": "string"
+        },
+        "capture_audit_at": {
+          "format": "date-time",
+          "title": "Capture Audit At",
+          "type": "string"
+        },
+        "capture_audit_id": {
+          "format": "uuid",
+          "title": "Capture Audit Id",
+          "type": "string"
+        },
+        "committed_release_observed_at": {
+          "format": "date-time",
+          "title": "Committed Release Observed At",
+          "type": "string"
+        },
+        "custodian_id": {
+          "format": "uuid",
+          "title": "Custodian Id",
+          "type": "string"
+        },
+        "expires_at": {
+          "format": "date-time",
+          "title": "Expires At",
+          "type": "string"
+        },
+        "export_audit_at": {
+          "format": "date-time",
+          "title": "Export Audit At",
+          "type": "string"
+        },
+        "export_audit_id": {
+          "format": "uuid",
+          "title": "Export Audit Id",
+          "type": "string"
+        },
+        "id": {
+          "format": "uuid",
+          "title": "Id",
+          "type": "string"
+        },
+        "input_cutoff": {
+          "format": "date-time",
+          "title": "Input Cutoff",
+          "type": "string"
+        },
+        "manifest_id": {
+          "format": "uuid",
+          "title": "Manifest Id",
+          "type": "string"
+        },
+        "manifest_sha256": {
+          "pattern": "^[0-9a-f]{64}$",
+          "title": "Manifest Sha256",
+          "type": "string"
+        },
+        "measurement_anchor": {
+          "format": "date-time",
+          "title": "Measurement Anchor",
+          "type": "string"
+        },
+        "opportunity_id": {
+          "format": "uuid",
+          "title": "Opportunity Id",
+          "type": "string"
+        },
+        "patient_id": {
+          "format": "uuid",
+          "title": "Patient Id",
+          "type": "string"
+        },
+        "profile": {
+          "enum": [
+            "persistence-v1",
+            "linear-v1",
+            "ridge-v1"
+          ],
+          "title": "Profile",
+          "type": "string"
+        },
+        "received_at": {
+          "format": "date-time",
+          "title": "Received At",
+          "type": "string"
+        },
+        "result_sha256": {
+          "pattern": "^[0-9a-f]{64}$",
+          "title": "Result Sha256",
+          "type": "string"
+        },
+        "scheduled_at": {
+          "format": "date-time",
+          "title": "Scheduled At",
+          "type": "string"
+        },
+        "study_id": {
+          "format": "uuid",
+          "title": "Study Id",
+          "type": "string"
+        },
+        "version": {
+          "const": "synthetic-forecast-receipt-v1",
+          "default": "synthetic-forecast-receipt-v1",
+          "title": "Version",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "study_id",
+        "patient_id",
+        "custodian_id",
+        "opportunity_id",
+        "scheduled_at",
+        "manifest_id",
+        "manifest_sha256",
+        "result_sha256",
+        "artifact_sha256",
+        "profile",
+        "measurement_anchor",
+        "input_cutoff",
+        "capture_audit_id",
+        "capture_audit_at",
+        "export_audit_id",
+        "export_audit_at",
+        "committed_release_observed_at",
+        "received_at",
+        "expires_at",
+        "audit_correlation_id"
+      ],
+      "title": "ForecastReceipt",
+      "type": "object"
+    },
+    "ForecastSource": {
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "const": "cgm",
+          "default": "cgm",
+          "title": "Kind",
+          "type": "string"
+        },
+        "patient_id": {
+          "format": "uuid",
+          "title": "Patient Id",
+          "type": "string"
+        },
+        "revision_id": {
+          "format": "uuid",
+          "title": "Revision Id",
+          "type": "string"
+        },
+        "source_ref": {
+          "title": "Source Ref",
+          "type": "string"
+        },
+        "source_version": {
+          "title": "Source Version",
+          "type": "string"
+        },
+        "study_id": {
+          "format": "uuid",
+          "title": "Study Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "revision_id",
+        "study_id",
+        "patient_id",
+        "source_ref",
+        "source_version"
+      ],
+      "title": "ForecastSource",
       "type": "object"
     },
     "GlucoseResponse": {
@@ -1151,6 +2324,12 @@
           "default": null,
           "title": "Predecessor"
         },
+        "record_measurement_provenance": {
+          "default": false,
+          "title": "Record Measurement Provenance",
+          "type": "boolean",
+          "x-omittable": true
+        },
         "recorded_at": {
           "format": "date-time",
           "title": "Recorded At",
@@ -1285,6 +2464,504 @@
         "value"
       ],
       "title": "NutrientInput",
+      "type": "object"
+    },
+    "OutcomeEvaluation": {
+      "additionalProperties": false,
+      "properties": {
+        "audit_correlation_id": {
+          "format": "uuid",
+          "title": "Audit Correlation Id",
+          "type": "string"
+        },
+        "baseline": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/PairMetrics"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "baseline_manifest": {
+          "format": "uuid",
+          "title": "Baseline Manifest",
+          "type": "string"
+        },
+        "baseline_manifest_sha256": {
+          "pattern": "^[0-9a-f]{64}$",
+          "title": "Baseline Manifest Sha256",
+          "type": "string"
+        },
+        "baseline_receipt": {
+          "format": "uuid",
+          "title": "Baseline Receipt",
+          "type": "string"
+        },
+        "baseline_receipt_digest": {
+          "pattern": "^[0-9a-f]{64}$",
+          "title": "Baseline Receipt Digest",
+          "type": "string"
+        },
+        "candidate": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/PairMetrics"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "candidate_id": {
+          "format": "uuid",
+          "title": "Candidate Id",
+          "type": "string"
+        },
+        "candidate_manifest": {
+          "format": "uuid",
+          "title": "Candidate Manifest",
+          "type": "string"
+        },
+        "candidate_manifest_sha256": {
+          "pattern": "^[0-9a-f]{64}$",
+          "title": "Candidate Manifest Sha256",
+          "type": "string"
+        },
+        "candidate_receipt": {
+          "format": "uuid",
+          "title": "Candidate Receipt",
+          "type": "string"
+        },
+        "candidate_receipt_digest": {
+          "pattern": "^[0-9a-f]{64}$",
+          "title": "Candidate Receipt Digest",
+          "type": "string"
+        },
+        "evaluator": {
+          "format": "uuid",
+          "title": "Evaluator",
+          "type": "string"
+        },
+        "evidence_mode": {
+          "const": "online-disposable-synthetic",
+          "default": "online-disposable-synthetic",
+          "title": "Evidence Mode",
+          "type": "string"
+        },
+        "expires_at": {
+          "format": "date-time",
+          "title": "Expires At",
+          "type": "string"
+        },
+        "id": {
+          "format": "uuid",
+          "title": "Id",
+          "type": "string"
+        },
+        "implementation": {
+          "const": "synthetic-pair-metrics-v1",
+          "default": "synthetic-pair-metrics-v1",
+          "title": "Implementation",
+          "type": "string"
+        },
+        "matched": {
+          "title": "Matched",
+          "type": "integer"
+        },
+        "missing": {
+          "title": "Missing",
+          "type": "integer"
+        },
+        "opportunity_id": {
+          "format": "uuid",
+          "title": "Opportunity Id",
+          "type": "string"
+        },
+        "outcome_cutoff": {
+          "format": "date-time",
+          "title": "Outcome Cutoff",
+          "type": "string"
+        },
+        "patient_id": {
+          "format": "uuid",
+          "title": "Patient Id",
+          "type": "string"
+        },
+        "protocol": {
+          "const": "online-synthetic-paired-outcome-v1",
+          "default": "online-synthetic-paired-outcome-v1",
+          "title": "Protocol",
+          "type": "string"
+        },
+        "reason_codes": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Reason Codes",
+          "type": "array"
+        },
+        "reviewed_at": {
+          "format": "date-time",
+          "title": "Reviewed At",
+          "type": "string"
+        },
+        "slots": {
+          "items": {
+            "$ref": "#/$defs/OutcomeSlot"
+          },
+          "title": "Slots",
+          "type": "array"
+        },
+        "status": {
+          "enum": [
+            "criteria_satisfied",
+            "criteria_not_satisfied"
+          ],
+          "title": "Status",
+          "type": "string"
+        },
+        "study_id": {
+          "format": "uuid",
+          "title": "Study Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "candidate_id",
+        "study_id",
+        "patient_id",
+        "evaluator",
+        "opportunity_id",
+        "baseline_receipt",
+        "baseline_receipt_digest",
+        "candidate_receipt",
+        "candidate_receipt_digest",
+        "baseline_manifest",
+        "baseline_manifest_sha256",
+        "candidate_manifest",
+        "candidate_manifest_sha256",
+        "outcome_cutoff",
+        "reviewed_at",
+        "expires_at",
+        "matched",
+        "missing",
+        "baseline",
+        "candidate",
+        "status",
+        "reason_codes",
+        "slots",
+        "audit_correlation_id"
+      ],
+      "title": "OutcomeEvaluation",
+      "type": "object"
+    },
+    "OutcomeEvaluationRequest": {
+      "additionalProperties": false,
+      "properties": {
+        "baseline_receipt": {
+          "format": "uuid",
+          "title": "Baseline Receipt",
+          "type": "string"
+        },
+        "candidate_receipt": {
+          "format": "uuid",
+          "title": "Candidate Receipt",
+          "type": "string"
+        },
+        "expected_revision": {
+          "title": "Expected Revision",
+          "type": "integer"
+        },
+        "protocol": {
+          "const": "online-synthetic-paired-outcome-v1",
+          "title": "Protocol",
+          "type": "string"
+        }
+      },
+      "required": [
+        "protocol",
+        "baseline_receipt",
+        "candidate_receipt",
+        "expected_revision"
+      ],
+      "title": "OutcomeEvaluationRequest",
+      "type": "object"
+    },
+    "OutcomeObservation": {
+      "additionalProperties": false,
+      "properties": {
+        "available_at": {
+          "format": "date-time",
+          "title": "Available At",
+          "type": "string"
+        },
+        "measured_at": {
+          "format": "date-time",
+          "title": "Measured At",
+          "type": "string"
+        },
+        "normalized_unit": {
+          "const": "mg/dL",
+          "default": "mg/dL",
+          "title": "Normalized Unit",
+          "type": "string"
+        },
+        "normalized_value": {
+          "title": "Normalized Value",
+          "type": "number"
+        },
+        "original_unit": {
+          "enum": [
+            "mg/dL",
+            "mmol/L"
+          ],
+          "title": "Original Unit",
+          "type": "string"
+        },
+        "predecessor_id": {
+          "anyOf": [
+            {
+              "format": "uuid",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Predecessor Id"
+        },
+        "quality": {
+          "enum": [
+            "accepted",
+            "warning"
+          ],
+          "title": "Quality",
+          "type": "string"
+        },
+        "recorded_at": {
+          "format": "date-time",
+          "title": "Recorded At",
+          "type": "string"
+        },
+        "revision": {
+          "title": "Revision",
+          "type": "integer"
+        },
+        "revision_id": {
+          "format": "uuid",
+          "title": "Revision Id",
+          "type": "string"
+        },
+        "source_ref": {
+          "title": "Source Ref",
+          "type": "string"
+        },
+        "source_version": {
+          "title": "Source Version",
+          "type": "string"
+        }
+      },
+      "required": [
+        "revision_id",
+        "predecessor_id",
+        "revision",
+        "source_ref",
+        "source_version",
+        "measured_at",
+        "recorded_at",
+        "available_at",
+        "original_unit",
+        "normalized_value",
+        "quality"
+      ],
+      "title": "OutcomeObservation",
+      "type": "object"
+    },
+    "OutcomeSlot": {
+      "additionalProperties": false,
+      "properties": {
+        "effective_lead_seconds": {
+          "title": "Effective Lead Seconds",
+          "type": "number"
+        },
+        "horizon_minutes": {
+          "enum": [
+            30,
+            60,
+            90,
+            120
+          ],
+          "title": "Horizon Minutes",
+          "type": "integer"
+        },
+        "outcome": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/OutcomeObservation"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "reason": {
+          "anyOf": [
+            {
+              "enum": [
+                "missing",
+                "ineligible",
+                "ambiguous"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Reason"
+        },
+        "target_at": {
+          "format": "date-time",
+          "title": "Target At",
+          "type": "string"
+        }
+      },
+      "required": [
+        "horizon_minutes",
+        "target_at",
+        "effective_lead_seconds",
+        "outcome",
+        "reason"
+      ],
+      "title": "OutcomeSlot",
+      "type": "object"
+    },
+    "PairMetrics": {
+      "additionalProperties": false,
+      "properties": {
+        "bias_mg_dl": {
+          "title": "Bias Mg Dl",
+          "type": "number"
+        },
+        "interval_coverage": {
+          "title": "Interval Coverage",
+          "type": "number"
+        },
+        "mae_mg_dl": {
+          "title": "Mae Mg Dl",
+          "type": "number"
+        },
+        "mean_interval_width_mg_dl": {
+          "title": "Mean Interval Width Mg Dl",
+          "type": "number"
+        },
+        "rmse_mg_dl": {
+          "title": "Rmse Mg Dl",
+          "type": "number"
+        }
+      },
+      "required": [
+        "mae_mg_dl",
+        "rmse_mg_dl",
+        "bias_mg_dl",
+        "interval_coverage",
+        "mean_interval_width_mg_dl"
+      ],
+      "title": "PairMetrics",
+      "type": "object"
+    },
+    "PortionReviewRequest": {
+      "additionalProperties": false,
+      "properties": {
+        "food_revision": {
+          "format": "uuid",
+          "title": "Food Revision",
+          "type": "string"
+        }
+      },
+      "required": [
+        "food_revision"
+      ],
+      "title": "PortionReviewRequest",
+      "type": "object"
+    },
+    "PortionReviewResult": {
+      "additionalProperties": false,
+      "properties": {
+        "estimated_grams": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Estimated Grams"
+        },
+        "food_revision": {
+          "format": "uuid",
+          "title": "Food Revision",
+          "type": "string"
+        },
+        "provider": {
+          "anyOf": [
+            {
+              "const": "synthetic-fixture",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Provider"
+        },
+        "status": {
+          "enum": [
+            "proposed",
+            "disabled",
+            "unavailable",
+            "failed"
+          ],
+          "title": "Status",
+          "type": "string"
+        },
+        "uncertainty_grams": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Uncertainty Grams"
+        },
+        "version": {
+          "anyOf": [
+            {
+              "const": "v1",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Version"
+        }
+      },
+      "required": [
+        "food_revision",
+        "status"
+      ],
+      "title": "PortionReviewResult",
       "type": "object"
     },
     "ProductInput": {
@@ -1550,6 +3227,78 @@
       "title": "ReadinessResponse",
       "type": "object"
     },
+    "Reading": {
+      "additionalProperties": false,
+      "properties": {
+        "available_at": {
+          "format": "date-time",
+          "title": "Available At",
+          "type": "string"
+        },
+        "event_time": {
+          "format": "date-time",
+          "title": "Event Time",
+          "type": "string"
+        },
+        "id": {
+          "format": "uuid",
+          "title": "Id",
+          "type": "string"
+        },
+        "quality": {
+          "enum": [
+            "accepted",
+            "warning",
+            "quarantined"
+          ],
+          "title": "Quality",
+          "type": "string"
+        },
+        "quality_flags": {
+          "default": [],
+          "items": {
+            "type": "string"
+          },
+          "title": "Quality Flags",
+          "type": "array"
+        },
+        "unit": {
+          "enum": [
+            "mg/dL",
+            "mmol/L"
+          ],
+          "title": "Unit",
+          "type": "string"
+        },
+        "valid_sensor": {
+          "title": "Valid Sensor",
+          "type": "boolean"
+        },
+        "value": {
+          "anyOf": [
+            {
+              "exclusiveMinimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Value"
+        }
+      },
+      "required": [
+        "id",
+        "event_time",
+        "available_at",
+        "value",
+        "unit",
+        "quality",
+        "valid_sensor"
+      ],
+      "title": "Reading",
+      "type": "object"
+    },
     "RebuildRequest": {
       "additionalProperties": false,
       "properties": {
@@ -1627,6 +3376,39 @@
         "index_watermark"
       ],
       "title": "RebuildResult",
+      "type": "object"
+    },
+    "ReceiptAcknowledgment": {
+      "additionalProperties": false,
+      "properties": {
+        "export_audit_id": {
+          "format": "uuid",
+          "title": "Export Audit Id",
+          "type": "string"
+        },
+        "observed_manifest_sha256": {
+          "pattern": "^[0-9a-f]{64}$",
+          "title": "Observed Manifest Sha256",
+          "type": "string"
+        },
+        "opportunity_id": {
+          "format": "uuid",
+          "title": "Opportunity Id",
+          "type": "string"
+        },
+        "scheduled_at": {
+          "format": "date-time",
+          "title": "Scheduled At",
+          "type": "string"
+        }
+      },
+      "required": [
+        "opportunity_id",
+        "scheduled_at",
+        "export_audit_id",
+        "observed_manifest_sha256"
+      ],
+      "title": "ReceiptAcknowledgment",
       "type": "object"
     },
     "ReferenceInput": {
@@ -1732,6 +3514,350 @@
         "review"
       ],
       "title": "ReferenceInput",
+      "type": "object"
+    },
+    "ResearchEvidenceReport": {
+      "additionalProperties": false,
+      "properties": {
+        "actual_delivery_count": {
+          "title": "Actual Delivery Count",
+          "type": "integer"
+        },
+        "canonical_sha256": {
+          "title": "Canonical Sha256",
+          "type": "string"
+        },
+        "confirmed_meal_count": {
+          "title": "Confirmed Meal Count",
+          "type": "integer"
+        },
+        "context_count": {
+          "title": "Context Count",
+          "type": "integer"
+        },
+        "evidence_revision_ids": {
+          "items": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "title": "Evidence Revision Ids",
+          "type": "array"
+        },
+        "extension_evidence": {
+          "items": {
+            "$ref": "#/$defs/ResearchExtensionReference"
+          },
+          "title": "Extension Evidence",
+          "type": "array",
+          "x-omittable": true
+        },
+        "feature_eligibility": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/CanonicalEligibility"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "x-omittable": true
+        },
+        "from_time": {
+          "format": "date-time",
+          "title": "From Time",
+          "type": "string"
+        },
+        "id": {
+          "format": "uuid",
+          "title": "Id",
+          "type": "string"
+        },
+        "insulin_intent_count": {
+          "title": "Insulin Intent Count",
+          "type": "integer"
+        },
+        "limitations": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Limitations",
+          "type": "array"
+        },
+        "observed_cgm_count": {
+          "title": "Observed Cgm Count",
+          "type": "integer"
+        },
+        "personalization_readiness": {
+          "const": "criteria_pending",
+          "default": "criteria_pending",
+          "title": "Personalization Readiness",
+          "type": "string"
+        },
+        "protocol_evidence": {
+          "items": {
+            "$ref": "#/$defs/ResearchProtocolEvidence"
+          },
+          "title": "Protocol Evidence",
+          "type": "array",
+          "x-omittable": true
+        },
+        "protocol_unavailable": {
+          "additionalProperties": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "title": "Protocol Unavailable",
+          "type": "object"
+        },
+        "scope": {
+          "const": "disposable-synthetic-research",
+          "default": "disposable-synthetic-research",
+          "title": "Scope",
+          "type": "string"
+        },
+        "through_time": {
+          "format": "date-time",
+          "title": "Through Time",
+          "type": "string"
+        },
+        "weighed_meal_count": {
+          "title": "Weighed Meal Count",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "id",
+        "from_time",
+        "through_time",
+        "observed_cgm_count",
+        "confirmed_meal_count",
+        "weighed_meal_count",
+        "actual_delivery_count",
+        "insulin_intent_count",
+        "context_count",
+        "canonical_sha256",
+        "evidence_revision_ids",
+        "protocol_unavailable",
+        "limitations"
+      ],
+      "title": "ResearchEvidenceReport",
+      "type": "object"
+    },
+    "ResearchExtensionReference": {
+      "additionalProperties": false,
+      "properties": {
+        "classification": {
+          "enum": [
+            "delivered",
+            "insulin_intent",
+            "patient_context"
+          ],
+          "title": "Classification",
+          "type": "string"
+        },
+        "kind": {
+          "enum": [
+            "delivery",
+            "context"
+          ],
+          "title": "Kind",
+          "type": "string"
+        },
+        "product_revision": {
+          "anyOf": [
+            {
+              "format": "uuid",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Product Revision"
+        },
+        "revision": {
+          "title": "Revision",
+          "type": "integer"
+        },
+        "revision_id": {
+          "format": "uuid",
+          "title": "Revision Id",
+          "type": "string"
+        },
+        "source_ref": {
+          "maxLength": 128,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9_.:/-]+$",
+          "title": "Source Ref",
+          "type": "string"
+        },
+        "source_version": {
+          "maxLength": 128,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9_.:/-]+$",
+          "title": "Source Version",
+          "type": "string"
+        }
+      },
+      "required": [
+        "kind",
+        "revision_id",
+        "revision",
+        "source_ref",
+        "source_version",
+        "product_revision",
+        "classification"
+      ],
+      "title": "ResearchExtensionReference",
+      "type": "object"
+    },
+    "ResearchProtocolEvidence": {
+      "additionalProperties": false,
+      "properties": {
+        "audit_correlation_id": {
+          "format": "uuid",
+          "title": "Audit Correlation Id",
+          "type": "string"
+        },
+        "capture_sha256": {
+          "title": "Capture Sha256",
+          "type": "string"
+        },
+        "cgm_revisions": {
+          "items": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "title": "Cgm Revisions",
+          "type": "array"
+        },
+        "delivery_revisions": {
+          "items": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "title": "Delivery Revisions",
+          "type": "array"
+        },
+        "feature_evidence_sha256": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Feature Evidence Sha256",
+          "x-omittable": true
+        },
+        "food_revisions": {
+          "items": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "title": "Food Revisions",
+          "type": "array"
+        },
+        "meal_revision": {
+          "anyOf": [
+            {
+              "format": "uuid",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Meal Revision"
+        },
+        "nutrient_evidence": {
+          "const": "historical-confirmation-provenance",
+          "default": "historical-confirmation-provenance",
+          "title": "Nutrient Evidence",
+          "type": "string"
+        },
+        "nutrient_revisions": {
+          "items": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "title": "Nutrient Revisions",
+          "type": "array"
+        },
+        "product_revisions": {
+          "items": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "title": "Product Revisions",
+          "type": "array"
+        },
+        "protocol": {
+          "enum": [
+            "active_insulin",
+            "meal_simulation",
+            "correction_simulation",
+            "combined"
+          ],
+          "title": "Protocol",
+          "type": "string"
+        },
+        "reason_codes": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Reason Codes",
+          "type": "array"
+        },
+        "setting_evidence": {
+          "const": "unbound",
+          "default": "unbound",
+          "title": "Setting Evidence",
+          "type": "string"
+        },
+        "setting_limitation": {
+          "const": "approved_protocol_setting_requirements_unavailable",
+          "default": "approved_protocol_setting_requirements_unavailable",
+          "title": "Setting Limitation",
+          "type": "string"
+        },
+        "status": {
+          "const": "unavailable",
+          "default": "unavailable",
+          "title": "Status",
+          "type": "string"
+        },
+        "uncertainty": {
+          "const": "unqualified",
+          "default": "unqualified",
+          "title": "Uncertainty",
+          "type": "string"
+        },
+        "version": {
+          "const": "research-protocol-evidence-v1",
+          "default": "research-protocol-evidence-v1",
+          "title": "Version",
+          "type": "string"
+        }
+      },
+      "required": [
+        "protocol",
+        "capture_sha256",
+        "audit_correlation_id",
+        "meal_revision",
+        "food_revisions",
+        "nutrient_revisions",
+        "cgm_revisions",
+        "delivery_revisions",
+        "product_revisions",
+        "reason_codes"
+      ],
+      "title": "ResearchProtocolEvidence",
       "type": "object"
     },
     "RetrievalRequest": {
@@ -1970,6 +4096,60 @@
     "SettingResolution": {
       "additionalProperties": false,
       "properties": {
+        "approval_evidence": {
+          "anyOf": [
+            {
+              "maxLength": 128,
+              "minLength": 1,
+              "pattern": "^[A-Za-z0-9_.:/-]+$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Approval Evidence"
+        },
+        "effective_from": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Effective From"
+        },
+        "effective_until": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Effective Until"
+        },
+        "ledger_recorded_at": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Ledger Recorded At"
+        },
         "reason": {
           "anyOf": [
             {
@@ -1988,6 +4168,19 @@
             }
           ],
           "title": "Reason"
+        },
+        "reviewer_id": {
+          "anyOf": [
+            {
+              "format": "uuid",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Reviewer Id"
         },
         "revision_id": {
           "anyOf": [
@@ -2135,6 +4328,27 @@
       "title": "SnapshotRetrievalResult",
       "type": "object"
     },
+    "StoredForecast": {
+      "additionalProperties": false,
+      "properties": {
+        "inputs": {
+          "$ref": "#/$defs/ForecastInputManifest"
+        },
+        "sources": {
+          "items": {
+            "$ref": "#/$defs/ForecastSource"
+          },
+          "title": "Sources",
+          "type": "array"
+        }
+      },
+      "required": [
+        "inputs",
+        "sources"
+      ],
+      "title": "StoredForecast",
+      "type": "object"
+    },
     "StoredRevision": {
       "additionalProperties": false,
       "properties": {
@@ -2196,6 +4410,153 @@
         "payload"
       ],
       "title": "StoredRevision",
+      "type": "object"
+    },
+    "SyntheticForecastCapture": {
+      "additionalProperties": false,
+      "properties": {
+        "profile": {
+          "default": "persistence-v1",
+          "enum": [
+            "persistence-v1",
+            "linear-v1",
+            "ridge-v1"
+          ],
+          "title": "Profile",
+          "type": "string"
+        },
+        "version": {
+          "const": "synthetic-forecast-v1",
+          "title": "Version",
+          "type": "string"
+        }
+      },
+      "required": [
+        "version"
+      ],
+      "title": "SyntheticForecastCapture",
+      "type": "object"
+    },
+    "SyntheticForecastPair": {
+      "additionalProperties": false,
+      "properties": {
+        "baseline_manifest": {
+          "format": "uuid",
+          "title": "Baseline Manifest",
+          "type": "string"
+        },
+        "candidate_manifest": {
+          "format": "uuid",
+          "title": "Candidate Manifest",
+          "type": "string"
+        }
+      },
+      "required": [
+        "baseline_manifest",
+        "candidate_manifest"
+      ],
+      "title": "SyntheticForecastPair",
+      "type": "object"
+    },
+    "SyntheticForecastResponse": {
+      "additionalProperties": false,
+      "properties": {
+        "artifact_sha256": {
+          "default": "bb37755674b5bf201c7013cc71328bbc92e0b26d28bccc79385d36d8ea67c800",
+          "title": "Artifact Sha256",
+          "type": "string"
+        },
+        "cadence_minutes": {
+          "const": 5,
+          "default": 5,
+          "title": "Cadence Minutes",
+          "type": "integer"
+        },
+        "feature_version": {
+          "const": "cgm12-five-minute-age-aware-v1",
+          "default": "cgm12-five-minute-age-aware-v1",
+          "title": "Feature Version",
+          "type": "string"
+        },
+        "manifest_id": {
+          "anyOf": [
+            {
+              "format": "uuid",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Manifest Id"
+        },
+        "operation": {
+          "enum": [
+            "capture",
+            "replay"
+          ],
+          "title": "Operation",
+          "type": "string"
+        },
+        "points": {
+          "items": {
+            "$ref": "#/$defs/ForecastPoint"
+          },
+          "title": "Points",
+          "type": "array"
+        },
+        "reason": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Reason"
+        },
+        "retention_policy": {
+          "const": "synthetic-forecast-retention-v1",
+          "default": "synthetic-forecast-retention-v1",
+          "title": "Retention Policy",
+          "type": "string"
+        },
+        "scope": {
+          "const": "disposable-synthetic-research",
+          "default": "disposable-synthetic-research",
+          "title": "Scope",
+          "type": "string"
+        },
+        "status": {
+          "enum": [
+            "forecast",
+            "abstained"
+          ],
+          "title": "Status",
+          "type": "string"
+        },
+        "uncertainty_method": {
+          "const": "synthetic-patient-max-split-residual-v1",
+          "default": "synthetic-patient-max-split-residual-v1",
+          "title": "Uncertainty Method",
+          "type": "string"
+        },
+        "version": {
+          "const": "synthetic-forecast-v1",
+          "default": "synthetic-forecast-v1",
+          "title": "Version",
+          "type": "string"
+        }
+      },
+      "required": [
+        "operation",
+        "status",
+        "manifest_id",
+        "points",
+        "reason"
+      ],
+      "title": "SyntheticForecastResponse",
       "type": "object"
     },
     "VisionAvailability": {

@@ -2,6 +2,7 @@
 
 from collections.abc import Iterator
 from contextlib import contextmanager
+from decimal import Decimal
 from typing import Any
 from uuid import UUID
 
@@ -17,6 +18,7 @@ from t1d_api.data.router import BoundedExactRoute, KeyHeader, PrincipalDep, Stud
 from t1d_api.data.schemas import CGMReceipt, ExplicitTime, MealReceipt, Opaque
 from t1d_api.data.service import audit
 from t1d_api.db.session import Scope
+from t1d_api.nutrition.estimation import Estimate, PortionUnavailable, propose_fixture_portion
 from t1d_api.nutrition.references import NutrientValue, bounded
 
 from .contracts import (
@@ -28,16 +30,20 @@ from .contracts import (
     ImportPreview,
     MealCalculation,
     MeasuredMeal,
+    PortionReviewRequest,
+    PortionReviewResult,
     ProductInput,
     ProfileInput,
     RecordKind,
     ReferenceInput,
+    ResearchEvidenceReport,
     RevisionPage,
     SettingResolution,
     StoredRevision,
 )
 from .imports import commit_preview, create_preview
 from .meals import calculate, confirm
+from .report import evidence_report
 from .settings_resolution import lock_records, resolve_setting
 from .store import Table, append, check_scope, current, get, list_rows
 
@@ -72,6 +78,17 @@ def table_for(kind: str) -> Table:
 
 
 def validate_links(session: Session, scope: Scope, principal: Principal, body: Payload) -> None:
+    if isinstance(body, (DeliveryInput, ContextInput)) and body.source_version is not None:
+        approved = session.execute(
+            text(
+                "SELECT EXISTS (SELECT 1 FROM data_sources WHERE study_id=:study "
+                "AND source_ref=:source AND source_version=:version "
+                "AND source_type='synthetic' AND approved)"
+            ),
+            {"study": scope.study_id, "source": body.source, "version": body.source_version},
+        ).scalar_one()
+        if not approved:
+            raise DataError(422, "SOURCE_UNAVAILABLE")
     if (
         isinstance(body, FoodInput)
         and body.review == "approved"
@@ -167,7 +184,8 @@ def save_record(
         # Omit only new optional fields with no evidence to retain old request digests.
         optional = {
             "product": ("available_until",),
-            "context": ("source_recorded_at", "missing_reason"),
+            "delivery": ("source_version",),
+            "context": ("source_recorded_at", "missing_reason", "source_version"),
         }
         for field in optional.get(kind, ()):
             if payload.get(field) is None:
@@ -311,3 +329,79 @@ def setting_resolution(
             request.state.correlation_id,
         )
         return resolution
+
+
+def _fixture_portion(image: bytes, provenance: str) -> Estimate:
+    return Estimate(Decimal("100"), None, "fixture-v1", "fixture-v1", provenance)
+
+
+@router.post("/portions/review", response_model=PortionReviewResult)
+def review_portion(
+    request: Request,
+    patient_id: UUID,
+    study: StudyHeader,
+    principal: PrincipalDep,
+    body: PortionReviewRequest,
+) -> PortionReviewResult:
+    scope = Scope(principal.subject_id, study, patient_id)
+    with faults(), database(request).sessions.begin() as session:
+        check_scope(session, scope, principal, write=False)
+        if request.app.state.synthetic_portions is not True:
+            return PortionReviewResult(food_revision=body.food_revision, status="disabled")
+        row = get(session, "food_references", scope, body.food_revision, "food")
+        lock = f"food_references:{scope.study_id}:{scope.patient_id}:food:identity:{row.identity}"
+        session.execute(
+            text("SELECT pg_advisory_xact_lock(hashtextextended(:key,0))"), {"key": lock}
+        )
+        try:
+            latest = current(session, "food_references", scope, row.id, "food")
+        except DataError as failure:
+            if failure.code != "EVENT_CONFLICT":
+                raise
+            return PortionReviewResult(food_revision=body.food_revision, status="unavailable")
+        if latest.payload.get("review") != "approved":
+            return PortionReviewResult(food_revision=body.food_revision, status="unavailable")
+        try:
+            proposal = propose_fixture_portion(
+                b"synthetic portion fixture v1",
+                "synthetic:portion-fixture",
+                body.food_revision,
+                _fixture_portion,
+                enabled=True,
+                provider_id="synthetic-fixture",
+                provider_version="v1",
+            )
+        except ValueError:
+            return PortionReviewResult(food_revision=body.food_revision, status="failed")
+        if isinstance(proposal, PortionUnavailable):
+            return PortionReviewResult(food_revision=body.food_revision, status="unavailable")
+        audit(
+            session, scope, "portion_fixture_review", "food", row.id, request.state.correlation_id
+        )
+        uncertainty = proposal.estimate.uncertainty_g
+        return PortionReviewResult(
+            food_revision=body.food_revision,
+            status="proposed",
+            estimated_grams=str(proposal.estimate.grams),
+            uncertainty_grams=None if uncertainty is None else str(uncertainty),
+            provider="synthetic-fixture",
+            version="v1",
+        )
+
+
+@router.get("/research-evidence", response_model=ResearchEvidenceReport)
+def research_evidence(
+    request: Request,
+    patient_id: UUID,
+    study: StudyHeader,
+    principal: PrincipalDep,
+) -> ResearchEvidenceReport:
+    if request.app.state.synthetic_reports is not True:
+        raise DataError(404, "RESOURCE_UNAVAILABLE")
+    with faults():
+        return evidence_report(
+            database(request),
+            Scope(principal.subject_id, study, patient_id),
+            principal,
+            request.state.correlation_id,
+        )

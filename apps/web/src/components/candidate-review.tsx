@@ -6,7 +6,10 @@ import type { CandidateResult } from "@/lib/vision-candidate";
 const catalogue = taxonomy.classes.map(row => ({ id: row.id, label: row.label }));
 type Mode = "" | "single" | "none" | "mixed";
 
-export function CandidateReview({ result }: { result: CandidateResult | null }) {
+export function CandidateReview({ result, onMealReview }: {
+  result: CandidateResult | null;
+  onMealReview?: (query: string) => void;
+}) {
   const [mode, setMode] = useState<Mode>("");
   const [food, setFood] = useState("");
   const [manual, setManual] = useState("");
@@ -37,7 +40,11 @@ export function CandidateReview({ result }: { result: CandidateResult | null }) 
     {mode && !food && <label className="block">{mode === "mixed" ? "Enter the foods you can identify" : "Enter food identity manually"}
       <input className="block w-full border" autoComplete="off" maxLength={160} value={manual} onChange={event => { setManual(event.target.value); setConfirmed(""); }} />
     </label>}
-    <button type="button" className="rounded border px-3 py-2 disabled:opacity-40" disabled={!mode || !description} onClick={() => setConfirmed(description ?? "")}>Confirm local review</button>
+    <button type="button" className="rounded border px-3 py-2 disabled:opacity-40" disabled={!mode || !description} onClick={() => {
+      if (!description) return;
+      setConfirmed(description);
+      onMealReview?.(mode === "mixed" ? "" : description);
+    }}>{onMealReview ? "Use in meal review" : "Confirm local review"}</button>
     {confirmed && <p role="status">Review confirmed for this session only: {confirmed}. No meal or nutrition record was saved.</p>}
   </section>;
 }

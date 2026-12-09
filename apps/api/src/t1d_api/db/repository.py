@@ -20,7 +20,13 @@ class EventRepository:
         self.scope = scope
 
     def history(
-        self, kind: Kind, cutoff: datetime, limit: int, cursor: str | None
+        self,
+        kind: Kind,
+        cutoff: datetime,
+        limit: int,
+        cursor: str | None,
+        *,
+        include_quarantined: bool = False,
     ) -> list[EventRevision]:
         session, scope = self.session, self.scope
         authorize(session, scope, False)
@@ -53,9 +59,10 @@ class EventRepository:
             .where(
                 ranked.c.rank == 1,
                 EventRevision.event_time <= cutoff,
-                EventRevision.quality_state != "quarantined",
             )
         )
+        if not include_quarantined:
+            query = query.where(EventRevision.quality_state != "quarantined")
         if cursor:
             try:
                 if len(cursor) > 512:

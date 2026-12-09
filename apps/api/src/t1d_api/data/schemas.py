@@ -38,12 +38,24 @@ class Input(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True, hide_input_in_errors=True)
 
 
+class WeighingEvidence(Input):
+    component_index: int = Field(ge=0, lt=50)
+    grams: Positive
+    food_revision: UUID
+    reference_revision: UUID
+    measured_at: ExplicitTime
+    source: Opaque
+
+
 class Provenance(Input):
     source_type: SourceType
     source_ref: Opaque
     source_version: Opaque
     recorded_at: ExplicitTime
     transformation_version: Opaque | None = None
+    weighing_evidence: Annotated[tuple[WeighingEvidence, ...], Field(max_length=50)] | None = Field(
+        default=None, exclude_if=lambda value: value is None
+    )
 
 
 class EventInput(Input):

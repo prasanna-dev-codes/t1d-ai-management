@@ -88,6 +88,8 @@ def test_retrieval_withholds_changed_query_meal_or_history(
     reads = MagicMock(side_effect=[events, final])
     builds = MagicMock(wraps=build_episodes)
     auth = MagicMock()
+    lock_evidence = MagicMock()
+    monkeypatch.setattr(memory_service, "lock_memory_evidence", lock_evidence)
     monkeypatch.setattr(memory_service, "canonical_events", reads)
     monkeypatch.setattr(memory_service, "build_episodes", builds)
     monkeypatch.setattr(memory_service, "authorize", auth)
@@ -110,6 +112,8 @@ def test_retrieval_withholds_changed_query_meal_or_history(
     else:
         assert service.retrieve(scope, principal, query, uuid4()).status == "evidence"
         assert auth.call_count == 2
+    assert lock_evidence.call_count == 1
+    assert lock_evidence.call_args.args[2] == [event.id for event in events]
     assert reads.call_count == 2
     assert builds.call_count == 1
 
