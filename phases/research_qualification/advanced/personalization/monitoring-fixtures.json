@@ -1,0 +1,18 @@
+{
+  "version": "synthetic-offline-monitor-scenarios-v1",
+  "spacing_hours": 2,
+  "paired_loss_delta_units": "absolute-error difference in mg/dL, locked minus population",
+  "seed_model_commit": "146b677fdbc2203ddff17b5574e93eaf06e50693",
+  "scenarios": [
+    {"name":"stable","segments":[[20,-1]],"feedback":"recorded","expected_final":"half","ever_fallback_after_half":false},
+    {"name":"abrupt_shift","segments":[[16,-1],[10,5]],"feedback":"recorded","expected_final":"population","ever_fallback_after_half":true},
+    {"name":"sparse_feedback","segments":[[20,-1]],"feedback":"every_third","expected_final":"population","ever_fallback_after_half":false},
+    {"name":"missing_outcomes","segments":[[20,-1]],"feedback":"unavailable","expected_final":"population","ever_fallback_after_half":false},
+    {"name":"degrading","segments":[[16,-1],[8,1],[8,2]],"feedback":"recorded","expected_final":"population","ever_fallback_after_half":true},
+    {"name":"short_onboarding","segments":[[8,-1]],"feedback":"recorded","expected_final":"population","ever_fallback_after_half":false},
+    {"name":"consistently_worse","segments":[[22,2]],"feedback":"recorded","expected_final":"population","ever_fallback_after_half":false},
+    {"name":"long_gap","segments":[[16,-1],[1,-1]],"gap_before_final_days":8,"feedback":"recorded","expected_final":"population","ever_fallback_after_half":true}
+  ],
+  "journal_schema_example_for_authorized_reviewer_only":{"expected_revision":4,"action":"rollback","rollback_reason":"monitoring_concern"},
+  "writes_to_journal":false
+}

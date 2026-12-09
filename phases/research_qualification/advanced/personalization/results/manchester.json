@@ -1,0 +1,338 @@
+{
+  "version": "offline-deterioration-monitor-v1",
+  "cohort": "manchester",
+  "source_sha256": "f9725405a0761e4e6f51be7a0ea0a221e58afe8eda96ecedb213998cf382526c",
+  "model_sha256": {
+    "analogue-huber": "285753022b5ba6ef334bb0f23f1daa6dffb687ea355d98ec1e972eab4b44b6df",
+    "v4": "0447f5e2b14bdeeba6d00154272df90af6e636122311f95a09b9bf3a2c829b8a"
+  },
+  "profile_sha256": "7be5941ba20bb02ff671493b738d44d1ab031e37535fbc32c4dec61b6b46c2c2",
+  "horizons": [
+    30,
+    60,
+    90,
+    120
+  ],
+  "cold_windows_outside_warm_comparison": 2331,
+  "known_time": "retrospective archive replay",
+  "study_activation": false,
+  "people": 9,
+  "eligible_warm_windows": 28355,
+  "warm_windows_without_monitor_support": 491,
+  "monitored_half_permitted_windows": [
+    0,
+    0,
+    18611,
+    20641
+  ],
+  "methods": {
+    "population": {
+      "mae": [
+        14.828410480600903,
+        24.20633674446755,
+        29.598627007575416,
+        32.898615384822236
+      ],
+      "delta_vs_population": [
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "benefit": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "deterioration": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "unchanged": [
+        9,
+        9,
+        9,
+        9
+      ],
+      "worst_deterioration_mg_dl": [
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "participant_delta_p10_median_p90": [
+        [
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ]
+      ],
+      "macro_coverage": [
+        0.8833281665872621,
+        0.8798187723877476,
+        0.8856724628952024,
+        0.8941661872570145
+      ],
+      "positive_domain_withheld": 0
+    },
+    "locked": {
+      "mae": [
+        14.828410480600903,
+        24.20633674446755,
+        29.161927475158848,
+        32.27217824750292
+      ],
+      "delta_vs_population": [
+        0.0,
+        0.0,
+        -0.4366995324166234,
+        -0.6264371373193304
+      ],
+      "benefit": [
+        0,
+        0,
+        8,
+        8
+      ],
+      "deterioration": [
+        0,
+        0,
+        1,
+        1
+      ],
+      "unchanged": [
+        9,
+        9,
+        0,
+        0
+      ],
+      "worst_deterioration_mg_dl": [
+        0.0,
+        0.0,
+        0.3286936971053044,
+        0.22219188560546993
+      ],
+      "participant_delta_p10_median_p90": [
+        [
+          0.0,
+          0.0,
+          -1.1805218980571413,
+          -1.6638122436564056
+        ],
+        [
+          0.0,
+          0.0,
+          -0.293805611527331,
+          -0.40737346149841425
+        ],
+        [
+          0.0,
+          0.0,
+          0.05081140266381869,
+          0.04194957793999567
+        ]
+      ],
+      "macro_coverage": [
+        0.8872781731594916,
+        0.888577544355912,
+        0.893695194479363,
+        0.8985118758771533
+      ],
+      "positive_domain_withheld": 5
+    },
+    "half": {
+      "mae": [
+        14.828410480600903,
+        24.20633674446755,
+        29.25500014591939,
+        32.41670344476767
+      ],
+      "delta_vs_population": [
+        0.0,
+        0.0,
+        -0.3436268616560722,
+        -0.4819119400545928
+      ],
+      "benefit": [
+        0,
+        0,
+        8,
+        9
+      ],
+      "deterioration": [
+        0,
+        0,
+        1,
+        0
+      ],
+      "unchanged": [
+        9,
+        9,
+        0,
+        0
+      ],
+      "worst_deterioration_mg_dl": [
+        0.0,
+        0.0,
+        0.006096721140570404,
+        0.0
+      ],
+      "participant_delta_p10_median_p90": [
+        [
+          0.0,
+          0.0,
+          -0.8107550226092275,
+          -1.1857364759445153
+        ],
+        [
+          0.0,
+          0.0,
+          -0.23996584912974267,
+          -0.31431773632767396
+        ],
+        [
+          0.0,
+          0.0,
+          -0.061499138811938324,
+          -0.08894392901825078
+        ]
+      ],
+      "macro_coverage": [
+        0.8872781731594916,
+        0.888577544355912,
+        0.8943259346431773,
+        0.8994530235630316
+      ],
+      "positive_domain_withheld": 0
+    },
+    "monitored_half": {
+      "mae": [
+        14.828410480600903,
+        24.20633674446755,
+        29.342340299677907,
+        32.48635258862342
+      ],
+      "delta_vs_population": [
+        0.0,
+        0.0,
+        -0.25628670789754004,
+        -0.4122627961988355
+      ],
+      "benefit": [
+        0,
+        0,
+        8,
+        9
+      ],
+      "deterioration": [
+        0,
+        0,
+        1,
+        0
+      ],
+      "unchanged": [
+        9,
+        9,
+        0,
+        0
+      ],
+      "worst_deterioration_mg_dl": [
+        0.0,
+        0.0,
+        0.017304181852757086,
+        0.0
+      ],
+      "participant_delta_p10_median_p90": [
+        [
+          0.0,
+          0.0,
+          -0.7135596784481987,
+          -1.0889949275351478
+        ],
+        [
+          0.0,
+          0.0,
+          -0.12249972107054262,
+          -0.21864880283897722
+        ],
+        [
+          0.0,
+          0.0,
+          -0.0064939797822816375,
+          -0.10085321886170368
+        ]
+      ],
+      "macro_coverage": [
+        0.8833281665872621,
+        0.8798187723877476,
+        0.8916412440834061,
+        0.89739789661032
+      ],
+      "positive_domain_withheld": 0
+    }
+  },
+  "history_diagnostics": {
+    "all": {
+      "people": 9,
+      "warm_span_days": {
+        "contributing": 9,
+        "median": 92.24722222222222
+      },
+      "eligible_warm_windows": {
+        "contributing": 9,
+        "median": 3012.0
+      },
+      "median_mature_nonoverlapping_origins_last_week": {
+        "contributing": 9,
+        "median": 78.0
+      },
+      "fraction_with_monitor_support": {
+        "contributing": 9,
+        "median": 0.9784978800726832
+      },
+      "fraction_context_supported": {
+        "contributing": 9,
+        "median": 0.9797281732319743
+      },
+      "fraction_carbs_recorded": {
+        "contributing": 9,
+        "median": 0.32304116865869853
+      },
+      "fraction_sleep_recorded": {
+        "contributing": 9,
+        "median": 0.0
+      },
+      "fraction_activity_recorded": {
+        "contributing": 9,
+        "median": 0.0
+      },
+      "fraction_missing_feedback_clock": {
+        "contributing": 9,
+        "median": 0.0
+      },
+      "fraction_prior_sample_wins_120_given_support": {
+        "contributing": 9,
+        "median": 0.5109174907083324
+      }
+    },
+    "locked_120_worsened": {
+      "people": 1
+    }
+  }
+}
