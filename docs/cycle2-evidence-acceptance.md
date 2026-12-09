@@ -95,4 +95,6 @@ The Chrome driver prints only synthetic forecast and audit identities. The
 runner reconciles those identities against persisted scope, actor, action,
 resource and outcome. The protocol report integration checks the audit
 correlation against the persisted report action and verifies that intent
-is excluded from delivery references.
+is excluded from delivery references. The meal form reuses one timestamp
+for intake and recording when intake is left blank, avoiding a millisecond
+race against the existing temporal validation.

@@ -138,9 +138,10 @@ export function MilestoneDWorkspace({ enableMealVision = false, enableMealMemory
     const data = new FormData(form);
     const previous = correction ? recentMeal : undefined;
     const now = new Date().toISOString();
+    const intake = get(data, "intake");
     const body: MeasuredMeal = {
       identity: previous?.request.identity ?? crypto.randomUUID(),
-      event_time: previous?.request.event_time ?? when(get(data, "intake")), recorded_at: now,
+      event_time: previous?.request.event_time ?? (intake ? when(intake) : now), recorded_at: now,
       revision: previous ? previous.request.revision + 1 : 1, predecessor: previous?.id ?? null,
       correction_reason: previous ? "portion-correction" : null, reviewed: false, record_measurement_provenance: true,
       components: lines.map(line => ({ food_revision: line.food, reference_revision: line.reference,

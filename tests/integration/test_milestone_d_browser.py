@@ -7,7 +7,6 @@ import socket
 import subprocess
 import threading
 import time
-from datetime import UTC, datetime
 from pathlib import Path
 from urllib.request import urlopen
 
@@ -206,7 +205,9 @@ def test_milestone_d_browser(case: Case, tmp_path: Path) -> None:
                             patient_id=case.scope.patient_id,
                             version=2,
                             status="revoked",
-                            effective_at=datetime.now(UTC),
+                            effective_at=session.execute(
+                                text("SELECT clock_timestamp()")
+                            ).scalar_one(),
                             actor_id=case.scope.actor_id,
                             synthetic=True,
                         )
