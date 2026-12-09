@@ -108,6 +108,11 @@ def test_context_capture_pins_typed_actual_intent_and_weighing(case: Case) -> No
             == 1
         )
         assert body["context_count"] == 1
+        evidence = {row["revision_id"]: row for row in body["extension_evidence"]}
+        assert evidence[reported["id"]]["classification"] == "delivered"
+        assert evidence[planned["id"]]["classification"] == "insulin_intent"
+        assert evidence[sleep["id"]]["source_version"] == "1"
+        assert evidence[reported["id"]]["product_revision"] == catalogue["product"]["id"]
         assert "INDEPENDENT_PROTOCOL_APPROVAL_REQUIRED" in body["protocol_unavailable"]["combined"]
     captured = capture_contextual_inputs(
         case.database,

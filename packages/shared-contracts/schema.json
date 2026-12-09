@@ -2337,6 +2337,14 @@
           "title": "Evidence Revision Ids",
           "type": "array"
         },
+        "extension_evidence": {
+          "items": {
+            "$ref": "#/$defs/ResearchExtensionReference"
+          },
+          "title": "Extension Evidence",
+          "type": "array",
+          "x-omittable": true
+        },
         "from_time": {
           "format": "date-time",
           "title": "From Time",
@@ -2410,6 +2418,74 @@
         "limitations"
       ],
       "title": "ResearchEvidenceReport",
+      "type": "object"
+    },
+    "ResearchExtensionReference": {
+      "additionalProperties": false,
+      "properties": {
+        "classification": {
+          "enum": [
+            "delivered",
+            "insulin_intent",
+            "patient_context"
+          ],
+          "title": "Classification",
+          "type": "string"
+        },
+        "kind": {
+          "enum": [
+            "delivery",
+            "context"
+          ],
+          "title": "Kind",
+          "type": "string"
+        },
+        "product_revision": {
+          "anyOf": [
+            {
+              "format": "uuid",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Product Revision"
+        },
+        "revision": {
+          "title": "Revision",
+          "type": "integer"
+        },
+        "revision_id": {
+          "format": "uuid",
+          "title": "Revision Id",
+          "type": "string"
+        },
+        "source_ref": {
+          "maxLength": 128,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9_.:/-]+$",
+          "title": "Source Ref",
+          "type": "string"
+        },
+        "source_version": {
+          "maxLength": 128,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9_.:/-]+$",
+          "title": "Source Version",
+          "type": "string"
+        }
+      },
+      "required": [
+        "kind",
+        "revision_id",
+        "revision",
+        "source_ref",
+        "source_version",
+        "product_revision",
+        "classification"
+      ],
+      "title": "ResearchExtensionReference",
       "type": "object"
     },
     "RetrievalRequest": {

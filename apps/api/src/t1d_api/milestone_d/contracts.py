@@ -228,6 +228,16 @@ class ImportCommit(Input):
     accepted_rows: Annotated[list[int], Field(min_length=1, max_length=100)]
 
 
+class ResearchExtensionReference(Input):
+    kind: Literal["delivery", "context"]
+    revision_id: UUID
+    revision: int
+    source_ref: Opaque
+    source_version: Opaque
+    product_revision: UUID | None
+    classification: Literal["delivered", "insulin_intent", "patient_context"]
+
+
 class ResearchEvidenceReport(Input):
     scope: Literal["disposable-synthetic-research"] = "disposable-synthetic-research"
     id: UUID
@@ -241,6 +251,9 @@ class ResearchEvidenceReport(Input):
     context_count: int
     canonical_sha256: str
     evidence_revision_ids: list[UUID]
+    extension_evidence: list[ResearchExtensionReference] = Field(
+        default_factory=list, json_schema_extra={"x-omittable": True}
+    )
     protocol_unavailable: dict[str, list[str]]
     personalization_readiness: Literal["criteria_pending"] = "criteria_pending"
     limitations: list[str]

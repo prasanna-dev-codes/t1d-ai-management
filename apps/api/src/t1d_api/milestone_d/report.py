@@ -11,7 +11,7 @@ from t1d_api.memory_extension_store import verify_extensions
 from t1d_api.memory_release import lock_memory_evidence
 from t1d_api.memory_service import MemoryService, principal_check
 from t1d_api.memory_snapshots import verify_sources
-from t1d_api.milestone_d.contracts import ResearchEvidenceReport
+from t1d_api.milestone_d.contracts import ResearchEvidenceReport, ResearchExtensionReference
 from t1d_api.research_protocols import assess_protocols
 from t1d_api.research_readiness import assess_readiness
 
@@ -61,6 +61,10 @@ def evidence_report(
         context_count=len(capture.context),
         canonical_sha256=capture.canonical.digest(),
         evidence_revision_ids=sorted([*event_ids, *(ref.revision_id for ref in extensions)]),
+        extension_evidence=[
+            ResearchExtensionReference.model_validate(ref, from_attributes=True)
+            for ref in sorted(extensions, key=lambda entry: (entry.kind, entry.revision_id))
+        ],
         protocol_unavailable={entry.protocol: list(entry.reason_codes) for entry in protocols},
         personalization_readiness=readiness.state,
         limitations=sorted({*capture.limitations, *readiness.limitations}),

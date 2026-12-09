@@ -273,6 +273,10 @@ export function MilestoneDWorkspace({ enableMealVision = false, enableMealMemory
           <details>
             <summary>Protocol availability and provenance</summary>
             <p>Evidence revision count: {evidenceReport.evidence_revision_ids.length}</p>
+            {(evidenceReport.extension_evidence ?? []).map(ref =>
+              <p key={ref.revision_id} className="break-all">
+                {ref.classification} · revision {ref.revision_id} · {ref.source_ref} v{ref.source_version}
+              </p>)}
             <p className="break-all">Canonical capture SHA-256: {evidenceReport.canonical_sha256}</p>
             {Object.entries(evidenceReport.protocol_unavailable).map(([protocol, reasons]) =>
               <p key={protocol}>{protocol.replaceAll("_", " ")} · unavailable · {reasons.join(", ")}</p>)}

@@ -371,9 +371,20 @@ export type ResearchEvidenceReport = {
   readonly context_count: number;
   readonly canonical_sha256: string;
   readonly evidence_revision_ids: Array<string>;
+  readonly extension_evidence?: Array<ResearchExtensionReference>;
   readonly protocol_unavailable: Record<string, Array<string>>;
   readonly personalization_readiness: "criteria_pending";
   readonly limitations: Array<string>;
+};
+
+export type ResearchExtensionReference = {
+  readonly kind: "delivery" | "context";
+  readonly revision_id: string;
+  readonly revision: number;
+  readonly source_ref: string;
+  readonly source_version: string;
+  readonly product_revision: string | null;
+  readonly classification: "delivered" | "insulin_intent" | "patient_context";
 };
 
 export type RetrievalRequest = {
