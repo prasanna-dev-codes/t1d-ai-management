@@ -1,21 +1,34 @@
 """Exercise Archit's synthetic preprocessing on real committed canonical readings."""
 
+from concurrent.futures import ThreadPoolExecutor, TimeoutError
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal
-from uuid import uuid4
+from threading import Event
+from uuid import UUID, uuid4
 
 import pytest
+from alembic import command
+from alembic.config import Config
+from sqlalchemy import text
+from sqlalchemy.exc import DBAPIError
+from sqlalchemy.orm import Session
+from t1d_api.data.errors import DataError
 from t1d_api.data.schemas import CGMInput
+from t1d_api.data.service import audit as real_audit
+from t1d_api.db.models import ConsentRecord
+from t1d_api.db.session import Scope
 from t1d_api.metabolic_inputs import capture_metabolic_inputs
 from t1d_api.research_readiness import assess_readiness
+from t1d_api.synthetic_forecast import persistence
 from t1d_api.synthetic_forecast.canonical import canonical_forecast_features
-from t1d_api.synthetic_forecast.contracts import HORIZONS, ForecastRequest, Reading
+from t1d_api.synthetic_forecast.contracts import HORIZONS, ForecastPoint, ForecastRequest, Reading
 from t1d_api.synthetic_forecast.engine import Abstain, load_bundle, predict, snapshot
 from t1d_api.synthetic_forecast.input_manifest import (
     ForecastInputManifest,
     prepare_manifest,
     reproduce_forecast,
 )
+from t1d_api.synthetic_forecast.persistence import ForecastPersistence
 
 from .conftest import Case
 
@@ -26,12 +39,17 @@ pytestmark = pytest.mark.integration
     ("mode", "expected"),
     [
         ("complete", None),
+        ("consent-after", None),
+        ("consent-first", None),
+        ("source-first", None),
         ("irregular", "IRREGULAR_CGM_GRID"),
         ("insufficient", "INSUFFICIENT_CGM_HISTORY"),
         ("missing", "CGM_QUALITY_UNRESOLVED"),
     ],
 )
-def test_canonical_forecast_features(case: Case, mode: str, expected: str | None) -> None:
+def test_canonical_forecast_features(
+    case: Case, mode: str, expected: str | None, monkeypatch: pytest.MonkeyPatch
+) -> None:
     latest = datetime.now(UTC) - timedelta(seconds=10)
     rows: list[CGMInput] = []
     for index in range(1 if mode == "insufficient" else 0, 12):
@@ -131,3 +149,148 @@ def test_canonical_forecast_features(case: Case, mode: str, expected: str | None
         reproduce_forecast(tampered, tampered.digest())
     with pytest.raises(Abstain, match="UNVERIFIED_HISTORICAL_VISIBILITY"):
         prepare(ForecastRequest(input_cutoff=inputs.cutoff - timedelta(seconds=1)))
+
+    with pytest.raises(DataError, match="FORECAST_UNAVAILABLE"):
+        ForecastPersistence(case.database).capture(case.scope, case.principal, uuid4())
+    service = ForecastPersistence(case.database, enable_synthetic=True)
+
+    def fail_audit(
+        session: Session,
+        scope: Scope,
+        action: str,
+        resource: str,
+        resource_id: UUID | None,
+        correlation: UUID,
+    ) -> None:
+        session.execute(text("SELECT 1/0"))
+
+    with monkeypatch.context() as failing:
+        failing.setattr(persistence, "audit", fail_audit)
+        with pytest.raises(DBAPIError):
+            service.capture(case.scope, case.principal, uuid4())
+    with case.admin.connect() as connection:
+        assert connection.execute(text("SELECT count(*) FROM forecast_manifests")).scalar_one() == 0
+    identity, released = service.capture(case.scope, case.principal, uuid4())
+    for foreign in (
+        Scope(case.scope.actor_id, case.scope.study_id, case.foreign_patient),
+        Scope(case.scope.actor_id, case.foreign_study, case.scope.patient_id),
+    ):
+        with pytest.raises(DataError, match="RESOURCE_UNAVAILABLE"):
+            service.replay(foreign, case.principal, identity, uuid4())
+
+    assert service.replay(case.scope, case.principal, identity, uuid4()) == released
+    with case.admin.begin() as connection:
+        stored = connection.execute(
+            text("SELECT manifest, expires_at-captured_at AS lifetime FROM forecast_manifests")
+        ).one()
+        assert stored.lifetime == timedelta(hours=24)
+        assert {ref["source_version"] for ref in stored.manifest["sources"]} == {"1"}
+
+    audit_entered, allow_commit, writer_started = Event(), Event(), Event()
+
+    def pause_audit(
+        session: Session,
+        scope: Scope,
+        action: str,
+        resource: str,
+        resource_id: UUID | None,
+        correlation: UUID,
+    ) -> None:
+        real_audit(session, scope, action, resource, resource_id, correlation)
+        audit_entered.set()
+        assert allow_commit.wait(5)
+
+    def withdraw() -> None:
+        if mode.startswith("consent"):
+            with Session(case.admin) as session, session.begin():
+                writer_started.set()
+                session.add(
+                    ConsentRecord(
+                        study_id=case.scope.study_id,
+                        patient_id=case.scope.patient_id,
+                        version=2,
+                        status="revoked",
+                        effective_at=datetime.now(UTC),
+                        actor_id=case.scope.actor_id,
+                        synthetic=True,
+                    )
+                )
+            return
+        with case.admin.begin() as connection:
+            writer_started.set()
+            connection.execute(
+                text("UPDATE data_sources SET approved=false WHERE study_id=:study"),
+                {"study": case.scope.study_id},
+            )
+
+    denial = "RESOURCE_UNAVAILABLE" if mode.startswith("consent") else "FORECAST_SOURCE_UNAVAILABLE"
+    if mode.endswith("-first"):
+        original_reproduce = reproduce_forecast
+
+        def withdraw_during_reproduction(
+            manifest: ForecastInputManifest, digest: str
+        ) -> list[ForecastPoint]:
+            withdraw()
+            return original_reproduce(manifest, digest)
+
+        monkeypatch.setattr(persistence, "reproduce_forecast", withdraw_during_reproduction)
+        denied = uuid4()
+        with pytest.raises(DataError, match=denial):
+            service.replay(case.scope, case.principal, identity, denied)
+        with case.admin.connect() as connection:
+            assert (
+                connection.execute(
+                    text("SELECT count(*) FROM audit_events WHERE correlation_id=:id"),
+                    {"id": denied},
+                ).scalar_one()
+                == 0
+            )
+        return
+
+    monkeypatch.setattr(persistence, "audit", pause_audit)
+    with ThreadPoolExecutor(max_workers=2) as workers:
+        replay = workers.submit(service.replay, case.scope, case.principal, identity, uuid4())
+        try:
+            assert audit_entered.wait(5)
+            withdrawal = workers.submit(withdraw)
+            assert writer_started.wait(5)
+            with pytest.raises(TimeoutError):
+                withdrawal.result(timeout=0.2)
+        finally:
+            allow_commit.set()
+        assert replay.result(timeout=5) == released
+        withdrawal.result(timeout=5)
+    with pytest.raises(DataError, match=denial):
+        service.replay(case.scope, case.principal, identity, uuid4())
+
+
+@pytest.mark.parametrize("case", ["0006_food_references"], indirect=True)
+def test_forecast_upgrade_from_populated_0006(case: Case) -> None:
+    config = Config("alembic.ini")
+    command.upgrade(config, "head")
+    with case.admin.begin() as connection:
+        assert connection.execute(text("SELECT version_num FROM alembic_version")).scalar_one() == (
+            "0007_forecast_manifests"
+        )
+        assert connection.execute(text("SELECT count(*) FROM patients")).scalar_one() > 0
+        connection.execute(
+            text(
+                "INSERT INTO forecast_manifests "
+                "(id, study_id, patient_id, captured_at, expires_at, digest, manifest) "
+                "VALUES (:id, :study, :patient, now()-interval '25 hours', "
+                "now()-interval '1 hour', repeat('0', 64), '{}')"
+            ),
+            {"id": uuid4(), "study": case.scope.study_id, "patient": case.scope.patient_id},
+        )
+    with pytest.raises(RuntimeError, match="forecast manifests exist"):
+        command.downgrade(config, "0006_food_references")
+    with case.admin.begin() as connection:
+        assert (
+            connection.execute(
+                text("SELECT public.t1d_cleanup_expired_synthetic_forecasts()")
+            ).scalar_one()
+            == 1
+        )
+    command.downgrade(config, "0006_food_references")
+    with case.admin.connect() as connection:
+        assert connection.execute(text("SELECT count(*) FROM patients")).scalar_one() > 0

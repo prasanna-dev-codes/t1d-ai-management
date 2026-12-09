@@ -1,0 +1,225 @@
+"""Internal, explicitly enabled synthetic forecast capture and audited replay."""
+
+from datetime import timedelta
+from typing import Literal
+from uuid import UUID
+
+from sqlalchemy import select, text
+from sqlalchemy.orm import Session
+from t1d_memory.episodes import canonical_hash
+
+from t1d_api.auth import Principal
+from t1d_api.data.errors import DataError
+from t1d_api.data.service import audit
+from t1d_api.db.models import EventRevision
+from t1d_api.db.session import Database, Scope
+from t1d_api.memory_service import MemoryService, principal_check
+from t1d_api.memory_store import canonical_events
+from t1d_api.metabolic_inputs import MetabolicInputs, capture_metabolic_inputs
+from t1d_api.synthetic_forecast.contracts import (
+    ForecastContract,
+    ForecastPoint,
+    ForecastRequest,
+    Profile,
+)
+from t1d_api.synthetic_forecast.input_manifest import (
+    ForecastInputManifest,
+    prepare_manifest,
+    reproduce_forecast,
+)
+
+POLICY = "synthetic-forecast-retention-v1"
+
+
+class ForecastSource(ForecastContract):
+    kind: Literal["cgm"] = "cgm"
+    revision_id: UUID
+    study_id: UUID
+    patient_id: UUID
+    source_ref: str
+    source_version: str
+
+
+class StoredForecast(ForecastContract):
+    inputs: ForecastInputManifest
+    sources: tuple[ForecastSource, ...]
+
+    def digest(self) -> str:
+        return canonical_hash(self.model_dump(mode="json"))
+
+
+def _authorize(session: Session, scope: Scope, principal: Principal) -> None:
+    principal_check(scope, principal)
+    MemoryService.authorize_synthetic(session, scope)
+
+
+def _lock_sources(
+    session: Session, scope: Scope, inputs: ForecastInputManifest
+) -> tuple[ForecastSource, ...]:
+    ids = [reading.id for reading in inputs.readings]
+    if not session.execute(
+        text("SELECT public.t1d_lock_forecast_sources(:study,:patient,CAST(:ids AS uuid[]))"),
+        {"study": scope.study_id, "patient": scope.patient_id, "ids": ids},
+    ).scalar_one():
+        raise DataError(404, "FORECAST_SOURCE_UNAVAILABLE")
+    rows = session.scalars(
+        select(EventRevision)
+        .where(
+            EventRevision.study_id == scope.study_id,
+            EventRevision.patient_id == scope.patient_id,
+            EventRevision.kind == "cgm",
+            EventRevision.id.in_(ids),
+        )
+        .order_by(EventRevision.id)
+    )
+    return tuple(
+        ForecastSource(
+            revision_id=row.id,
+            study_id=row.study_id,
+            patient_id=row.patient_id,
+            source_ref=row.source_ref,
+            source_version=row.source_version,
+        )
+        for row in rows
+    )
+
+
+def _finish_release(
+    session: Session,
+    scope: Scope,
+    principal: Principal,
+    inputs: ForecastInputManifest,
+    action: str,
+    correlation: UUID,
+) -> None:
+    audit(session, scope, action, "forecast", inputs.id, correlation)
+    session.flush()
+    principal_check(scope, principal)
+    if not session.execute(
+        text("SELECT clock_timestamp() < :expiry"), {"expiry": inputs.expires_at}
+    ).scalar_one():
+        raise DataError(404, "FORECAST_MANIFEST_UNAVAILABLE")
+
+
+def _load(session: Session, scope: Scope, identity: UUID) -> StoredForecast:
+    row = (
+        session.execute(
+            text(
+                "SELECT captured_at,expires_at,digest,manifest FROM forecast_manifests "
+                "WHERE id=:id AND study_id=:study AND patient_id=:patient "
+                "AND expires_at>clock_timestamp()"
+            ),
+            {"id": identity, "study": scope.study_id, "patient": scope.patient_id},
+        )
+        .mappings()
+        .one_or_none()
+    )
+    if row is None:
+        raise DataError(404, "FORECAST_MANIFEST_UNAVAILABLE")
+    stored = StoredForecast.model_validate(row["manifest"])
+    inputs = stored.inputs
+    if (
+        stored.digest() != row["digest"]
+        or (inputs.id, inputs.study_id, inputs.patient_id)
+        != (identity, scope.study_id, scope.patient_id)
+        or inputs.retention_policy_ref != POLICY
+        or inputs.cutoff != row["captured_at"]
+        or inputs.expires_at != row["expires_at"]
+    ):
+        raise DataError(503, "FORECAST_MANIFEST_INTEGRITY_FAILURE")
+    return stored
+
+
+class ForecastPersistence:
+    def __init__(self, database: Database, *, enable_synthetic: bool = False) -> None:
+        self.database = database
+        self.enabled = enable_synthetic
+
+    def _gate(self) -> None:
+        if not self.enabled:
+            raise DataError(404, "FORECAST_UNAVAILABLE")
+
+    def capture(
+        self,
+        scope: Scope,
+        principal: Principal,
+        correlation: UUID,
+        *,
+        profile: Profile = "persistence-v1",
+    ) -> tuple[UUID, list[ForecastPoint]]:
+        self._gate()
+        with self.database.sessions.begin() as session:
+            _authorize(session, scope, principal)
+        candidate = capture_metabolic_inputs(self.database, scope, kinds=("cgm",))
+        inputs = prepare_manifest(
+            scope,
+            candidate,
+            ForecastRequest(input_cutoff=candidate.cutoff, model_profile=profile),
+            retention_policy_ref=POLICY,
+            retention=timedelta(hours=24),
+            audit_reference=correlation,
+        )
+        points = reproduce_forecast(inputs, inputs.digest())
+        with self.database.sessions.begin() as session:
+            _authorize(session, scope, principal)
+            sources = _lock_sources(session, scope, inputs)
+            if (
+                session.scalar(
+                    select(EventRevision.id)
+                    .where(
+                        EventRevision.supersedes_id.in_([source.revision_id for source in sources])
+                    )
+                    .limit(1)
+                )
+                is not None
+            ):
+                raise DataError(409, "FORECAST_CAPTURE_CHANGED")
+            events = canonical_events(
+                session, scope, candidate.cutoff, include_quarantined=True, kinds=("cgm",)
+            )
+            if (
+                MetabolicInputs(candidate.cutoff, tuple(events)).digest()
+                != inputs.canonical_inputs_sha256
+            ):
+                raise DataError(409, "FORECAST_CAPTURE_CHANGED")
+            if not session.execute(
+                text("SELECT clock_timestamp() < :expiry"), {"expiry": inputs.expires_at}
+            ).scalar_one():
+                raise DataError(404, "FORECAST_MANIFEST_UNAVAILABLE")
+            stored = StoredForecast(inputs=inputs, sources=sources)
+            session.execute(
+                text(
+                    "INSERT INTO forecast_manifests "
+                    "(id,study_id,patient_id,captured_at,expires_at,digest,manifest) VALUES "
+                    "(:id,:study,:patient,:cutoff,:expiry,:digest,CAST(:manifest AS jsonb))"
+                ),
+                {
+                    "id": inputs.id,
+                    "study": scope.study_id,
+                    "patient": scope.patient_id,
+                    "cutoff": inputs.cutoff,
+                    "expiry": inputs.expires_at,
+                    "digest": stored.digest(),
+                    "manifest": stored.model_dump_json(),
+                },
+            )
+            _finish_release(session, scope, principal, inputs, "forecast_capture", correlation)
+        return inputs.id, points
+
+    def replay(
+        self, scope: Scope, principal: Principal, identity: UUID, correlation: UUID
+    ) -> list[ForecastPoint]:
+        self._gate()
+        with self.database.sessions.begin() as session:
+            _authorize(session, scope, principal)
+            stored = _load(session, scope, identity)
+        points = reproduce_forecast(stored.inputs, stored.inputs.digest())
+        with self.database.sessions.begin() as session:
+            _authorize(session, scope, principal)
+            sources = _lock_sources(session, scope, stored.inputs)
+            if _load(session, scope, identity) != stored or sources != stored.sources:
+                raise DataError(503, "FORECAST_MANIFEST_INTEGRITY_FAILURE")
+            _finish_release(
+                session, scope, principal, stored.inputs, "forecast_replay", correlation
+            )
+        return points

@@ -79,6 +79,7 @@ class Database:
                     "0004_memory_snapshots",
                     "0005_patient_extensions",
                     "0006_food_references",
+                    "0007_forecast_manifests",
                 }
             ):
                 raise DataError(503, "DATABASE_CONFIGURATION")

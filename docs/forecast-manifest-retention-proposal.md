@@ -56,3 +56,15 @@ consent and source approvals independently of its frozen membership. Coordinate
 source-withdrawal lock ordering, retention, storage migration allocation and
 any public API with Archit before wiring this path. Test both orderings of
 concurrent consent withdrawal, plus failure and rollback paths in PostgreSQL.
+
+## Coordination notice for Archit
+
+Prasanna owns `0007_forecast_manifests` after `0006_food_references`. Leave
+that revision identifier to the forecast workstream. Forecast uses exact CGM
+revision, source reference and source version, with study and patient on each
+protected reference. Preserve existing v1 and v2 memory payloads and digests.
+For shared withdrawal ordering, acquire existing patient authorization first,
+then lock relevant source rows in deterministic source-reference/version order.
+Source approval updates already acquire a conflicting row lock. Forecast uses
+this ordering. Memory parity, including typed extension sources, still needs
+coordinated review on Archit’s branch before integration.
