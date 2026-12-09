@@ -19,7 +19,7 @@ dev = [
 [tool.pytest.ini_options]
 testpaths = ["tests", "phases/phase-05-memory/tests", "phases/phase-06-forecasting/tests"]
 addopts = "-ra --strict-markers"
-pythonpath = ["apps/api/src", "services/vision/src", "phases/phase-05-memory/src", "phases/phase-06-forecasting/src", "phases/phase-07-personalization", "phases/phase-08-safety"]
+pythonpath = ["apps/api/src", "services/vision/src", "phases/phase-05-memory/src", "phases/phase-06-forecasting/src", "phases/phase-07-personalization", "phases/phase-08-safety", "phases/research_qualification/memory"]
 markers = ["integration: isolated PostgreSQL integration tests", "ml: optional model architecture/training/export engineering tests, no food accuracy claim"]
 
 [tool.ruff]
