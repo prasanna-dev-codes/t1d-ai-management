@@ -58,11 +58,11 @@ def delegate(case: Case) -> tuple[Scope, Principal]:
     return scope, principal
 
 
-def seed_windows(case: Case) -> MetabolicInputs:
+def seed_windows(case: Case, *, latest_age_seconds: int = 600) -> MetabolicInputs:
     now = datetime.now(UTC)
     readings = []
     for index in range(36):
-        when = now - timedelta(minutes=5 * (37 - index))
+        when = now - timedelta(minutes=5 * (35 - index), seconds=latest_age_seconds)
         readings.append(
             CGMInput.model_validate(
                 {

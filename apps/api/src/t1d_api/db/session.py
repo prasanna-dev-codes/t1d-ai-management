@@ -82,6 +82,7 @@ class Database:
                     "0007_forecast_manifests",
                     "0008_scoped_source_locks",
                     "0009_personalization_journal",
+                    "0010_synthetic_forecast_receipts",
                 }
             ):
                 raise DataError(503, "DATABASE_CONFIGURATION")

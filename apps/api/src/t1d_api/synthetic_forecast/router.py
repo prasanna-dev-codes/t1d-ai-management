@@ -23,6 +23,11 @@ from t1d_api.synthetic_forecast.persistence import (
     ForecastEvidenceExport,
     ForecastPersistence,
 )
+from t1d_api.synthetic_forecast.receipts import (
+    ForecastReceipt,
+    ReceiptAcknowledgment,
+    acknowledge_receipt,
+)
 
 router = APIRouter(
     prefix="/api/v1/patients/{patient_id}/synthetic-forecasts",
@@ -130,3 +135,57 @@ def export_evidence(
         )
     except (OSError, ValueError, SQLAlchemyError):
         raise DataError(503, "FORECAST_UNAVAILABLE") from None
+
+
+class SyntheticForecastPair(ForecastContract):
+    baseline_manifest: UUID
+    candidate_manifest: UUID
+
+
+@router.post("/paired", response_model=SyntheticForecastPair)
+def capture_pair(
+    request: Request,
+    patient_id: UUID,
+    study: Study,
+    principal: PrincipalDep,
+    body: SyntheticForecastCapture,
+) -> SyntheticForecastPair:
+    service: ForecastPersistence = request.app.state.synthetic_forecasts
+    try:
+        baseline, candidate = service.capture_pair(
+            Scope(principal.subject_id, study, patient_id),
+            principal,
+            request.state.correlation_id,
+            body.profile,
+        )
+    except Abstain as failure:
+        reason = str(failure)
+        if reason in INPUT_ABSTENTIONS:
+            raise DataError(422, reason) from None
+        raise DataError(503, "FORECAST_UNAVAILABLE") from None
+    except (OSError, ValueError, SQLAlchemyError):
+        raise DataError(503, "FORECAST_UNAVAILABLE") from None
+    return SyntheticForecastPair(baseline_manifest=baseline, candidate_manifest=candidate)
+
+
+@router.post("/{manifest_id}/receipt", response_model=ForecastReceipt, status_code=201)
+def record_receipt(
+    request: Request,
+    patient_id: UUID,
+    study: Study,
+    principal: PrincipalDep,
+    manifest_id: UUID,
+    body: ReceiptAcknowledgment,
+) -> ForecastReceipt:
+    service: ForecastPersistence = request.app.state.synthetic_forecasts
+    try:
+        return acknowledge_receipt(
+            service.database,
+            Scope(principal.subject_id, study, patient_id),
+            principal,
+            manifest_id,
+            body,
+            request.state.correlation_id,
+        )
+    except (OSError, ValueError, SQLAlchemyError):
+        raise DataError(503, "FORECAST_RECEIPT_UNAVAILABLE") from None

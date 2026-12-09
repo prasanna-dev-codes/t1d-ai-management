@@ -238,12 +238,50 @@ class ResearchExtensionReference(Input):
     classification: Literal["delivered", "insulin_intent", "patient_context"]
 
 
+class CanonicalFeatureEvidence(Input):
+    feature: str
+    revision_id: UUID | None = None
+    source_ref: str | None = None
+    source_version: str | None = None
+    event_at: ExplicitTime | None = None
+    end_at: ExplicitTime | None = None
+    source_recorded_at: ExplicitTime | None = None
+    ledger_recorded_at: ExplicitTime | None = None
+    available_at: ExplicitTime | None = None
+    original_unit: str | None = None
+    normalized_unit: str | None = None
+    value: str | None = None
+    quality: Literal["accepted", "warning", "quarantined"] | None = None
+    status: Literal[
+        "eligible", "missing", "unavailable", "quarantined", "unsupported", "not_applicable"
+    ]
+    reason: str | None = None
+    method: str | None = None
+    uncertainty: Literal["unqualified", "reported", "not_applicable"] = "unqualified"
+    dependencies: list[UUID] = Field(default_factory=list)
+    reviewer_id: UUID | None = None
+    approval_evidence: str | None = None
+
+
+class CanonicalEligibility(Input):
+    version: Literal["canonical-research-eligibility-v1"] = "canonical-research-eligibility-v1"
+    capture_sha256: str
+    committed_view_at: ExplicitTime
+    items: list[CanonicalFeatureEvidence]
+
+
 class ResearchProtocolEvidence(Input):
     version: Literal["research-protocol-evidence-v1"] = "research-protocol-evidence-v1"
     protocol: Literal["active_insulin", "meal_simulation", "correction_simulation", "combined"]
     status: Literal["unavailable"] = "unavailable"
     uncertainty: Literal["unqualified"] = "unqualified"
     setting_evidence: Literal["unbound"] = "unbound"
+    setting_limitation: Literal["approved_protocol_setting_requirements_unavailable"] = (
+        "approved_protocol_setting_requirements_unavailable"
+    )
+    feature_evidence_sha256: str | None = Field(
+        default=None, json_schema_extra={"x-omittable": True}
+    )
     nutrient_evidence: Literal["historical-confirmation-provenance"] = (
         "historical-confirmation-provenance"
     )
@@ -277,6 +315,9 @@ class ResearchEvidenceReport(Input):
     protocol_unavailable: dict[str, list[str]]
     protocol_evidence: list[ResearchProtocolEvidence] = Field(
         default_factory=list, json_schema_extra={"x-omittable": True}
+    )
+    feature_eligibility: CanonicalEligibility | None = Field(
+        default=None, json_schema_extra={"x-omittable": True}
     )
     personalization_readiness: Literal["criteria_pending"] = "criteria_pending"
     limitations: list[str]
@@ -349,3 +390,8 @@ class SettingResolution(Input):
     revision_id: UUID | None = None
     value: Nonnegative | None = None
     unit: Opaque | None = None
+    effective_from: ExplicitTime | None = Field(default=None, exclude_if=lambda v: v is None)
+    effective_until: ExplicitTime | None = Field(default=None, exclude_if=lambda v: v is None)
+    reviewer_id: UUID | None = Field(default=None, exclude_if=lambda v: v is None)
+    approval_evidence: Opaque | None = Field(default=None, exclude_if=lambda v: v is None)
+    ledger_recorded_at: ExplicitTime | None = Field(default=None, exclude_if=lambda v: v is None)

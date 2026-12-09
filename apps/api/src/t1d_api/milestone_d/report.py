@@ -3,10 +3,13 @@
 from datetime import timedelta
 from uuid import UUID, uuid4
 
+from t1d_memory.episodes import canonical_hash
+
 from t1d_api.auth import Principal
 from t1d_api.context_capture import capture_contextual_inputs
 from t1d_api.data.service import audit
 from t1d_api.db.session import Database, Scope
+from t1d_api.feature_eligibility import assess_features
 from t1d_api.memory_extension_store import verify_extensions
 from t1d_api.memory_release import lock_memory_evidence
 from t1d_api.memory_service import MemoryService, principal_check
@@ -45,7 +48,9 @@ def evidence_report(
     readiness = assess_readiness(capture.canonical)
     measurements = next((rows for identity, rows in capture.weighing if identity == selected), ())
     delivery = [entry.reference for entry in capture.actual_delivery]
-    capture_digest = capture.canonical.digest()
+    features = assess_features(capture)
+    capture_digest = features.capture_sha256
+    feature_digest = canonical_hash(features.model_dump(mode="json"))
     result = ResearchEvidenceReport(
         id=uuid4(),
         from_time=capture.window_start,
@@ -73,6 +78,7 @@ def evidence_report(
                 protocol=entry.protocol,
                 capture_sha256=capture_digest,
                 audit_correlation_id=correlation,
+                feature_evidence_sha256=feature_digest,
                 meal_revision=entry.meal_revision,
                 food_revisions=sorted({row.food_revision for row in measurements})
                 if entry.meal_revision
@@ -89,6 +95,7 @@ def evidence_report(
             )
             for entry in protocols
         ],
+        feature_eligibility=features,
         personalization_readiness=readiness.state,
         limitations=sorted({*capture.limitations, *readiness.limitations}),
     )

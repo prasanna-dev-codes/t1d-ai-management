@@ -4,6 +4,7 @@ from datetime import datetime
 from typing import Literal
 from uuid import UUID, uuid4
 
+from pydantic import Field
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
@@ -13,17 +14,33 @@ from t1d_api.data.service import audit
 from t1d_api.db.session import Database, Scope, authorize
 from t1d_api.memory_release import lock_memory_evidence
 from t1d_api.memory_service import MemoryService, principal_check
-from t1d_api.memory_snapshots import verify_sources
+from t1d_api.memory_snapshots import committed_cutoff, verify_sources
 from t1d_api.personalization_lifecycle import State
 from t1d_api.synthetic_forecast.contracts import ForecastContract, Profile
 from t1d_api.synthetic_forecast.input_manifest import reproduce_forecast
+from t1d_api.synthetic_forecast.outcomes import (
+    OutcomeEvaluation,
+    OutcomeEvaluationRequest,
+    evaluate_pair,
+    verify_evaluation,
+)
 from t1d_api.synthetic_forecast.persistence import (
     ForecastSource,
     StoredForecast,
     load_forecast_manifest,
 )
+from t1d_api.synthetic_forecast.receipts import read_receipt
 
-Action = Literal["evaluate", "approve", "reject", "activate", "monitor", "rollback", "retire"]
+Action = Literal[
+    "evaluate",
+    "approve",
+    "reject",
+    "activate",
+    "activate_outcomes",
+    "monitor",
+    "rollback",
+    "retire",
+]
 
 
 class EvidenceWindow(ForecastContract):
@@ -75,6 +92,16 @@ class CandidateState(ForecastContract):
         "held-out-synthetic-reproduction-v1"
     )
     evaluation: EvidenceWindow | None = None
+    outcome_evaluation: OutcomeEvaluation | None = Field(
+        default=None,
+        exclude_if=lambda value: value is None,
+        json_schema_extra={"x-omittable": True},
+    )
+    outcome_report_sha256: str | None = Field(
+        default=None,
+        exclude_if=lambda value: value is None,
+        json_schema_extra={"x-omittable": True},
+    )
     readiness: Literal["independent_clinical_qualification_unavailable"] = (
         "independent_clinical_qualification_unavailable"
     )
@@ -120,8 +147,15 @@ def _scope(session: Session, scope: Scope, principal: Principal, *, write: bool)
         authorize(session, scope, True)
 
 
-def _verify(session: Session, scope: Scope, windows: tuple[EvidenceWindow, ...]) -> None:
-    ids = sorted({identity for window in windows for identity in window.source_revisions})
+def _verify(
+    session: Session,
+    scope: Scope,
+    windows: tuple[EvidenceWindow, ...],
+    outcome_ids: tuple[UUID, ...] = (),
+) -> None:
+    ids = sorted(
+        {*outcome_ids, *(identity for window in windows for identity in window.source_revisions)}
+    )
     lock_memory_evidence(session, scope, ids, fresh=False)
     verify_sources(session, scope, ids, fresh=False)
     source_rows = session.execute(
@@ -228,6 +262,59 @@ def _windows(state: CandidateState) -> tuple[EvidenceWindow, ...]:
     return (state.baseline, state.candidate, *evaluation, *state.monitors)
 
 
+def _outcome_ids(state: CandidateState) -> tuple[UUID, ...]:
+    report = state.outcome_evaluation
+    if report is None:
+        return ()
+    return tuple(slot.outcome.revision_id for slot in report.slots if slot.outcome is not None)
+
+
+def _verify_state(session: Session, scope: Scope, state: CandidateState) -> None:
+    _verify(session, scope, _windows(state), _outcome_ids(state))
+    report = state.outcome_evaluation
+    if report is None:
+        if state.outcome_report_sha256 is not None:
+            raise DataError(409, "OUTCOME_EVALUATION_UNAVAILABLE")
+        return
+    if (
+        state.outcome_report_sha256 is None
+        or report.evaluator != state.evaluator
+        or (report.baseline_manifest, report.baseline_manifest_sha256)
+        != (state.baseline.manifest_id, state.baseline.manifest_sha256)
+        or (report.candidate_manifest, report.candidate_manifest_sha256)
+        != (state.candidate.manifest_id, state.candidate.manifest_sha256)
+        or not session.execute(
+            text(
+                "SELECT EXISTS (SELECT 1 FROM audit_events WHERE study_id=:study "
+                "AND patient_id=:patient AND actor_ref=:actor AND resource_id=:id "
+                "AND action='personalization_revision' AND outcome='recorded' "
+                "AND correlation_id=:audit)"
+            ),
+            {
+                "study": scope.study_id,
+                "patient": scope.patient_id,
+                "actor": str(report.evaluator),
+                "id": state.identity,
+                "audit": report.audit_correlation_id,
+            },
+        ).scalar_one()
+    ):
+        raise DataError(409, "OUTCOME_EVALUATION_UNAVAILABLE")
+    verify_evaluation(session, scope, state.identity, report, state.outcome_report_sha256)
+
+
+def _lock_candidate(session: Session, scope: Scope, identity: UUID) -> None:
+    session.execute(
+        text("SELECT pg_advisory_xact_lock(hashtextextended(:key,0))"),
+        {"key": f"personalization:{scope.study_id}:{scope.patient_id}:{identity}"},
+    )
+
+
+def _require_revision(current: CandidateRevision, expected: int) -> None:
+    if current.revision != expected or current.revision >= 64:
+        raise DataError(409, "PERSONALIZATION_REVISION_CONFLICT")
+
+
 class PersonalizationJournal:
     def __init__(self, database: Database) -> None:
         self.database = database
@@ -267,7 +354,7 @@ class PersonalizationJournal:
         with self.database.sessions.begin() as session:
             _scope(session, scope, principal, write=False)
             revisions = _history(session, scope, identity)
-            _verify(session, scope, _windows(revisions[-1].candidate))
+            _verify_state(session, scope, revisions[-1].candidate)
             audit(session, scope, "personalization_history", "candidate", identity, correlation)
             return revisions
 
@@ -281,17 +368,62 @@ class PersonalizationJournal:
     ) -> CandidateRevision:
         with self.database.sessions.begin() as session:
             _scope(session, scope, principal, write=True)
-            session.execute(
-                text("SELECT pg_advisory_xact_lock(hashtextextended(:key,0))"),
-                {"key": f"personalization:{scope.study_id}:{scope.patient_id}:{identity}"},
-            )
+            _lock_candidate(session, scope, identity)
             current = _history(session, scope, identity)[-1]
-            if current.revision != body.expected_revision or current.revision >= 64:
-                raise DataError(409, "PERSONALIZATION_REVISION_CONFLICT")
+            _require_revision(current, body.expected_revision)
             state = self._transition(session, scope, current.candidate, body)
-            _verify(session, scope, _windows(state))
+            _verify_state(session, scope, state)
             principal_check(scope, principal)
-            return _append(session, scope, state, current.revision + 1, correlation)
+            result = _append(session, scope, state, current.revision + 1, correlation)
+            if state.outcome_evaluation is not None:
+                session.flush()
+                principal_check(scope, principal)
+                if not session.execute(
+                    text("SELECT clock_timestamp() < :expiry"),
+                    {"expiry": state.outcome_evaluation.expires_at},
+                ).scalar_one():
+                    raise DataError(409, "OUTCOME_EVALUATION_UNAVAILABLE")
+            return result
+
+    def evaluate_outcomes(
+        self,
+        scope: Scope,
+        principal: Principal,
+        identity: UUID,
+        body: OutcomeEvaluationRequest,
+        correlation: UUID,
+    ) -> CandidateRevision:
+        with self.database.sessions.begin() as session:
+            session.connection(execution_options={"isolation_level": "REPEATABLE READ"})
+            cutoff = committed_cutoff(session)
+            _scope(session, scope, principal, write=True)
+            _lock_candidate(session, scope, identity)
+            current = _history(session, scope, identity)[-1]
+            _require_revision(current, body.expected_revision)
+            state = current.candidate
+            if state.state != "registered":
+                raise DataError(409, "PERSONALIZATION_TRANSITION_UNAVAILABLE")
+            baseline = load_forecast_manifest(session, scope, state.baseline.manifest_id)
+            candidate = load_forecast_manifest(session, scope, state.candidate.manifest_id)
+            if (_window(baseline), _window(candidate)) != (state.baseline, state.candidate):
+                raise DataError(409, "PERSONALIZATION_EVIDENCE_MISMATCH")
+            report = evaluate_pair(
+                session, scope, identity, baseline, candidate, body, correlation, cutoff
+            )
+            updated = state.model_copy(
+                update={
+                    "state": "evaluated",
+                    "evaluator": scope.actor_id,
+                    "outcome_evaluation": report,
+                    "outcome_report_sha256": report.digest(),
+                }
+            )
+            _verify(session, scope, _windows(updated), _outcome_ids(updated))
+            principal_check(scope, principal)
+            result = _append(session, scope, updated, current.revision + 1, correlation)
+            session.flush()
+            _verify_state(session, scope, updated)
+            return result
 
     @staticmethod
     def _transition(
@@ -324,14 +456,36 @@ class PersonalizationJournal:
                 else {"monitors": (*state.monitors, window)}
             )
         elif action in {"approve", "reject"} and state.state == "evaluated":
-            if scope.actor_id in {state.submitter, state.evaluator}:
+            report = state.outcome_evaluation
+            if report and action == "approve" and report.status != "criteria_satisfied":
+                raise DataError(409, "OUTCOME_EVALUATION_CRITERIA_NOT_SATISFIED")
+            custodian = (
+                read_receipt(session, scope, report.baseline_receipt).custodian_id
+                if report
+                else None
+            )
+            if scope.actor_id in {state.submitter, state.evaluator, custodian}:
                 raise DataError(403, "PERSONALIZATION_INDEPENDENT_REVIEW_REQUIRED")
             updates = {
                 "state": "approved" if action == "approve" else "rejected",
                 "reviewer": scope.actor_id,
             }
         elif (
-            action == "activate" and state.state == "approved" and scope.actor_id == state.reviewer
+            action in {"activate", "activate_outcomes"}
+            and state.state == "approved"
+            and scope.actor_id == state.reviewer
+            and (
+                (
+                    action == "activate"
+                    and state.evaluation is not None
+                    and state.outcome_evaluation is None
+                )
+                or (
+                    action == "activate_outcomes"
+                    and state.outcome_evaluation is not None
+                    and state.outcome_evaluation.status == "criteria_satisfied"
+                )
+            )
         ):
             updates = {"state": "active"}
         elif action == "rollback" and state.state == "active" and scope.actor_id == state.reviewer:

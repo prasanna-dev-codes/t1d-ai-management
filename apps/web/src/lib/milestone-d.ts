@@ -1,4 +1,4 @@
-import type { CandidateRegistration, CandidateRevision, CGMReceipt, ImportCommit, ImportInput, ImportPreview, MealCalculation, MealReceipt,
+import type { CandidateRegistration, CandidateRevision, CGMReceipt, ForecastEvidenceExport, ImportCommit, ImportInput, ImportPreview, MealCalculation, MealReceipt,
   MeasuredMeal, PortionReviewResult, ResearchEvidenceReport, RevisionPage, StoredRevision, SyntheticForecastResponse } from "@t1d/shared-contracts";
 import { apiBaseUrl } from "./api";
 import { validScope, type VisionScope } from "./vision";
@@ -39,15 +39,40 @@ export function milestoneD(scope: VisionScope, bearer: string, signal: AbortSign
     if (result.version !== "synthetic-forecast-v1" || result.scope !== "disposable-synthetic-research" ||
         !Array.isArray(result.points) || !/^[a-f0-9]{64}$/.test(result.artifact_sha256) ||
         !["forecast", "abstained"].includes(result.status) ||
+        result.operation !== (manifestId ? "replay" : "capture") ||
         (manifestId !== undefined && result.manifest_id !== manifestId) ||
-        result.points.some(point => !Number.isFinite(point.glucose_mg_dl) ||
-          !Number.isFinite(point.lower_mg_dl) || !Number.isFinite(point.upper_mg_dl))) {
+        (result.status === "abstained" && (result.points.length !== 0 ||
+          result.manifest_id !== null || typeof result.reason !== "string" || !result.reason)) ||
+        (result.status === "forecast" && (result.reason !== null ||
+          !result.manifest_id || !validScope({study: result.manifest_id, patient: result.manifest_id}) ||
+          result.points.length !== 4 ||
+          result.points.some((point, i) => !point || point.horizon_minutes !== [30, 60, 90, 120][i] ||
+            !Number.isFinite(point.glucose_mg_dl) || !Number.isFinite(point.lower_mg_dl) ||
+            !Number.isFinite(point.upper_mg_dl) || point.lower_mg_dl <= 0 ||
+            point.lower_mg_dl > point.glucose_mg_dl || point.glucose_mg_dl > point.upper_mg_dl)))) {
       throw new Error("Invalid synthetic forecast response.");
     }
     return result;
   }
   return {
     forecast,
+    exportForecast: async (manifest: string) => {
+      if (!validScope({ study: manifest, patient: manifest })) throw new Error("Invalid forecast manifest reference.");
+      const evidence = await request<ForecastEvidenceExport>(
+        `/api/v1/patients/${scope.patient}/synthetic-forecasts/${manifest}/evidence`,
+        undefined, undefined, true,
+      );
+      if (evidence.version !== "synthetic-forecast-evidence-export-v1" ||
+          evidence.forecast?.inputs?.id !== manifest ||
+          evidence.forecast.inputs.study_id !== scope.study ||
+          evidence.forecast.inputs.patient_id !== scope.patient ||
+          evidence.committed_visibility !== "verified-fresh-capture" ||
+          evidence.artifact_reproduced !== true ||
+          !/^[a-f0-9]{64}$/.test(evidence.stored_manifest_sha256)) {
+        throw new Error("Invalid synthetic export response.");
+      }
+      return evidence.stored_manifest_sha256;
+    },
     registerCandidate: (body: CandidateRegistration) =>
       request<CandidateRevision>(`/api/v2/patients/${scope.patient}/synthetic-personalization`, body),
     candidateHistory: async (id: string) => {

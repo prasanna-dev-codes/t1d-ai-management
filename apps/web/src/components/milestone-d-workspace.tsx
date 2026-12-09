@@ -50,6 +50,7 @@ export function MilestoneDWorkspace({ enableMealVision = false, enableMealMemory
   const [candidateHistory, setCandidateHistory] = useState<CandidateRevision[]>([]);
   const [forecastProfile, setForecastProfile] = useState("persistence-v1");
   const [forecast, setForecast] = useState<SyntheticForecastResponse>();
+  const [exportDigest, setExportDigest] = useState<string>();
   const [memory, setMemory] = useState<SnapshotRetrievalResult>();
   const [error, setError] = useState("");
   const [status, setStatus] = useState("");
@@ -59,7 +60,7 @@ export function MilestoneDWorkspace({ enableMealVision = false, enableMealMemory
   function reset() {
     operation.current?.abort();
     access.current = null;
-    setVisionSession(undefined); setMemory(undefined); setForecast(undefined); setEvidenceReport(undefined); setCandidateHistory([]);
+    setVisionSession(undefined); setMemory(undefined); setForecast(undefined); setExportDigest(undefined); setEvidenceReport(undefined); setCandidateHistory([]);
     setCatalogue(emptyCatalogues); setHistory(undefined); setImports([]); setImportPreview(undefined);
     setMeal(undefined); setRecentMeal(undefined); setLines([emptyLine()]); setSearch(""); setSelected([]);
     setStatus(""); setError(""); setBusy(false);
@@ -92,7 +93,7 @@ export function MilestoneDWorkspace({ enableMealVision = false, enableMealMemory
       await task(session, active.signal);
     } catch (failure) {
       if (!active.signal.aborted) {
-        setVisionSession(undefined); setMemory(undefined); setForecast(undefined); setEvidenceReport(undefined); setCandidateHistory([]);
+        setVisionSession(undefined); setMemory(undefined); setForecast(undefined); setExportDigest(undefined); setEvidenceReport(undefined); setCandidateHistory([]);
         setCatalogue(emptyCatalogues); setHistory(undefined); setImports([]);
         setImportPreview(undefined); setMeal(undefined); setRecentMeal(undefined);
         setError(failure instanceof Error && [
@@ -245,8 +246,12 @@ export function MilestoneDWorkspace({ enableMealVision = false, enableMealMemory
         {candidateHistory.length > 0 && <ol className="space-y-2">{candidateHistory.map(entry => <li key={entry.revision}>
           <p className="break-all">Candidate {entry.candidate.identity} · revision {entry.revision} · {entry.candidate.state}</p>
           <p>Baseline {entry.candidate.baseline.profile} · candidate profile {entry.candidate.candidate.profile}</p>
-          <p>Evaluation: {entry.candidate.evaluation?.manifest_id ?? "independent evidence pending"}</p>
-          <p>Clinical qualification and observed outcome metrics are unavailable.</p>
+          <p>Evaluation: {entry.candidate.outcome_evaluation?.status.replaceAll("_", " ")
+            ?? entry.candidate.evaluation?.manifest_id ?? "independent evidence pending"}</p>
+          {entry.candidate.outcome_evaluation
+            ? <p>Independent receipts bound · outcomes matched: {entry.candidate.outcome_evaluation.matched}</p>
+            : <p>Independent receipt and observed outcome evaluation unavailable in this revision.</p>}
+          <p>Numerical clinical results and clinical qualification are unavailable.</p>
           <p>Review: {entry.candidate.reviewer ?? "pending"} · monitoring records: {entry.candidate.monitors.length}</p>
           {entry.candidate.rollback_reason && <p>Rollback: {entry.candidate.rollback_reason}</p>}
         </li>)}</ol>}
@@ -294,7 +299,7 @@ export function MilestoneDWorkspace({ enableMealVision = false, enableMealMemory
           <option value="ridge-v1">Synthetic ridge fixture</option>
         </select></label>
         <button type="button" className={button} onClick={() => {
-          setForecast(undefined);
+          setForecast(undefined); setExportDigest(undefined);
           void run(async (session, signal) => {
             const result = await milestoneD(session, session.bearer, signal).forecast(undefined, forecastProfile);
             if (!signal.aborted) setForecast(result);
@@ -313,12 +318,22 @@ export function MilestoneDWorkspace({ enableMealVision = false, enableMealMemory
           <button type="button" className={button} onClick={() => {
             const identity = forecast.manifest_id;
             if (!identity) return;
-            setForecast(undefined);
+            setForecast(undefined); setExportDigest(undefined);
             void run(async (session, signal) => {
               const result = await milestoneD(session, session.bearer, signal).forecast(identity);
               if (!signal.aborted) setForecast(result);
             });
           }}>Replay synthetic forecast</button>
+          <button type="button" className={button} onClick={() => {
+            const identity = forecast.manifest_id;
+            if (!identity) return;
+            setExportDigest(undefined);
+            void run(async (session, signal) => {
+              const digest = await milestoneD(session, session.bearer, signal).exportForecast(identity);
+              if (!signal.aborted) setExportDigest(digest);
+            });
+          }}>Export synthetic forecast evidence</button>
+          {exportDigest && <p className="break-all">Evidence exported · artifact reproduction verified · {exportDigest}</p>}
         </div>}
       </section>}
       <section className="space-y-3">

@@ -128,6 +128,20 @@ def test_context_capture_pins_typed_actual_intent_and_weighing(case: Case) -> No
         assert combined["capture_sha256"] == body["canonical_sha256"]
         assert by_protocol["correction_simulation"]["meal_revision"] is None
         assert by_protocol["active_insulin"]["cgm_revisions"] == []
+        eligibility = body["feature_eligibility"]
+        assert eligibility["capture_sha256"] == body["canonical_sha256"]
+        factors = {entry["feature"]: entry for entry in eligibility["items"]}
+        assert factors["delivered.reported_actual"]["status"] == "missing"
+        assert factors["delivered.reported_actual"]["value"] is None
+        assert factors["delivered.reported_actual"]["revision_id"] == reported["id"]
+        assert factors["insulin_intent.planned"]["revision_id"] == planned["id"]
+        assert factors["context.sleep"]["reason"] == "PARTIAL_INTERVAL"
+        assert factors["context.sleep"]["ledger_recorded_at"] is not None
+        assert factors["context.sleep"]["available_at"] is None
+        assert factors["meal.estimated_portion"]["status"] == "unsupported"
+        assert factors["meal.measured_portion.0"]["dependencies"] == [food["id"], reference["id"]]
+        assert factors["meal.carbohydrate_g"]["normalized_unit"] == "g"
+        assert factors["meal.carbohydrate_g"]["method"]
         with case.admin.connect() as connection:
             recorded = connection.execute(
                 text(

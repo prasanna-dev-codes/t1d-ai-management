@@ -39,6 +39,7 @@ class ExtensionEvidence:
     reference: ExtensionReference
     quality: Literal["accepted", "warning"]
     payload: DeliveryInput | ContextInput
+    ledger_recorded_at: datetime | None = None
 
 
 def resolve_extension(
@@ -90,6 +91,7 @@ def resolve_extension(
         reference,
         quality,
         payload,
+        row.recorded_at,
     )
 
 

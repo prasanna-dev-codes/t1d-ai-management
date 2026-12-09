@@ -9,6 +9,7 @@ import threading
 import time
 from pathlib import Path
 from urllib.request import urlopen
+from uuid import uuid4
 
 import pytest
 import uvicorn
@@ -20,11 +21,14 @@ from t1d_api.app import create_app
 from t1d_api.auth import Principal, get_authenticator
 from t1d_api.config import Settings
 from t1d_api.db.models import ConsentRecord
+from t1d_api.synthetic_forecast.persistence import StoredForecast
+from t1d_api.synthetic_forecast.receipts import ForecastReceipt
 from t1d_vision.candidate import CandidateRuntime
 
 from .conftest import Case
 from .test_memory import seed
 from .test_milestone_d import CSV, seed_catalogue
+from .test_personalization_journal import delegate
 
 
 @pytest.mark.integration
@@ -55,11 +59,19 @@ def test_milestone_d_browser(case: Case, tmp_path: Path) -> None:
         enable_synthetic_personalization=True,
     )
 
+    custodian, custody_principal = delegate(case)
+    evaluator, evaluator_principal = delegate(case)
+    reviewer, reviewer_principal = delegate(case)
+    principals = {
+        "Bearer milestone-d-test": case.principal,
+        "Bearer milestone-d-custody": custody_principal,
+        "Bearer milestone-d-evaluator": evaluator_principal,
+        "Bearer milestone-d-reviewer": reviewer_principal,
+    }
+
     class Auth:
         async def authenticate(self, request: Request) -> Principal | None:
-            if request.headers.get("authorization") == "Bearer milestone-d-test":
-                return case.principal
-            return None
+            return principals.get(request.headers.get("authorization", ""))
 
     app.dependency_overrides[get_authenticator] = Auth
     with TestClient(app) as client:
@@ -131,29 +143,82 @@ def test_milestone_d_browser(case: Case, tmp_path: Path) -> None:
                     timeout=100,
                     stdout=subprocess.PIPE,
                 )
-                proofs = json.loads(scenario.stdout)
+                lineage = json.loads(scenario.stdout)
+                proofs = lineage["proofs"]
                 assert len(proofs) == 2
                 with case.admin.connect() as connection:
                     for proof in proofs:
                         actions = connection.execute(
                             text(
-                                "SELECT action,id FROM audit_events "
+                                "SELECT action,id,actor_ref FROM audit_events "
                                 "WHERE study_id=:study AND patient_id=:patient "
-                                "AND actor_ref=:actor "
                                 "AND resource_id=:manifest AND outcome='recorded' "
                                 "AND id IN (:capture,:release)"
                             ),
                             proof
-                            | {
-                                "study": case.scope.study_id,
-                                "patient": case.scope.patient_id,
-                                "actor": str(case.scope.actor_id),
-                            },
+                            | {"study": case.scope.study_id, "patient": case.scope.patient_id},
                         ).all()
-                        assert {action: str(identity) for action, identity in actions} == {
-                            "forecast_capture": proof["capture"],
-                            "forecast_evidence_export": proof["release"],
+                        assert {
+                            action: (str(identity), actor) for action, identity, actor in actions
+                        } == {
+                            "forecast_capture": (proof["capture"], str(case.scope.actor_id)),
+                            "forecast_evidence_export": (proof["release"], str(custodian.actor_id)),
                         }
+                        stored = connection.execute(
+                            text(
+                                "SELECT manifest,digest FROM forecast_manifests WHERE id=:manifest"
+                            ),
+                            proof,
+                        ).one()
+                        assert (
+                            StoredForecast.model_validate(stored.manifest).digest() == stored.digest
+                        )
+                        assert stored.digest == proof["manifest_sha256"]
+                        receipt_row = connection.execute(
+                            text(
+                                "SELECT payload,digest FROM synthetic_forecast_receipts "
+                                "WHERE id=:id"
+                            ),
+                            {"id": proof["receipt"]},
+                        ).one()
+                        receipt = ForecastReceipt.model_validate(receipt_row.payload)
+                        assert receipt.digest() == receipt_row.digest
+                        assert str(receipt.manifest_id) == proof["manifest"]
+                        assert receipt.manifest_sha256 == stored.digest
+                        assert receipt.result_sha256 == proof["result_sha256"]
+                        assert receipt.artifact_sha256 == proof["artifact_sha256"]
+                        assert receipt.custodian_id == custodian.actor_id
+                        assert str(receipt.opportunity_id) == lineage["opportunity"]
+                        assert receipt.export_audit_at <= receipt.committed_release_observed_at
+                        assert receipt.committed_release_observed_at <= receipt.received_at
+                        assert (
+                            connection.execute(
+                                text(
+                                    "SELECT count(*) FROM audit_events "
+                                    "WHERE action='forecast_receipt' "
+                                    "AND actor_ref=:actor AND resource_id=:receipt "
+                                    "AND correlation_id=:receipt_audit AND outcome='recorded'"
+                                ),
+                                proof | {"actor": str(custodian.actor_id)},
+                            ).scalar_one()
+                            == 1
+                        )
+                    journal_payload = connection.execute(
+                        text(
+                            "SELECT payload FROM personalization_journal WHERE candidate_id=:id "
+                            "AND actor_id=:actor AND study_id=:study AND patient_id=:patient"
+                        ),
+                        {
+                            "id": lineage["candidateId"],
+                            "actor": case.scope.actor_id,
+                            "study": case.scope.study_id,
+                            "patient": case.scope.patient_id,
+                        },
+                    ).scalar_one()
+                    assert journal_payload["state"] == "registered"
+                    assert journal_payload["baseline"]["manifest_id"] == proofs[0]["manifest"]
+                    assert journal_payload["candidate"]["manifest_id"] == proofs[1]["manifest"]
+                    assert "outcome_evaluation" not in journal_payload
                     assert (
                         connection.execute(
                             text(
@@ -168,7 +233,8 @@ def test_milestone_d_browser(case: Case, tmp_path: Path) -> None:
                         ("cgm_readings", 38),
                         ("meals", 3),
                         ("memory_retrieval_snapshots", 1),
-                        ("forecast_manifests", 2),
+                        ("forecast_manifests", 3),
+                        ("synthetic_forecast_receipts", 2),
                         ("personalization_journal", 1),
                     ):
                         assert (
@@ -193,14 +259,16 @@ def test_milestone_d_browser(case: Case, tmp_path: Path) -> None:
                         )
                     ).tuples()
                     assert dict(forecast_audit.all()) == {
-                        "forecast_capture": 2,
+                        "forecast_capture": 3,
                         "forecast_replay": 1,
-                        "forecast_evidence_export": 2,
+                        "forecast_evidence_export": 3,
                         "research_evidence_report": 2,
                     }
                 with Session(case.admin) as session, session.begin():
+                    revocation_id = uuid4()
                     session.add(
                         ConsentRecord(
+                            id=revocation_id,
                             study_id=case.scope.study_id,
                             patient_id=case.scope.patient_id,
                             version=2,
@@ -215,12 +283,69 @@ def test_milestone_d_browser(case: Case, tmp_path: Path) -> None:
                 subprocess.run(
                     ["node", "tests/integration/milestone_d_browser.mjs"],
                     input=json.dumps(
-                        payload | {"revoked": True, "manifest": proofs[0]["manifest"]}
+                        payload
+                        | {
+                            "revoked": True,
+                            "manifest": proofs[0]["manifest"],
+                            "candidateId": lineage["candidateId"],
+                            "evaluation": lineage["evaluation"],
+                        }
                     ),
                     text=True,
                     check=True,
                     timeout=30,
                 )
+                with case.admin.connect() as connection:
+                    assert (
+                        connection.execute(
+                            text(
+                                "SELECT count(*) FROM audit_events "
+                                "WHERE action='forecast_evidence_export'"
+                            ),
+                        ).scalar_one()
+                        == 3
+                    )
+                    assert (
+                        connection.execute(
+                            text(
+                                "SELECT status FROM consent_records WHERE id=:id "
+                                "AND study_id=:study AND patient_id=:patient"
+                            ),
+                            {
+                                "id": revocation_id,
+                                "study": case.scope.study_id,
+                                "patient": case.scope.patient_id,
+                            },
+                        ).scalar_one()
+                        == "revoked"
+                    )
+                    evidence = {
+                        "version": "cycle2-online-pending-scenario-v1",
+                        "scenario": str(uuid4()),
+                        "evidence_mode": "disposable-online-synthetic",
+                        "study": str(case.scope.study_id),
+                        "patient": str(case.scope.patient_id),
+                        "actors": {
+                            "submitter": str(case.scope.actor_id),
+                            "custodian": str(custodian.actor_id),
+                            "evaluator": str(evaluator.actor_id),
+                            "reviewer": str(reviewer.actor_id),
+                        },
+                        "lineage": lineage,
+                        "consent_revocation": str(revocation_id),
+                        "migration": connection.execute(
+                            text("SELECT version_num FROM alembic_version")
+                        ).scalar_one(),
+                        "commit": subprocess.check_output(
+                            ["git", "rev-parse", "HEAD"], cwd=root, text=True
+                        ).strip(),
+                        "tree": subprocess.check_output(
+                            ["git", "rev-parse", "HEAD^{tree}"], cwd=root, text=True
+                        ).strip(),
+                        "limitations": ["Outcome window open; no evaluation or activation claimed"],
+                    }
+                assert len(set(evidence["actors"].values())) == 4
+                (tmp_path / "scenario-evidence.json").write_text(json.dumps(evidence, indent=2))
             finally:
                 if process.poll() is None:
                     process.terminate()

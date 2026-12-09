@@ -14,6 +14,7 @@ from t1d_api.personalization_store import (
     CandidateTransition,
     PersonalizationJournal,
 )
+from t1d_api.synthetic_forecast.outcomes import OutcomeEvaluationRequest
 
 router = APIRouter(
     prefix="/api/v2/patients/{patient_id}/synthetic-personalization",
@@ -68,6 +69,25 @@ def advance(
 ) -> CandidateRevision:
     with faults():
         return PersonalizationJournal(database(request)).advance(
+            Scope(principal.subject_id, study, patient_id),
+            principal,
+            identity,
+            body,
+            request.state.correlation_id,
+        )
+
+
+@router.post("/{identity}/outcome-evaluation", response_model=CandidateRevision)
+def evaluate_outcomes(
+    request: Request,
+    patient_id: UUID,
+    study: StudyHeader,
+    principal: PrincipalDep,
+    identity: UUID,
+    body: OutcomeEvaluationRequest,
+) -> CandidateRevision:
+    with faults():
+        return PersonalizationJournal(database(request)).evaluate_outcomes(
             Scope(principal.subject_id, study, patient_id),
             principal,
             identity,

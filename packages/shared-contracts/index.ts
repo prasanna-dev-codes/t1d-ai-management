@@ -45,6 +45,8 @@ export type CandidateState = {
   readonly preparation_protocol: "prebuilt-synthetic-profiles-v1";
   readonly evaluation_protocol: "held-out-synthetic-reproduction-v1";
   readonly evaluation: EvidenceWindow | null;
+  readonly outcome_evaluation?: OutcomeEvaluation | null;
+  readonly outcome_report_sha256?: string | null;
   readonly readiness: "independent_clinical_qualification_unavailable";
   readonly evaluator: string | null;
   readonly reviewer: string | null;
@@ -54,9 +56,39 @@ export type CandidateState = {
 
 export type CandidateTransition = {
   readonly expected_revision: number;
-  readonly action: "evaluate" | "approve" | "reject" | "activate" | "monitor" | "rollback" | "retire";
+  readonly action: "evaluate" | "approve" | "reject" | "activate" | "activate_outcomes" | "monitor" | "rollback" | "retire";
   readonly manifest_id: string | null;
   readonly rollback_reason: "review_withdrawn" | "fixture_retired" | "monitoring_concern" | null;
+};
+
+export type CanonicalEligibility = {
+  readonly version: "canonical-research-eligibility-v1";
+  readonly capture_sha256: string;
+  readonly committed_view_at: string;
+  readonly items: Array<CanonicalFeatureEvidence>;
+};
+
+export type CanonicalFeatureEvidence = {
+  readonly feature: string;
+  readonly revision_id: string | null;
+  readonly source_ref: string | null;
+  readonly source_version: string | null;
+  readonly event_at: string | null;
+  readonly end_at: string | null;
+  readonly source_recorded_at: string | null;
+  readonly ledger_recorded_at: string | null;
+  readonly available_at: string | null;
+  readonly original_unit: string | null;
+  readonly normalized_unit: string | null;
+  readonly value: string | null;
+  readonly quality: "accepted" | "warning" | "quarantined" | null;
+  readonly status: "eligible" | "missing" | "unavailable" | "quarantined" | "unsupported" | "not_applicable";
+  readonly reason: string | null;
+  readonly method: string | null;
+  readonly uncertainty: "unqualified" | "reported" | "not_applicable";
+  readonly dependencies?: Array<string>;
+  readonly reviewer_id: string | null;
+  readonly approval_evidence: string | null;
 };
 
 export type ContextInput = {
@@ -201,6 +233,31 @@ export type ForecastPoint = {
   readonly upper_mg_dl: number;
 };
 
+export type ForecastReceipt = {
+  readonly version: "synthetic-forecast-receipt-v1";
+  readonly id: string;
+  readonly study_id: string;
+  readonly patient_id: string;
+  readonly custodian_id: string;
+  readonly opportunity_id: string;
+  readonly scheduled_at: string;
+  readonly manifest_id: string;
+  readonly manifest_sha256: string;
+  readonly result_sha256: string;
+  readonly artifact_sha256: string;
+  readonly profile: "persistence-v1" | "linear-v1" | "ridge-v1";
+  readonly measurement_anchor: string;
+  readonly input_cutoff: string;
+  readonly capture_audit_id: string;
+  readonly capture_audit_at: string;
+  readonly export_audit_id: string;
+  readonly export_audit_at: string;
+  readonly committed_release_observed_at: string;
+  readonly received_at: string;
+  readonly expires_at: string;
+  readonly audit_correlation_id: string;
+};
+
 export type ForecastSource = {
   readonly kind: "cgm";
   readonly revision_id: string;
@@ -317,6 +374,75 @@ export type NutrientInput = {
   readonly uncertainty: string | null;
 };
 
+export type OutcomeEvaluation = {
+  readonly protocol: "online-synthetic-paired-outcome-v1";
+  readonly implementation: "synthetic-pair-metrics-v1";
+  readonly evidence_mode: "online-disposable-synthetic";
+  readonly id: string;
+  readonly candidate_id: string;
+  readonly study_id: string;
+  readonly patient_id: string;
+  readonly evaluator: string;
+  readonly opportunity_id: string;
+  readonly baseline_receipt: string;
+  readonly baseline_receipt_digest: string;
+  readonly candidate_receipt: string;
+  readonly candidate_receipt_digest: string;
+  readonly baseline_manifest: string;
+  readonly baseline_manifest_sha256: string;
+  readonly candidate_manifest: string;
+  readonly candidate_manifest_sha256: string;
+  readonly outcome_cutoff: string;
+  readonly reviewed_at: string;
+  readonly expires_at: string;
+  readonly matched: number;
+  readonly missing: number;
+  readonly baseline: PairMetrics | null;
+  readonly candidate: PairMetrics | null;
+  readonly status: "criteria_satisfied" | "criteria_not_satisfied";
+  readonly reason_codes: Array<string>;
+  readonly slots: Array<OutcomeSlot>;
+  readonly audit_correlation_id: string;
+};
+
+export type OutcomeEvaluationRequest = {
+  readonly protocol: "online-synthetic-paired-outcome-v1";
+  readonly baseline_receipt: string;
+  readonly candidate_receipt: string;
+  readonly expected_revision: number;
+};
+
+export type OutcomeObservation = {
+  readonly revision_id: string;
+  readonly predecessor_id: string | null;
+  readonly revision: number;
+  readonly source_ref: string;
+  readonly source_version: string;
+  readonly measured_at: string;
+  readonly recorded_at: string;
+  readonly available_at: string;
+  readonly original_unit: "mg/dL" | "mmol/L";
+  readonly normalized_unit: "mg/dL";
+  readonly normalized_value: number;
+  readonly quality: "accepted" | "warning";
+};
+
+export type OutcomeSlot = {
+  readonly horizon_minutes: 30 | 60 | 90 | 120;
+  readonly target_at: string;
+  readonly effective_lead_seconds: number;
+  readonly outcome: OutcomeObservation | null;
+  readonly reason: "missing" | "ineligible" | "ambiguous" | null;
+};
+
+export type PairMetrics = {
+  readonly mae_mg_dl: number;
+  readonly rmse_mg_dl: number;
+  readonly bias_mg_dl: number;
+  readonly interval_coverage: number;
+  readonly mean_interval_width_mg_dl: number;
+};
+
 export type PortionReviewRequest = {
   readonly food_revision: string;
 };
@@ -394,6 +520,13 @@ export type RebuildResult = {
   readonly experimental: true;
 };
 
+export type ReceiptAcknowledgment = {
+  readonly opportunity_id: string;
+  readonly scheduled_at: string;
+  readonly export_audit_id: string;
+  readonly observed_manifest_sha256: string;
+};
+
 export type ReferenceInput = {
   readonly identity: string;
   readonly predecessor: string | null;
@@ -425,6 +558,7 @@ export type ResearchEvidenceReport = {
   readonly extension_evidence?: Array<ResearchExtensionReference>;
   readonly protocol_unavailable: Record<string, Array<string>>;
   readonly protocol_evidence?: Array<ResearchProtocolEvidence>;
+  readonly feature_eligibility?: CanonicalEligibility | null;
   readonly personalization_readiness: "criteria_pending";
   readonly limitations: Array<string>;
 };
@@ -445,6 +579,8 @@ export type ResearchProtocolEvidence = {
   readonly status: "unavailable";
   readonly uncertainty: "unqualified";
   readonly setting_evidence: "unbound";
+  readonly setting_limitation: "approved_protocol_setting_requirements_unavailable";
+  readonly feature_evidence_sha256?: string | null;
   readonly nutrient_evidence: "historical-confirmation-provenance";
   readonly capture_sha256: string;
   readonly audit_correlation_id: string;
@@ -503,6 +639,11 @@ export type SettingResolution = {
   readonly revision_id: string | null;
   readonly value: string | null;
   readonly unit: string | null;
+  readonly effective_from: string | null;
+  readonly effective_until: string | null;
+  readonly reviewer_id: string | null;
+  readonly approval_evidence: string | null;
+  readonly ledger_recorded_at: string | null;
 };
 
 export type SnapshotCaptureRequest = {
@@ -541,6 +682,11 @@ export type StoredRevision = {
 export type SyntheticForecastCapture = {
   readonly version: "synthetic-forecast-v1";
   readonly profile: "persistence-v1" | "linear-v1" | "ridge-v1";
+};
+
+export type SyntheticForecastPair = {
+  readonly baseline_manifest: string;
+  readonly candidate_manifest: string;
 };
 
 export type SyntheticForecastResponse = {

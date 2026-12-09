@@ -197,17 +197,39 @@ class ForecastPersistence:
         *,
         profile: Profile = "persistence-v1",
     ) -> tuple[UUID, list[ForecastPoint]]:
+        captured = self._capture_profiles(scope, principal, correlation, (profile,))
+        return captured[0]
+
+    def capture_pair(
+        self, scope: Scope, principal: Principal, correlation: UUID, profile: Profile
+    ) -> tuple[UUID, UUID]:
+        if profile == "persistence-v1":
+            raise DataError(422, "FORECAST_PAIR_PROFILE_REQUIRED")
+        baseline, candidate = self._capture_profiles(
+            scope, principal, correlation, ("persistence-v1", profile)
+        )
+        return baseline[0], candidate[0]
+
+    def _capture_profiles(
+        self, scope: Scope, principal: Principal, correlation: UUID, profiles: tuple[Profile, ...]
+    ) -> list[tuple[UUID, list[ForecastPoint]]]:
         self.authorize(scope, principal)
         candidate = capture_metabolic_inputs(self.database, scope, kinds=("cgm",))
-        inputs = prepare_manifest(
-            scope,
-            candidate,
-            ForecastRequest(input_cutoff=candidate.cutoff, model_profile=profile),
-            retention_policy_ref=POLICY,
-            retention=timedelta(hours=24),
-            audit_reference=correlation,
-        )
-        points = reproduce_forecast(inputs, inputs.digest())
+        manifests = [
+            prepare_manifest(
+                scope,
+                candidate,
+                ForecastRequest(input_cutoff=candidate.cutoff, model_profile=profile),
+                retention_policy_ref=POLICY,
+                retention=timedelta(hours=24),
+                audit_reference=correlation,
+            )
+            for profile in profiles
+        ]
+        forecasts = [
+            (inputs.id, reproduce_forecast(inputs, inputs.digest())) for inputs in manifests
+        ]
+        inputs = manifests[0]
         with self.database.sessions.begin() as session:
             _authorize(session, scope, principal)
             sources = _lock_sources(session, scope, inputs)
@@ -234,25 +256,26 @@ class ForecastPersistence:
                 text("SELECT clock_timestamp() < :expiry"), {"expiry": inputs.expires_at}
             ).scalar_one():
                 raise DataError(404, "FORECAST_MANIFEST_UNAVAILABLE")
-            stored = StoredForecast(inputs=inputs, sources=sources)
-            session.execute(
-                text(
-                    "INSERT INTO forecast_manifests "
-                    "(id,study_id,patient_id,captured_at,expires_at,digest,manifest) VALUES "
-                    "(:id,:study,:patient,:cutoff,:expiry,:digest,CAST(:manifest AS jsonb))"
-                ),
-                {
-                    "id": inputs.id,
-                    "study": scope.study_id,
-                    "patient": scope.patient_id,
-                    "cutoff": inputs.cutoff,
-                    "expiry": inputs.expires_at,
-                    "digest": stored.digest(),
-                    "manifest": stored.model_dump_json(),
-                },
-            )
-            _finish_release(session, scope, principal, inputs, "forecast_capture", correlation)
-        return inputs.id, points
+            for inputs in manifests:
+                stored = StoredForecast(inputs=inputs, sources=sources)
+                session.execute(
+                    text(
+                        "INSERT INTO forecast_manifests "
+                        "(id,study_id,patient_id,captured_at,expires_at,digest,manifest) VALUES "
+                        "(:id,:study,:patient,:cutoff,:expiry,:digest,CAST(:manifest AS jsonb))"
+                    ),
+                    {
+                        "id": inputs.id,
+                        "study": scope.study_id,
+                        "patient": scope.patient_id,
+                        "cutoff": inputs.cutoff,
+                        "expiry": inputs.expires_at,
+                        "digest": stored.digest(),
+                        "manifest": stored.model_dump_json(),
+                    },
+                )
+                _finish_release(session, scope, principal, inputs, "forecast_capture", correlation)
+        return forecasts
 
     def replay(
         self, scope: Scope, principal: Principal, identity: UUID, correlation: UUID

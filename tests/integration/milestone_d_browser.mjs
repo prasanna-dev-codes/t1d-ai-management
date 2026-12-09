@@ -15,12 +15,17 @@ try {
   await page.getByLabel("Patient UUID").fill(config.patient);
   await page.getByLabel("Session credential").fill("milestone-d-test");
   await click("Open authorized workspace");
-  const exportEvidence = manifest => page.request.post(
-    config.api + `/api/v1/patients/${config.patient}/synthetic-forecasts/${manifest}/evidence`,
-    { headers: { "X-Study-ID": config.study, Authorization: "Bearer milestone-d-test" } },
-  );
+  const forecasts = config.api + `/api/v1/patients/${config.patient}/synthetic-forecasts`;
+  const journal = config.api + `/api/v2/patients/${config.patient}/synthetic-personalization`;
+  const post = (url, actor, data) => page.request.post(url, {
+    headers: { "X-Study-ID": config.study, Authorization: `Bearer ${actor}` }, data,
+  });
+  const exportEvidence = (manifest, actor = "milestone-d-test") =>
+    post(`${forecasts}/${manifest}/evidence`, actor);
   if (config.revoked) {
     assert.equal((await exportEvidence(config.manifest)).status(), 404);
+    assert.equal((await post(`${journal}/${config.candidateId}/outcome-evaluation`,
+      "milestone-d-evaluator", config.evaluation)).status(), 404);
     await page.getByRole("alert").filter({ hasText: "scope or feature is unavailable" }).waitFor();
     assert(await page.getByRole("heading", { name: "Canonical timeline" }).count() === 0);
   } else {
@@ -122,21 +127,37 @@ try {
     await page.getByText(/Experimental prediction · replay/).waitFor();
     await click("Generate evidence report");
     await page.getByText("Observed glucose measurements: 12", { exact: true }).waitFor();
-    const baseline = (await page.getByText(/^Manifest /).innerText()).slice("Manifest ".length);
-    await page.getByLabel("Forecast profile").selectOption("linear-v1");
-    await click("Capture synthetic forecast");
-    await page.getByText(/Experimental prediction · capture/).waitFor();
-    const candidate = (await page.getByText(/^Manifest /).innerText()).slice("Manifest ".length);
+    await click("Export synthetic forecast evidence");
+    await page.getByText(/Evidence exported · artifact reproduction verified/).waitFor();
+    const paired = await post(`${forecasts}/paired`, "milestone-d-test", {
+      version: "synthetic-forecast-v1", profile: "linear-v1",
+    });
+    assert.equal(paired.status(), 200);
+    const pair = await paired.json();
+    const baseline = pair.baseline_manifest;
+    const candidate = pair.candidate_manifest;
     assert.notEqual(candidate, baseline);
     const proofs = [];
+    const opportunity = globalThis.crypto.randomUUID();
     for (const manifest of [baseline, candidate]) {
-      const exported = await exportEvidence(manifest);
+      const exported = await exportEvidence(manifest, "milestone-d-custody");
       assert.equal(exported.status(), 200);
       const proof = await exported.json();
       assert.equal(proof.forecast.inputs.id, manifest);
       assert.equal(proof.committed_visibility, "verified-fresh-capture");
       assert.equal(proof.artifact_reproduced, true);
-      proofs.push({ manifest, capture: proof.capture_audit_id, release: proof.export_audit_id });
+      const response = await post(`${forecasts}/${manifest}/receipt`, "milestone-d-custody", {
+        opportunity_id: opportunity, scheduled_at: proof.forecast.inputs.cutoff,
+        export_audit_id: proof.export_audit_id, observed_manifest_sha256: proof.stored_manifest_sha256,
+      });
+      assert.equal(response.status(), 201);
+      const receipt = await response.json();
+      proofs.push({
+        manifest, capture: proof.capture_audit_id, release: proof.export_audit_id,
+        receipt: receipt.id, receipt_audit: receipt.audit_correlation_id,
+        manifest_sha256: proof.stored_manifest_sha256, result_sha256: receipt.result_sha256,
+        artifact_sha256: receipt.artifact_sha256,
+      });
     }
     await page.getByLabel("Frozen baseline manifest").fill(baseline);
     await page.getByLabel("Candidate manifest").fill(candidate);
@@ -148,7 +169,18 @@ try {
     await click("Read candidate history");
     await row.waitFor();
     await page.getByText("Evaluation: independent evidence pending", { exact: true }).waitFor();
-    console.log(JSON.stringify(proofs));
+    const evaluation = {
+      protocol: "online-synthetic-paired-outcome-v1", expected_revision: 1,
+      baseline_receipt: proofs[0].receipt, candidate_receipt: proofs[1].receipt,
+    };
+    const pending = await post(`${journal}/${candidateId}/outcome-evaluation`,
+      "milestone-d-evaluator", evaluation);
+    assert.equal(pending.status(), 409);
+    assert.equal((await pending.json()).error.code, "OUTCOME_REVIEW_WINDOW_OPEN");
+    const premature = await post(`${journal}/${candidateId}/transitions`,
+      "milestone-d-reviewer", {expected_revision: 1, action: "activate_outcomes"});
+    assert.equal(premature.status(), 409);
+    console.log(JSON.stringify({proofs, candidateId, evaluation, opportunity}));
 
   }
 } finally {
