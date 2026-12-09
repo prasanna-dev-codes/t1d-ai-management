@@ -1,7 +1,7 @@
 """Actual persisted expanded application records using one disposable patient scope."""
 
 from datetime import UTC, datetime, timedelta
-from typing import Any
+from typing import Any, Never
 from uuid import uuid4
 
 import pytest
@@ -1018,3 +1018,62 @@ def test_optional_context_evidence_preserves_legacy_record_retry(case: Case) -> 
         )
         assert retry.status_code == 201, retry.text
         assert retry.json()["id"] == str(saved.id)
+
+
+@pytest.mark.parametrize("enabled", [False, True])
+def test_portion_review_fixture_respects_scope_and_food_review(
+    case: Case,
+    enabled: bool,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from t1d_api.milestone_d import router as portion_routes
+
+    class Auth:
+        async def authenticate(self, request: object) -> Principal:
+            return case.principal
+
+    app = create_app(
+        Settings(environment="test", enable_milestone_d=True),
+        database=case.database,
+        enable_synthetic_portions=enabled,
+    )
+    app.dependency_overrides[get_authenticator] = Auth
+    base = f"/api/v2/patients/{case.scope.patient_id}/milestone-d"
+    headers = {"X-Study-ID": str(case.scope.study_id)}
+    with TestClient(app) as client:
+        catalogue = seed_catalogue(client, base, headers)
+        food = catalogue["foods"][0][0]
+        url = f"{base}/portions/review"
+        body = {"food_revision": food["id"]}
+        response = client.post(url, headers=headers, json=body)
+        assert response.status_code == 200
+        assert response.json()["status"] == ("proposed" if enabled else "disabled")
+        if not enabled:
+            assert response.json()["estimated_grams"] is None
+            return
+        assert response.json()["estimated_grams"] == "100"
+        assert response.json()["uncertainty_grams"] is None
+        assert response.json()["food_revision"] == food["id"]
+        assert (
+            client.post(
+                url, headers=headers | {"X-Study-ID": str(case.foreign_study)}, json=body
+            ).status_code
+            == 404
+        )
+
+        def fail_fixture(image: bytes, provenance: str) -> Never:
+            raise ValueError("fixture failure")
+
+        monkeypatch.setattr(portion_routes, "_fixture_portion", fail_fixture)
+        failed = client.post(url, headers=headers, json=body)
+        assert failed.status_code == 200 and failed.json()["status"] == "failed"
+        draft = client.post(
+            f"{base}/records/food",
+            headers=headers | {"Idempotency-Key": "portion-unreviewed"},
+            json=food["payload"] | {"identity": "portion-draft", "review": "provisional"},
+        )
+        assert draft.status_code == 201
+        unavailable = client.post(url, headers=headers, json={"food_revision": draft.json()["id"]})
+        assert unavailable.status_code == 200 and unavailable.json()["status"] == "unavailable"
+    with case.admin.connect() as connection:
+        assert connection.execute(text("SELECT count(*) FROM meals")).scalar_one() == 0

@@ -49,7 +49,15 @@ try {
       const [food, reference] = config.foods[index];
       await page.getByLabel(`Food ${index + 1}`, { exact: true }).selectOption(food.id);
       await page.getByLabel(`Reference ${index + 1}`, { exact: true }).selectOption(reference.id);
+      if (index === 0) {
+        await page.getByRole("button", {name: "Review fixture portion"}).first().click();
+        await page.getByText(/Synthetic fixture estimate: 100 g/).waitFor();
+        assert.equal(await page.getByLabel("Grams 1", {exact: true}).inputValue(), "");
+        await page.getByRole("button", {name: "Discard proposal"}).click();
+        assert.equal(await page.getByText(/Synthetic fixture estimate: 100 g/).count(), 0);
+      }
       await page.getByLabel(`Grams ${index + 1}`, { exact: true }).fill("125");
+      await page.getByLabel(`Weighing source ${index + 1}`).fill("synthetic:bench-scale");
     }
     await click("Review nutrition");
     await page.getByText("carbohydrate_g: 50.000", { exact: true }).waitFor();

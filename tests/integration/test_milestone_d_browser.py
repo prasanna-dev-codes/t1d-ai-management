@@ -50,6 +50,7 @@ def test_milestone_d_browser(case: Case, tmp_path: Path) -> None:
         database=case.database,
         vision_candidate=candidate,
         enable_synthetic_memory=True,
+        enable_synthetic_portions=True,
     )
 
     class Auth:
@@ -124,6 +125,16 @@ def test_milestone_d_browser(case: Case, tmp_path: Path) -> None:
                     timeout=100,
                 )
                 with case.admin.connect() as connection:
+                    assert (
+                        connection.execute(
+                            text(
+                                "SELECT count(*) FROM event_revisions WHERE kind='meal' "
+                                "AND provenance->'weighing_evidence'->0->>'source'="
+                                "'synthetic:bench-scale'"
+                            )
+                        ).scalar_one()
+                        == 2
+                    )
                     for table, count in (
                         ("cgm_readings", 26),
                         ("meals", 3),

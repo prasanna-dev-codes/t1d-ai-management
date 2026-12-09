@@ -1227,6 +1227,11 @@
           "default": null,
           "title": "Predecessor"
         },
+        "record_measurement_provenance": {
+          "default": false,
+          "title": "Record Measurement Provenance",
+          "type": "boolean"
+        },
         "recorded_at": {
           "format": "date-time",
           "title": "Recorded At",
@@ -1361,6 +1366,97 @@
         "value"
       ],
       "title": "NutrientInput",
+      "type": "object"
+    },
+    "PortionReviewRequest": {
+      "additionalProperties": false,
+      "properties": {
+        "food_revision": {
+          "format": "uuid",
+          "title": "Food Revision",
+          "type": "string"
+        }
+      },
+      "required": [
+        "food_revision"
+      ],
+      "title": "PortionReviewRequest",
+      "type": "object"
+    },
+    "PortionReviewResult": {
+      "additionalProperties": false,
+      "properties": {
+        "estimated_grams": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Estimated Grams"
+        },
+        "food_revision": {
+          "format": "uuid",
+          "title": "Food Revision",
+          "type": "string"
+        },
+        "provider": {
+          "anyOf": [
+            {
+              "const": "synthetic-fixture",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Provider"
+        },
+        "status": {
+          "enum": [
+            "proposed",
+            "disabled",
+            "unavailable",
+            "failed"
+          ],
+          "title": "Status",
+          "type": "string"
+        },
+        "uncertainty_grams": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Uncertainty Grams"
+        },
+        "version": {
+          "anyOf": [
+            {
+              "const": "v1",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Version"
+        }
+      },
+      "required": [
+        "food_revision",
+        "status"
+      ],
+      "title": "PortionReviewResult",
       "type": "object"
     },
     "ProductInput": {

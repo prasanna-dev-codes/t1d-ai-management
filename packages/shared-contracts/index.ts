@@ -191,6 +191,7 @@ export type MeasuredMeal = {
   readonly correction_reason: string | null;
   readonly components: Array<MeasuredComponent>;
   readonly reviewed: boolean;
+  readonly record_measurement_provenance: boolean;
 };
 
 export type ModelInfo = {
@@ -207,6 +208,19 @@ export type NutrientInput = {
   readonly value: string | null;
   readonly missing: "not_reported" | "not_measured" | null;
   readonly uncertainty: string | null;
+};
+
+export type PortionReviewRequest = {
+  readonly food_revision: string;
+};
+
+export type PortionReviewResult = {
+  readonly food_revision: string;
+  readonly status: "proposed" | "disabled" | "unavailable" | "failed";
+  readonly estimated_grams: string | null;
+  readonly uncertainty_grams: string | null;
+  readonly provider: "synthetic-fixture" | null;
+  readonly version: "v1" | null;
 };
 
 export type ProductInput = {

@@ -228,6 +228,19 @@ class ImportCommit(Input):
     accepted_rows: Annotated[list[int], Field(min_length=1, max_length=100)]
 
 
+class PortionReviewRequest(Input):
+    food_revision: UUID
+
+
+class PortionReviewResult(Input):
+    food_revision: UUID
+    status: Literal["proposed", "disabled", "unavailable", "failed"]
+    estimated_grams: str | None = None
+    uncertainty_grams: str | None = None
+    provider: Literal["synthetic-fixture"] | None = None
+    version: Literal["v1"] | None = None
+
+
 class MeasuredComponent(Input):
     food_revision: UUID
     reference_revision: UUID
@@ -245,6 +258,7 @@ class MeasuredMeal(Input):
     correction_reason: Opaque | None = None
     components: Annotated[list[MeasuredComponent], Field(min_length=1, max_length=50)]
     reviewed: bool = False
+    record_measurement_provenance: bool = False
 
     @model_validator(mode="after")
     def correction(self) -> "MeasuredMeal":

@@ -10,7 +10,7 @@ from sqlalchemy.orm import Session
 
 from t1d_api.auth import Principal
 from t1d_api.data.errors import DataError
-from t1d_api.data.schemas import Provenance
+from t1d_api.data.schemas import Provenance, WeighingEvidence
 from t1d_api.data.service import DataService, audit
 from t1d_api.db.session import Database, Scope
 from t1d_api.nutrition.calculation import Component, MealPreview, Portion, preview
@@ -159,6 +159,19 @@ def confirm(
                 source_version="1",
                 recorded_at=body.recorded_at,
                 transformation_version=body.correction_reason,
+                weighing_evidence=tuple(
+                    WeighingEvidence(
+                        component_index=index,
+                        grams=row.grams,
+                        food_revision=row.food_revision,
+                        reference_revision=row.reference_revision,
+                        measured_at=row.measured_at,
+                        source=row.source,
+                    )
+                    for index, row in enumerate(body.components)
+                )
+                if body.record_measurement_provenance
+                else None,
             ),
         )
 

@@ -1,5 +1,5 @@
 import type { CGMReceipt, ImportCommit, ImportInput, ImportPreview, MealCalculation, MealReceipt,
-  MeasuredMeal, RevisionPage, StoredRevision } from "@t1d/shared-contracts";
+  MeasuredMeal, PortionReviewResult, RevisionPage, StoredRevision } from "@t1d/shared-contracts";
 import { apiBaseUrl } from "./api";
 import { validScope, type VisionScope } from "./vision";
 
@@ -34,6 +34,7 @@ export function milestoneD(scope: VisionScope, bearer: string, signal: AbortSign
     imports: () => request<RevisionPage>("/imports"),
     previewImport: (body: ImportInput, key: string) => request<ImportPreview>("/imports/preview", body, key),
     commitImport: (body: ImportCommit, key: string) => request<CGMReceipt>("/imports/commit", body, key),
+    reviewPortion: (food_revision: string) => request<PortionReviewResult>("/portions/review", { food_revision }),
     previewMeal: (body: MeasuredMeal) => request<MealCalculation>("/meals/preview", body),
     confirmMeal: (body: MeasuredMeal, key: string) => request<MealReceipt>("/meals/confirm", body, key),
   };

@@ -95,6 +95,8 @@ def ingest(
     key: str,
     items: list[Any],
 ) -> dict[str, Any]:
+    if any(item.provenance.weighing_evidence is not None for item in items):
+        raise DataError(422, "INVALID_INPUT")
     return DataService(database(request)).ingest(
         Scope(principal.subject_id, study, patient_id),
         principal,

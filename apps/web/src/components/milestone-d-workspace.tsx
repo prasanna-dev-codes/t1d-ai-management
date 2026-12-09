@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import type { ImportPreview, MealCalculation, MeasuredMeal, SnapshotRetrievalResult, StoredRevision } from "@t1d/shared-contracts";
+import type { ImportPreview, MealCalculation, MeasuredMeal, PortionReviewResult, SnapshotRetrievalResult, StoredRevision } from "@t1d/shared-contracts";
 import { milestoneD, type RecordKind } from "@/lib/milestone-d";
 import { researchMemory } from "@/lib/research-memory";
 import { VisionTester } from "./vision-tester";
@@ -15,8 +15,11 @@ const when = (value: string) => value ? new Date(value).toISOString() : new Date
 
 type Catalogues = Record<RecordKind, StoredRevision[]>;
 type Access = Parameters<typeof milestoneD>[0] & { bearer: string };
-type Line = { food: string; reference: string; grams: string };
-const emptyLine = (): Line => ({ food: "", reference: "", grams: "" });
+type Line = {
+  food: string; reference: string; grams: string; measurementSource: string;
+  portion?: PortionReviewResult;
+};
+const emptyLine = (): Line => ({ food: "", reference: "", grams: "", measurementSource: "" });
 const emptyCatalogues: Catalogues = { food: [], reference: [], product: [], delivery: [], profile: [], context: [] };
 
 function latest(rows: StoredRevision[]) {
@@ -132,9 +135,9 @@ export function MilestoneDWorkspace({ enableMealVision = false, enableMealMemory
       identity: previous?.request.identity ?? crypto.randomUUID(),
       event_time: previous?.request.event_time ?? when(get(data, "intake")), recorded_at: now,
       revision: previous ? previous.request.revision + 1 : 1, predecessor: previous?.id ?? null,
-      correction_reason: previous ? "portion-correction" : null, reviewed: false,
+      correction_reason: previous ? "portion-correction" : null, reviewed: false, record_measurement_provenance: true,
       components: lines.map(line => ({ food_revision: line.food, reference_revision: line.reference,
-        grams: line.grams, measured_at: now, source: "synthetic:scale" })),
+        grams: line.grams, measured_at: now, source: line.measurementSource.trim() })),
     };
     void run(async (session, signal) => {
       const result = await milestoneD(session, session.bearer, signal).previewMeal(body);
@@ -215,7 +218,7 @@ export function MilestoneDWorkspace({ enableMealVision = false, enableMealMemory
             const change = (update: Partial<Line>) => { setMeal(undefined); setLines(lines.map((row, id) => index === id ? { ...row, ...update } : row)); };
             return <div className="grid gap-2 sm:grid-cols-3" key={index}>
               <label>Food {index + 1}<select aria-label={`Food ${index + 1}`} className={field} required value={line.food}
-                onChange={event => change({ food: event.target.value, reference: "" })}><option value="">Select food</option>
+                onChange={event => change({ food: event.target.value, reference: "", grams: "", measurementSource: "", portion: undefined })}><option value="">Select food</option>
                 {foods.filter(row => row.id === line.food || shownFoods.some(value => value.id === row.id)).map(row => <option key={row.id} value={row.id}>{String(row.payload.name)} · r{row.revision}</option>)}
               </select></label>
               <label>Reference {index + 1}<select aria-label={`Reference ${index + 1}`} className={field} value={line.reference} required
@@ -224,6 +227,30 @@ export function MilestoneDWorkspace({ enableMealVision = false, enableMealMemory
               </select></label>
               <label>Grams {index + 1}<input aria-label={`Grams ${index + 1}`} className={field} required type="number" min="0.001" step="any" value={line.grams}
                 onChange={event => change({ grams: event.target.value })} /></label>
+              <label>Weighing source {index + 1}<input className={field} required maxLength={128}
+                pattern="[A-Za-z0-9_.:\/\-]+" value={line.measurementSource}
+                onChange={event => change({ measurementSource: event.target.value })} /></label>
+              <div className="sm:col-span-2 space-y-1">
+                <button type="button" className="underline" disabled={!line.food || busy}
+                  onClick={() => void run(async (session, signal) => {
+                    const portion = await milestoneD(session, session.bearer, signal).reviewPortion(line.food);
+                    if (!signal.aborted && portion.food_revision === line.food) {
+                      setLines(rows => rows.map((row, id) => id === index && row.food === line.food
+                        ? { ...row, portion } : row));
+                    }
+                  })}>{line.portion?.status === "proposed" ? "Replace fixture proposal" : "Review fixture portion"}</button>
+                {line.portion && <div role="status">
+                  {line.portion.status === "proposed" ? <>
+                    <p>Synthetic fixture estimate: {line.portion.estimated_grams} g · {line.portion.provider} {line.portion.version}</p>
+                    <p>Uncertainty: {line.portion.uncertainty_grams === null ? "unavailable" : `${line.portion.uncertainty_grams} g`}. Enter weighed grams separately.</p>
+                  </> : <p>{{
+                    disabled: "Fixture estimation is disabled.",
+                    unavailable: "Fixture estimation is unavailable for this food revision.",
+                    failed: "Fixture estimation failed. Enter weighed grams to continue.",
+                  }[line.portion.status]}</p>}
+                  <button type="button" className="underline" onClick={() => change({ portion: undefined })}>Discard proposal</button>
+                </div>}
+              </div>
             </div>;
           })}
           <button type="button" className="mr-3 underline" disabled={lines.length >= 50} onClick={() => { setMeal(undefined); setLines([...lines, emptyLine()]); }}>Add food</button>
