@@ -258,7 +258,9 @@ class MeasuredMeal(Input):
     correction_reason: Opaque | None = None
     components: Annotated[list[MeasuredComponent], Field(min_length=1, max_length=50)]
     reviewed: bool = False
-    record_measurement_provenance: bool = False
+    record_measurement_provenance: bool = Field(
+        default=False, json_schema_extra={"x-omittable": True}
+    )
 
     @model_validator(mode="after")
     def correction(self) -> "MeasuredMeal":

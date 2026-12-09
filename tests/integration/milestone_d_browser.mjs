@@ -44,6 +44,8 @@ try {
     } else {
       assert.equal(await page.getByLabel("Food image").count(), 0);
     }
+    await click("Capture synthetic forecast");
+    await page.getByText(/Forecast unavailable · NO_CGM_HISTORY/).waitFor();
     await click("Add food");
     for (let index = 0; index < config.foods.length; ++index) {
       const [food, reference] = config.foods[index];

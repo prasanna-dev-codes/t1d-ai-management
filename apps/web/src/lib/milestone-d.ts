@@ -1,5 +1,5 @@
 import type { CGMReceipt, ImportCommit, ImportInput, ImportPreview, MealCalculation, MealReceipt,
-  MeasuredMeal, PortionReviewResult, RevisionPage, StoredRevision } from "@t1d/shared-contracts";
+  MeasuredMeal, PortionReviewResult, RevisionPage, StoredRevision, SyntheticForecastResponse } from "@t1d/shared-contracts";
 import { apiBaseUrl } from "./api";
 import { validScope, type VisionScope } from "./vision";
 
@@ -11,9 +11,9 @@ export function milestoneD(scope: VisionScope, bearer: string, signal: AbortSign
     throw new Error("Enter valid study, patient and authorization.");
   }
   const base = `${apiBaseUrl()}/api/v2/patients/${scope.patient}/milestone-d`;
-  async function request<T>(path: string, body?: object, key?: string): Promise<T> {
-    const response = await fetch(base + path, {
-      method: body ? "POST" : "GET", cache: "no-store", credentials: "omit", redirect: "error",
+  async function request<T>(path: string, body?: object, key?: string, post = false): Promise<T> {
+    const response = await fetch(path.startsWith("/api/") ? apiBaseUrl() + path : base + path, {
+      method: body || post ? "POST" : "GET", cache: "no-store", credentials: "omit", redirect: "error",
       headers: { Authorization: `Bearer ${bearer}`, "X-Study-ID": scope.study,
         ...(body && { "Content-Type": "application/json" }), ...(key && { "Idempotency-Key": key }) },
       body: body ? JSON.stringify(body) : undefined,
@@ -28,7 +28,26 @@ export function milestoneD(scope: VisionScope, bearer: string, signal: AbortSign
     if (!data || typeof data !== "object" || Array.isArray(data)) throw new Error("Invalid API response.");
     return data as T;
   }
+  async function forecast(manifestId?: string): Promise<SyntheticForecastResponse> {
+    if (manifestId !== undefined && !validScope({study: manifestId, patient: manifestId}))
+      throw new Error("Invalid forecast manifest reference.");
+    const route = `/api/v1/patients/${scope.patient}/synthetic-forecasts`;
+    const result = await request<SyntheticForecastResponse>(
+      manifestId ? `${route}/${manifestId}/replay` : route,
+      manifestId ? undefined : { version: "synthetic-forecast-v1" }, undefined, true,
+    );
+    if (result.version !== "synthetic-forecast-v1" || result.scope !== "disposable-synthetic-research" ||
+        !Array.isArray(result.points) || !/^[a-f0-9]{64}$/.test(result.artifact_sha256) ||
+        !["forecast", "abstained"].includes(result.status) ||
+        (manifestId !== undefined && result.manifest_id !== manifestId) ||
+        result.points.some(point => !Number.isFinite(point.glucose_mg_dl) ||
+          !Number.isFinite(point.lower_mg_dl) || !Number.isFinite(point.upper_mg_dl))) {
+      throw new Error("Invalid synthetic forecast response.");
+    }
+    return result;
+  }
   return {
+    forecast,
     records: (kind: RecordKind) => request<RevisionPage>(`/records/${kind}`),
     save: (kind: RecordKind, body: object, key: string) => request<StoredRevision>(`/records/${kind}`, body, key),
     imports: () => request<RevisionPage>("/imports"),

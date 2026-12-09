@@ -51,6 +51,7 @@ def test_milestone_d_browser(case: Case, tmp_path: Path) -> None:
         vision_candidate=candidate,
         enable_synthetic_memory=True,
         enable_synthetic_portions=True,
+        enable_synthetic_forecasts=True,
     )
 
     class Auth:
@@ -93,6 +94,7 @@ def test_milestone_d_browser(case: Case, tmp_path: Path) -> None:
                     NEXT_TELEMETRY_DISABLED="1",
                     T1D_ENABLE_MILESTONE_D_UI="1",
                     T1D_ENABLE_MEAL_MEMORY_UI="1",
+                    T1D_ENABLE_FORECAST_UI="1",
                     T1D_ENABLE_VISION_CANDIDATE_UI="1" if candidate is not None else "0",
                 ),
             )

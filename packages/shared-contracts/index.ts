@@ -191,7 +191,7 @@ export type MeasuredMeal = {
   readonly correction_reason: string | null;
   readonly components: Array<MeasuredComponent>;
   readonly reviewed: boolean;
-  readonly record_measurement_provenance: boolean;
+  readonly record_measurement_provenance?: boolean;
 };
 
 export type ModelInfo = {

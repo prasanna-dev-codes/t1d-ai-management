@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import type { ImportPreview, MealCalculation, MeasuredMeal, PortionReviewResult, SnapshotRetrievalResult, StoredRevision } from "@t1d/shared-contracts";
+import type { ImportPreview, MealCalculation, MeasuredMeal, PortionReviewResult, SnapshotRetrievalResult, StoredRevision, SyntheticForecastResponse } from "@t1d/shared-contracts";
 import { milestoneD, type RecordKind } from "@/lib/milestone-d";
 import { researchMemory } from "@/lib/research-memory";
 import { VisionTester } from "./vision-tester";
@@ -26,9 +26,10 @@ function latest(rows: StoredRevision[]) {
   return rows.filter(row => !rows.some(other => other.identity === row.identity && other.revision > row.revision));
 }
 
-export function MilestoneDWorkspace({ enableMealVision = false, enableMealMemory = false }: {
+export function MilestoneDWorkspace({ enableMealVision = false, enableMealMemory = false, enableForecastResearch = false }: {
   enableMealVision?: boolean;
   enableMealMemory?: boolean;
+  enableForecastResearch?: boolean;
 }) {
   const access = useRef<Access | null>(null);
   const operation = useRef<AbortController | null>(null);
@@ -43,6 +44,7 @@ export function MilestoneDWorkspace({ enableMealVision = false, enableMealMemory
   const [search, setSearch] = useState("");
   const [meal, setMeal] = useState<{ request: MeasuredMeal; totals: MealCalculation; key: string }>();
   const [recentMeal, setRecentMeal] = useState<{ request: MeasuredMeal; id: string }>();
+  const [forecast, setForecast] = useState<SyntheticForecastResponse>();
   const [memory, setMemory] = useState<SnapshotRetrievalResult>();
   const [error, setError] = useState("");
   const [status, setStatus] = useState("");
@@ -52,7 +54,7 @@ export function MilestoneDWorkspace({ enableMealVision = false, enableMealMemory
   function reset() {
     operation.current?.abort();
     access.current = null;
-    setVisionSession(undefined); setMemory(undefined);
+    setVisionSession(undefined); setMemory(undefined); setForecast(undefined);
     setCatalogue(emptyCatalogues); setHistory(undefined); setImports([]); setImportPreview(undefined);
     setMeal(undefined); setRecentMeal(undefined); setLines([emptyLine()]); setSearch(""); setSelected([]);
     setStatus(""); setError(""); setBusy(false);
@@ -85,7 +87,7 @@ export function MilestoneDWorkspace({ enableMealVision = false, enableMealMemory
       await task(session, active.signal);
     } catch (failure) {
       if (!active.signal.aborted) {
-        setVisionSession(undefined); setMemory(undefined);
+        setVisionSession(undefined); setMemory(undefined); setForecast(undefined);
         setCatalogue(emptyCatalogues); setHistory(undefined); setImports([]);
         setImportPreview(undefined); setMeal(undefined); setRecentMeal(undefined);
         setError(failure instanceof Error && [
@@ -206,6 +208,36 @@ export function MilestoneDWorkspace({ enableMealVision = false, enableMealMemory
         </>}
         <p>{imports.length} committed imports in the current history page.</p>
       </section>
+      {enableForecastResearch && <section className="space-y-3">
+        <h2 className="text-xl font-semibold">Synthetic forecast research</h2>
+        <p>Experimental predictions for disposable synthetic records.</p>
+        <button type="button" className={button} onClick={() => {
+          setForecast(undefined);
+          void run(async (session, signal) => {
+            const result = await milestoneD(session, session.bearer, signal).forecast();
+            if (!signal.aborted) setForecast(result);
+          });
+        }}>Capture synthetic forecast</button>
+        {forecast?.status === "abstained" && <p role="status">Forecast unavailable · {forecast.reason}</p>}
+        {forecast?.status === "forecast" && <div className="space-y-2">
+          <p>Experimental prediction · {forecast.operation} · {forecast.cadence_minutes}-minute input cadence</p>
+          <p className="break-all">Artifact {forecast.artifact_sha256}</p>
+          <p>Interval method: {forecast.uncertainty_method}</p>
+          <ul>{forecast.points.map(point => <li key={point.horizon_minutes}>
+            {point.horizon_minutes} minutes · predicted {point.glucose_mg_dl.toFixed(1)} mg/dL
+            {" "}· interval {point.lower_mg_dl.toFixed(1)}–{point.upper_mg_dl.toFixed(1)} mg/dL
+          </li>)}</ul>
+          <button type="button" className={button} onClick={() => {
+            const identity = forecast.manifest_id;
+            if (!identity) return;
+            setForecast(undefined);
+            void run(async (session, signal) => {
+              const result = await milestoneD(session, session.bearer, signal).forecast(identity);
+              if (!signal.aborted) setForecast(result);
+            });
+          }}>Replay synthetic forecast</button>
+        </div>}
+      </section>}
       <section className="space-y-3">
         <h2 className="text-xl font-semibold">Measured meal</h2>
         {visionSession && <VisionTester candidate session={visionSession} onMealReview={query => {

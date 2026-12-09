@@ -1230,7 +1230,8 @@
         "record_measurement_provenance": {
           "default": false,
           "title": "Record Measurement Provenance",
-          "type": "boolean"
+          "type": "boolean",
+          "x-omittable": true
         },
         "recorded_at": {
           "format": "date-time",
