@@ -221,6 +221,7 @@ def test_canonical_forecast_features(
     def withdraw() -> None:
         if mode.startswith("consent"):
             with Session(case.admin) as session, session.begin():
+                effective_at = session.execute(text("SELECT clock_timestamp()")).scalar_one()
                 writer_started.set()
                 session.add(
                     ConsentRecord(
@@ -228,7 +229,7 @@ def test_canonical_forecast_features(
                         patient_id=case.scope.patient_id,
                         version=2,
                         status="revoked",
-                        effective_at=datetime.now(UTC),
+                        effective_at=effective_at,
                         actor_id=case.scope.actor_id,
                         synthetic=True,
                     )
