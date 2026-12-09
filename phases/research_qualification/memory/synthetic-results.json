@@ -1,0 +1,626 @@
+{
+  "version": "synthetic-memory-comparison-v1",
+  "k": 3,
+  "development": {
+    "queries": 24,
+    "participants": 4,
+    "sha256": "77dfd8e20bc7da2400fb6c0e0ea0f5f4ac33121f5634ef737857cc2d5023fc3e",
+    "pools": 344,
+    "without_primary_match": 5,
+    "without_history": 4,
+    "profiles": {
+      "structured-v1": {
+        "metrics": {
+          "primary_precision_at_k": 0.3611111111111111,
+          "primary_recall_at_k": 0.4816468253968254,
+          "primary_ndcg_at_k": 0.4458067857123792,
+          "primary_reciprocal_rank": 0.5,
+          "secondary_precision_at_k": 0.7916666666666666,
+          "secondary_recall_at_k": 0.5063956876456877,
+          "secondary_ndcg_at_k": 0.8333333333333334,
+          "secondary_reciprocal_rank": 0.8333333333333334
+        },
+        "participant_ndcg_deltas": {
+          "1": 0.0,
+          "2": 0.0,
+          "3": 0.0,
+          "4": 0.0
+        },
+        "paired_primary_ndcg_minus_structured": {
+          "patient_macro_mean": 0.0,
+          "patients": 4,
+          "ci95": [
+            0.0,
+            0.0
+          ]
+        },
+        "primary_ndcg_by_known_context": {
+          "all_context_known": {
+            "queries": 8,
+            "mean": 0.4103928997243276
+          },
+          "missing_context": {
+            "queries": 16,
+            "mean": 0.46351372870640506
+          }
+        },
+        "coverage": 0.8333333333333334,
+        "abstentions": 4,
+        "duplicate_results": 0,
+        "latency_ms_median": 0.1868000254034996,
+        "latency_ms_p95_nearest_rank": 0.30449999030679464
+      },
+      "vector-v1": {
+        "metrics": {
+          "primary_precision_at_k": 0.29166666666666663,
+          "primary_recall_at_k": 0.3531746031746032,
+          "primary_ndcg_at_k": 0.3158010461983536,
+          "primary_reciprocal_rank": 0.3402777777777778,
+          "secondary_precision_at_k": 0.6944444444444444,
+          "secondary_recall_at_k": 0.42514568764568766,
+          "secondary_ndcg_at_k": 0.72410449290642,
+          "secondary_reciprocal_rank": 0.75
+        },
+        "participant_ndcg_deltas": {
+          "1": -0.0884535456628739,
+          "2": -0.2073461577228193,
+          "3": -0.14426151943047263,
+          "4": -0.07996173523993673
+        },
+        "paired_primary_ndcg_minus_structured": {
+          "patient_macro_mean": -0.13000573951402564,
+          "patients": 4,
+          "ci95": [
+            -0.17762300470783296,
+            -0.08420764045140532
+          ]
+        },
+        "primary_ndcg_by_known_context": {
+          "all_context_known": {
+            "queries": 8,
+            "mean": 0.29320498098005426
+          },
+          "missing_context": {
+            "queries": 16,
+            "mean": 0.3270990788075032
+          }
+        },
+        "coverage": 0.8333333333333334,
+        "abstentions": 4,
+        "duplicate_results": 0,
+        "latency_ms_median": 0.8300000336021185,
+        "latency_ms_p95_nearest_rank": 1.47570000262931
+      },
+      "hybrid-v1": {
+        "metrics": {
+          "primary_precision_at_k": 0.29166666666666663,
+          "primary_recall_at_k": 0.3531746031746032,
+          "primary_ndcg_at_k": 0.3158010461983536,
+          "primary_reciprocal_rank": 0.3402777777777778,
+          "secondary_precision_at_k": 0.6944444444444444,
+          "secondary_recall_at_k": 0.42514568764568766,
+          "secondary_ndcg_at_k": 0.72410449290642,
+          "secondary_reciprocal_rank": 0.75
+        },
+        "participant_ndcg_deltas": {
+          "1": -0.0884535456628739,
+          "2": -0.2073461577228193,
+          "3": -0.14426151943047263,
+          "4": -0.07996173523993673
+        },
+        "paired_primary_ndcg_minus_structured": {
+          "patient_macro_mean": -0.13000573951402564,
+          "patients": 4,
+          "ci95": [
+            -0.17762300470783296,
+            -0.08420764045140532
+          ]
+        },
+        "primary_ndcg_by_known_context": {
+          "all_context_known": {
+            "queries": 8,
+            "mean": 0.29320498098005426
+          },
+          "missing_context": {
+            "queries": 16,
+            "mean": 0.3270990788075032
+          }
+        },
+        "coverage": 0.8333333333333334,
+        "abstentions": 4,
+        "duplicate_results": 0,
+        "latency_ms_median": 0.9918500145431608,
+        "latency_ms_p95_nearest_rank": 1.7991000204347074
+      },
+      "food-nutrition-v1": {
+        "metrics": {
+          "primary_precision_at_k": 0.29166666666666663,
+          "primary_recall_at_k": 0.3531746031746032,
+          "primary_ndcg_at_k": 0.3158010461983536,
+          "primary_reciprocal_rank": 0.3402777777777778,
+          "secondary_precision_at_k": 0.7083333333333334,
+          "secondary_recall_at_k": 0.4355623543123543,
+          "secondary_ndcg_at_k": 0.7338811330318941,
+          "secondary_reciprocal_rank": 0.7638888888888888
+        },
+        "participant_ndcg_deltas": {
+          "1": -0.0884535456628739,
+          "2": -0.2073461577228193,
+          "3": -0.14426151943047263,
+          "4": -0.07996173523993673
+        },
+        "paired_primary_ndcg_minus_structured": {
+          "patient_macro_mean": -0.13000573951402564,
+          "patients": 4,
+          "ci95": [
+            -0.17762300470783296,
+            -0.08420764045140532
+          ]
+        },
+        "primary_ndcg_by_known_context": {
+          "all_context_known": {
+            "queries": 8,
+            "mean": 0.29320498098005426
+          },
+          "missing_context": {
+            "queries": 16,
+            "mean": 0.3270990788075032
+          }
+        },
+        "coverage": 0.8333333333333334,
+        "abstentions": 4,
+        "duplicate_results": 0,
+        "latency_ms_median": 0.2142000012099743,
+        "latency_ms_p95_nearest_rank": 0.37099997280165553
+      },
+      "observed-context-v1": {
+        "metrics": {
+          "primary_precision_at_k": 0.4305555555555555,
+          "primary_recall_at_k": 0.5011904761904762,
+          "primary_ndcg_at_k": 0.5390626395814244,
+          "primary_reciprocal_rank": 0.5902777777777778,
+          "secondary_precision_at_k": 0.6805555555555556,
+          "secondary_recall_at_k": 0.430354020979021,
+          "secondary_ndcg_at_k": 0.7019911064907015,
+          "secondary_reciprocal_rank": 0.7430555555555556
+        },
+        "participant_ndcg_deltas": {
+          "1": 0.2737459235132746,
+          "2": -0.09689530278281476,
+          "3": 0.10946786331899104,
+          "4": 0.08670493142672993
+        },
+        "paired_primary_ndcg_minus_structured": {
+          "patient_macro_mean": 0.0932558538690452,
+          "patients": 4,
+          "ci95": [
+            -0.05099524423042859,
+            0.22698567549163842
+          ]
+        },
+        "primary_ndcg_by_known_context": {
+          "all_context_known": {
+            "queries": 8,
+            "mean": 0.5344815403006857
+          },
+          "missing_context": {
+            "queries": 16,
+            "mean": 0.5413531892217938
+          }
+        },
+        "coverage": 0.8333333333333334,
+        "abstentions": 4,
+        "duplicate_results": 0,
+        "latency_ms_median": 0.24689998826943338,
+        "latency_ms_p95_nearest_rank": 0.4214000073261559
+      },
+      "missingness-aware-v1": {
+        "metrics": {
+          "primary_precision_at_k": 0.3472222222222222,
+          "primary_recall_at_k": 0.37688492063492063,
+          "primary_ndcg_at_k": 0.44515368751973977,
+          "primary_reciprocal_rank": 0.5555555555555556,
+          "secondary_precision_at_k": 0.611111111111111,
+          "secondary_recall_at_k": 0.3727151320901321,
+          "secondary_ndcg_at_k": 0.6348660862894908,
+          "secondary_reciprocal_rank": 0.7013888888888888
+        },
+        "participant_ndcg_deltas": {
+          "1": 0.23463936301137825,
+          "2": -0.25844175711994083,
+          "3": 0.004312904390414781,
+          "4": 0.016877096947590042
+        },
+        "paired_primary_ndcg_minus_structured": {
+          "patient_macro_mean": -0.0006530981926394393,
+          "patients": 4,
+          "ci95": [
+            -0.1896120436030581,
+            0.17705774835613738
+          ]
+        },
+        "primary_ndcg_by_known_context": {
+          "all_context_known": {
+            "queries": 8,
+            "mean": 0.35082169954784115
+          },
+          "missing_context": {
+            "queries": 16,
+            "mean": 0.4923196815056891
+          }
+        },
+        "coverage": 0.8333333333333334,
+        "abstentions": 4,
+        "duplicate_results": 0,
+        "latency_ms_median": 0.25480001932010055,
+        "latency_ms_p95_nearest_rank": 0.4401000333018601
+      },
+      "recency-v1": {
+        "metrics": {
+          "primary_precision_at_k": 0.375,
+          "primary_recall_at_k": 0.3956349206349206,
+          "primary_ndcg_at_k": 0.46851571942312054,
+          "primary_reciprocal_rank": 0.5555555555555556,
+          "secondary_precision_at_k": 0.5694444444444444,
+          "secondary_recall_at_k": 0.3435484654234654,
+          "secondary_ndcg_at_k": 0.5983196319523647,
+          "secondary_reciprocal_rank": 0.6805555555555556
+        },
+        "participant_ndcg_deltas": {
+          "1": 0.2839863481723558,
+          "2": -0.19396628924751724,
+          "3": 0.004312904390414781,
+          "4": -0.0034972284722879867
+        },
+        "paired_primary_ndcg_minus_structured": {
+          "patient_macro_mean": 0.022708933710741338,
+          "patients": 4,
+          "ci95": [
+            -0.14634902405370992,
+            0.21211545401119486
+          ]
+        },
+        "primary_ndcg_by_known_context": {
+          "all_context_known": {
+            "queries": 8,
+            "mean": 0.3608566009043177
+          },
+          "missing_context": {
+            "queries": 16,
+            "mean": 0.522345278682522
+          }
+        },
+        "coverage": 0.8333333333333334,
+        "abstentions": 4,
+        "duplicate_results": 0,
+        "latency_ms_median": 0.2934499934781343,
+        "latency_ms_p95_nearest_rank": 0.5307999672368169
+      }
+    }
+  },
+  "held_out": {
+    "queries": 48,
+    "participants": 8,
+    "sha256": "c378c523a0362c99c41f3dfaba8720361e97b0e5973f6f5588c2325de6b48c82",
+    "pools": 688,
+    "without_primary_match": 12,
+    "without_history": 8,
+    "profiles": {
+      "structured-v1": {
+        "metrics": {
+          "primary_precision_at_k": 0.3402777777777778,
+          "primary_recall_at_k": 0.5006944444444444,
+          "primary_ndcg_at_k": 0.46914323263856406,
+          "primary_reciprocal_rank": 0.4965277777777778,
+          "secondary_precision_at_k": 0.7083333333333334,
+          "secondary_recall_at_k": 0.5737148268398269,
+          "secondary_ndcg_at_k": 0.8125,
+          "secondary_reciprocal_rank": 0.8125
+        },
+        "participant_ndcg_deltas": {
+          "10": 0.0,
+          "11": 0.0,
+          "12": 0.0,
+          "5": 0.0,
+          "6": 0.0,
+          "7": 0.0,
+          "8": 0.0,
+          "9": 0.0
+        },
+        "paired_primary_ndcg_minus_structured": {
+          "patient_macro_mean": 0.0,
+          "patients": 8,
+          "ci95": [
+            0.0,
+            0.0
+          ]
+        },
+        "primary_ndcg_by_known_context": {
+          "all_context_known": {
+            "queries": 22,
+            "mean": 0.5329158035270234
+          },
+          "missing_context": {
+            "queries": 26,
+            "mean": 0.4151818265021754
+          }
+        },
+        "coverage": 0.8333333333333334,
+        "abstentions": 8,
+        "duplicate_results": 0,
+        "latency_ms_median": 0.19484999938867986,
+        "latency_ms_p95_nearest_rank": 0.3141000051982701
+      },
+      "vector-v1": {
+        "metrics": {
+          "primary_precision_at_k": 0.2708333333333333,
+          "primary_recall_at_k": 0.39340277777777777,
+          "primary_ndcg_at_k": 0.37323261577523237,
+          "primary_reciprocal_rank": 0.4270833333333333,
+          "secondary_precision_at_k": 0.5972222222222222,
+          "secondary_recall_at_k": 0.46954816017316015,
+          "secondary_ndcg_at_k": 0.6805405092379481,
+          "secondary_reciprocal_rank": 0.7465277777777778
+        },
+        "participant_ndcg_deltas": {
+          "10": -0.16666666666666666,
+          "11": -0.07489157621339249,
+          "12": -0.1532867981913646,
+          "5": -0.11871051108576604,
+          "6": -0.10044258455809908,
+          "7": -0.18552453212757639,
+          "8": 0.0322377339362118,
+          "9": 0.0
+        },
+        "paired_primary_ndcg_minus_structured": {
+          "patient_macro_mean": -0.09591061686333167,
+          "patients": 8,
+          "ci95": [
+            -0.14229174989522578,
+            -0.04237963341297813
+          ]
+        },
+        "primary_ndcg_by_known_context": {
+          "all_context_known": {
+            "queries": 22,
+            "mean": 0.43085074133401335
+          },
+          "missing_context": {
+            "queries": 26,
+            "mean": 0.3244788172254946
+          }
+        },
+        "coverage": 0.8333333333333334,
+        "abstentions": 8,
+        "duplicate_results": 0,
+        "latency_ms_median": 0.8426500135101378,
+        "latency_ms_p95_nearest_rank": 1.4807999832555652
+      },
+      "hybrid-v1": {
+        "metrics": {
+          "primary_precision_at_k": 0.2708333333333333,
+          "primary_recall_at_k": 0.39340277777777777,
+          "primary_ndcg_at_k": 0.37323261577523237,
+          "primary_reciprocal_rank": 0.4270833333333333,
+          "secondary_precision_at_k": 0.5972222222222222,
+          "secondary_recall_at_k": 0.46954816017316015,
+          "secondary_ndcg_at_k": 0.6805405092379481,
+          "secondary_reciprocal_rank": 0.7465277777777778
+        },
+        "participant_ndcg_deltas": {
+          "10": -0.16666666666666666,
+          "11": -0.07489157621339249,
+          "12": -0.1532867981913646,
+          "5": -0.11871051108576604,
+          "6": -0.10044258455809908,
+          "7": -0.18552453212757639,
+          "8": 0.0322377339362118,
+          "9": 0.0
+        },
+        "paired_primary_ndcg_minus_structured": {
+          "patient_macro_mean": -0.09591061686333167,
+          "patients": 8,
+          "ci95": [
+            -0.14229174989522578,
+            -0.04237963341297813
+          ]
+        },
+        "primary_ndcg_by_known_context": {
+          "all_context_known": {
+            "queries": 22,
+            "mean": 0.43085074133401335
+          },
+          "missing_context": {
+            "queries": 26,
+            "mean": 0.3244788172254946
+          }
+        },
+        "coverage": 0.8333333333333334,
+        "abstentions": 8,
+        "duplicate_results": 0,
+        "latency_ms_median": 1.1174000101163983,
+        "latency_ms_p95_nearest_rank": 1.8842000281438231
+      },
+      "food-nutrition-v1": {
+        "metrics": {
+          "primary_precision_at_k": 0.2847222222222222,
+          "primary_recall_at_k": 0.42118055555555556,
+          "primary_ndcg_at_k": 0.39126530570404144,
+          "primary_reciprocal_rank": 0.4444444444444444,
+          "secondary_precision_at_k": 0.625,
+          "secondary_recall_at_k": 0.5101731601731602,
+          "secondary_ndcg_at_k": 0.7131934362729598,
+          "secondary_reciprocal_rank": 0.7569444444444444
+        },
+        "participant_ndcg_deltas": {
+          "10": -0.16666666666666666,
+          "11": -0.07489157621339249,
+          "12": -0.1532867981913646,
+          "5": -0.11871051108576604,
+          "6": -0.10044258455809908,
+          "7": -0.14641797162568002,
+          "8": 0.13739269286478806,
+          "9": 0.0
+        },
+        "paired_primary_ndcg_minus_structured": {
+          "patient_macro_mean": -0.0778779269345226,
+          "patients": 8,
+          "ci95": [
+            -0.1368125348772675,
+            -0.0012520797951133117
+          ]
+        },
+        "primary_ndcg_by_known_context": {
+          "all_context_known": {
+            "queries": 22,
+            "mean": 0.43085074133401335
+          },
+          "missing_context": {
+            "queries": 26,
+            "mean": 0.35776993709406524
+          }
+        },
+        "coverage": 0.8333333333333334,
+        "abstentions": 8,
+        "duplicate_results": 0,
+        "latency_ms_median": 0.22265000734478235,
+        "latency_ms_p95_nearest_rank": 0.361700018402189
+      },
+      "observed-context-v1": {
+        "metrics": {
+          "primary_precision_at_k": 0.4097222222222222,
+          "primary_recall_at_k": 0.5706597222222222,
+          "primary_ndcg_at_k": 0.585051342136291,
+          "primary_reciprocal_rank": 0.625,
+          "secondary_precision_at_k": 0.5277777777777778,
+          "secondary_recall_at_k": 0.39826839826839827,
+          "secondary_ndcg_at_k": 0.5896983227977375,
+          "secondary_reciprocal_rank": 0.6770833333333334
+        },
+        "participant_ndcg_deltas": {
+          "10": 0.12930872040091426,
+          "11": -0.035785015711496095,
+          "12": -0.0322377339362118,
+          "5": 0.14641797162568002,
+          "6": 0.03910656050189637,
+          "7": 0.11085869289906795,
+          "8": 0.35358202837431996,
+          "9": 0.21601365182764423
+        },
+        "paired_primary_ndcg_minus_structured": {
+          "patient_macro_mean": 0.11590810949772687,
+          "patients": 8,
+          "ci95": [
+            0.03451055958533267,
+            0.2013126135303751
+          ]
+        },
+        "primary_ndcg_by_known_context": {
+          "all_context_known": {
+            "queries": 22,
+            "mean": 0.6726467554046486
+          },
+          "missing_context": {
+            "queries": 26,
+            "mean": 0.5109321462938345
+          }
+        },
+        "coverage": 0.8333333333333334,
+        "abstentions": 8,
+        "duplicate_results": 0,
+        "latency_ms_median": 0.29284998890943825,
+        "latency_ms_p95_nearest_rank": 0.5843000253662467
+      },
+      "missingness-aware-v1": {
+        "metrics": {
+          "primary_precision_at_k": 0.3194444444444444,
+          "primary_recall_at_k": 0.48020833333333335,
+          "primary_ndcg_at_k": 0.4604822390324524,
+          "primary_reciprocal_rank": 0.5451388888888888,
+          "secondary_precision_at_k": 0.4722222222222222,
+          "secondary_recall_at_k": 0.3752592893217893,
+          "secondary_ndcg_at_k": 0.508664184077724,
+          "secondary_reciprocal_rank": 0.5972222222222222
+        },
+        "participant_ndcg_deltas": {
+          "10": -0.08845354566287393,
+          "11": -0.07489157621339249,
+          "12": -0.04952266884286527,
+          "5": 0.03259551859227886,
+          "6": -0.15630061162869413,
+          "7": -0.038930876820008675,
+          "8": 0.20577322716856303,
+          "9": 0.10044258455809908
+        },
+        "paired_primary_ndcg_minus_structured": {
+          "patient_macro_mean": -0.00866099360611169,
+          "patients": 8,
+          "ci95": [
+            -0.08160667955742532,
+            0.06870058290138148
+          ]
+        },
+        "primary_ndcg_by_known_context": {
+          "all_context_known": {
+            "queries": 22,
+            "mean": 0.45834175111969505
+          },
+          "missing_context": {
+            "queries": 26,
+            "mean": 0.4622934211124778
+          }
+        },
+        "coverage": 0.8333333333333334,
+        "abstentions": 8,
+        "duplicate_results": 0,
+        "latency_ms_median": 0.2792000013869256,
+        "latency_ms_p95_nearest_rank": 0.5201000021770597
+      },
+      "recency-v1": {
+        "metrics": {
+          "primary_precision_at_k": 0.29166666666666663,
+          "primary_recall_at_k": 0.44722222222222224,
+          "primary_ndcg_at_k": 0.43440158294796427,
+          "primary_reciprocal_rank": 0.5208333333333334,
+          "secondary_precision_at_k": 0.4236111111111111,
+          "secondary_recall_at_k": 0.35273944805194807,
+          "secondary_ndcg_at_k": 0.4774565188496565,
+          "secondary_reciprocal_rank": 0.5798611111111112
+        },
+        "participant_ndcg_deltas": {
+          "10": -0.08845354566287393,
+          "11": -0.13442893273045486,
+          "12": -0.04952266884286527,
+          "5": -0.006511041909617506,
+          "6": -0.16020567806004551,
+          "7": -0.038930876820008675,
+          "8": 0.1254036539695629,
+          "9": 0.07471589253150478
+        },
+        "paired_primary_ndcg_minus_structured": {
+          "patient_macro_mean": -0.03474164969059976,
+          "patients": 8,
+          "ci95": [
+            -0.09790989335490284,
+            0.02695698339644714
+          ]
+        },
+        "primary_ndcg_by_known_context": {
+          "all_context_known": {
+            "queries": 22,
+            "mean": 0.4357370756514383
+          },
+          "missing_context": {
+            "queries": 26,
+            "mean": 0.43327155066040934
+          }
+        },
+        "coverage": 0.8333333333333334,
+        "abstentions": 8,
+        "duplicate_results": 0,
+        "latency_ms_median": 0.32104997080750763,
+        "latency_ms_p95_nearest_rank": 0.5518000107258558
+      }
+    }
+  }
+}

@@ -261,13 +261,21 @@ def test_native_onnx_engineering_parity_and_serving_refusal(tmp_path: Path) -> N
         load_artifact(root, serving=False)
 
 
-def test_artifact_escape_and_symlinks(tmp_path: Path) -> None:
-    (tmp_path / "data").write_bytes(b"a")
-    (tmp_path / "alias").symlink_to(tmp_path / "data")
-    with pytest.raises(ValueError):
-        child_path(tmp_path, "alias", 100)
+def test_artifact_path_escape(tmp_path: Path) -> None:
     with pytest.raises(ValueError):
         child_path(tmp_path, "../escape", 100)
+
+
+def test_artifact_symlink(tmp_path: Path) -> None:
+    (tmp_path / "data").write_bytes(b"a")
+    try:
+        (tmp_path / "alias").symlink_to(tmp_path / "data")
+    except OSError as exc:
+        if getattr(exc, "winerror", None) == 1314:
+            pytest.skip("Windows account lacks the create-symbolic-links privilege")
+        raise
+    with pytest.raises(ValueError):
+        child_path(tmp_path, "alias", 100)
 
 
 def fast_processor(data: bytes, mime: str, root: str, operation: str) -> dict[str, Any]:

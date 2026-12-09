@@ -1,0 +1,39 @@
+name: Independent metabolic research
+on:
+  push:
+    branches: ["workstream/archit-v2-research-qualification"]
+  pull_request:
+    paths:
+      - "phases/**"
+      - "tests/**"
+      - "scripts/**"
+      - "apps/api/**"
+      - ".github/workflows/independent-research.yml"
+      - "pyproject.toml"
+      - "uv.lock"
+permissions:
+  contents: read
+jobs:
+  synthetic-research:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python -m pip install uv==0.13.6
+      - run: uv sync --frozen --all-packages
+      - name: Run offline research regressions on authored fixtures
+        run: >-
+          uv run --frozen --with scikit-learn==1.9.1 --with xgboost==3.4.1
+          --with scipy==1.18.1
+          python -m pytest -q phases/phase-05-memory/tests phases/phase-06-forecasting/tests
+          phases/phase-07-personalization/tests phases/phase-08-safety/tests phases/research_qualification
+          tests/test_forecast_artifact_verifier.py tests/test_forecast_offline_inference.py
+          tests/test_forecast_research_metrics.py tests/test_forecast_uncertainty.py
+          tests/test_phase08_release_qualification.py

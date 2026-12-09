@@ -1,0 +1,1291 @@
+{
+  "reports": [
+    {
+      "report": "three-dataset-v1/pooled/report.json",
+      "report_sha256": "bba5aa1f7750a16900047a052f0779df70f2dc5a311991a0b3d2fc6bd830de3e",
+      "feature_version": "offline-local12-context-mask-replay-v1",
+      "feature_count": null,
+      "context_policy": null,
+      "selected_profiles": "xgb-context",
+      "split_counts": {
+        "fit": {
+          "windows": 42099,
+          "patients": 28,
+          "by_dataset": {
+            "ohio": 8082,
+            "physiocgm": 9840,
+            "azt1d": 24177
+          }
+        },
+        "validation": {
+          "windows": 10455,
+          "patients": 28,
+          "by_dataset": {
+            "ohio": 2004,
+            "physiocgm": 2447,
+            "azt1d": 6004
+          }
+        },
+        "calibration": {
+          "windows": 22493,
+          "patients": 9,
+          "by_dataset": {
+            "ohio": 4669,
+            "physiocgm": 11816,
+            "azt1d": 6008
+          }
+        },
+        "test": {
+          "windows": 22800,
+          "patients": 9,
+          "by_dataset": {
+            "ohio": 6550,
+            "physiocgm": 11678,
+            "azt1d": 4572
+          }
+        }
+      }
+    },
+    {
+      "report": "three-dataset-v1/external-azt1d/report.json",
+      "report_sha256": "cd9b6f48839f84d1262f89c547627d72044855d2c25ab651f0ac6c85534eb485",
+      "feature_version": "offline-local12-context-mask-replay-v1",
+      "feature_count": null,
+      "context_policy": null,
+      "selected_profiles": "xgb-context",
+      "split_counts": {
+        "fit": {
+          "windows": 22051,
+          "patients": 12,
+          "by_dataset": {
+            "ohio": 9097,
+            "physiocgm": 12954
+          }
+        },
+        "validation": {
+          "windows": 5481,
+          "patients": 12,
+          "by_dataset": {
+            "ohio": 2255,
+            "physiocgm": 3226
+          }
+        },
+        "calibration": {
+          "windows": 28286,
+          "patients": 10,
+          "by_dataset": {
+            "ohio": 8690,
+            "physiocgm": 19596
+          }
+        },
+        "test": {
+          "windows": 40900,
+          "patients": 24,
+          "by_dataset": {
+            "azt1d": 40900
+          }
+        }
+      }
+    },
+    {
+      "report": "three-dataset-v1/external-ohio/report.json",
+      "report_sha256": "1aa70a5b47c3213ce88bbab0d0c38fa926b9ed3c01d0bb262eed8376ce17ea33",
+      "feature_version": "offline-local12-context-mask-replay-v1",
+      "feature_count": null,
+      "context_policy": null,
+      "selected_profiles": "xgb-context",
+      "split_counts": {
+        "fit": {
+          "windows": 38835,
+          "patients": 24,
+          "by_dataset": {
+            "physiocgm": 12954,
+            "azt1d": 25881
+          }
+        },
+        "validation": {
+          "windows": 9652,
+          "patients": 24,
+          "by_dataset": {
+            "physiocgm": 3226,
+            "azt1d": 6426
+          }
+        },
+        "calibration": {
+          "windows": 28041,
+          "patients": 10,
+          "by_dataset": {
+            "physiocgm": 19596,
+            "azt1d": 8445
+          }
+        },
+        "test": {
+          "windows": 24801,
+          "patients": 12,
+          "by_dataset": {
+            "ohio": 24801
+          }
+        }
+      }
+    },
+    {
+      "report": "three-dataset-v1/external-physiocgm/report.json",
+      "report_sha256": "17652337946cf735e0d10250d8af941c85623e93883b52828feb937a178af176",
+      "feature_version": "offline-local12-context-mask-replay-v1",
+      "feature_count": null,
+      "context_policy": null,
+      "selected_profiles": "xgb-context",
+      "split_counts": {
+        "fit": {
+          "windows": 34978,
+          "patients": 26,
+          "by_dataset": {
+            "ohio": 9097,
+            "azt1d": 25881
+          }
+        },
+        "validation": {
+          "windows": 8681,
+          "patients": 26,
+          "by_dataset": {
+            "ohio": 2255,
+            "azt1d": 6426
+          }
+        },
+        "calibration": {
+          "windows": 17135,
+          "patients": 10,
+          "by_dataset": {
+            "ohio": 8690,
+            "azt1d": 8445
+          }
+        },
+        "test": {
+          "windows": 35813,
+          "patients": 10,
+          "by_dataset": {
+            "physiocgm": 35813
+          }
+        }
+      }
+    },
+    {
+      "report": "history-v3/pooled/report.json",
+      "report_sha256": "63bbb05c67d04dc38ceff803b5057d870c068653e850732d7c96b407736ddd0f",
+      "feature_version": "offline-causal-history-v3",
+      "feature_count": 77,
+      "context_policy": "event-time-replay",
+      "selected_profiles": "long-context-huber",
+      "split_counts": {
+        "fit": 42099,
+        "validation": 8356,
+        "calibration": 22493,
+        "test": 22800
+      }
+    },
+    {
+      "report": "history-v3/external-azt1d/report.json",
+      "report_sha256": "ad63f1823262dad9e8ea29cd6216f2375143979067d9ed100594c21875b2c9bc",
+      "feature_version": "offline-causal-history-v3",
+      "feature_count": 77,
+      "context_policy": "event-time-replay",
+      "selected_profiles": "long-context-huber",
+      "split_counts": {
+        "fit": 22051,
+        "validation": 4550,
+        "calibration": 28286,
+        "test": 40900
+      }
+    },
+    {
+      "report": "history-v3/external-ohio/report.json",
+      "report_sha256": "d7c3df9e135223a89543812d68668319fbcea788fd71035a03855d791f25934c",
+      "feature_version": "offline-causal-history-v3",
+      "feature_count": 77,
+      "context_policy": "event-time-replay",
+      "selected_profiles": "long-context-huber",
+      "split_counts": {
+        "fit": 38835,
+        "validation": 7801,
+        "calibration": 28041,
+        "test": 24801
+      }
+    },
+    {
+      "report": "history-v3/external-physiocgm/report.json",
+      "report_sha256": "5df6186ddaa75f95869990cede38a956e59ed43a26f49669a722d2b97c109d8d",
+      "feature_version": "offline-causal-history-v3",
+      "feature_count": 77,
+      "context_policy": "event-time-replay",
+      "selected_profiles": "long-context-huber",
+      "split_counts": {
+        "fit": 34978,
+        "validation": 6777,
+        "calibration": 17135,
+        "test": 35813
+      }
+    },
+    {
+      "report": "history-v4/pooled/report.json",
+      "report_sha256": "21f8fb892ce51ded1ee16034c15e57b8eaedd77a49bd0bc7a6f0e111df108dc2",
+      "feature_version": "offline-causal-history-v4",
+      "feature_count": 82,
+      "context_policy": "event-time-replay",
+      "selected_profiles": "long-context-huber",
+      "split_counts": {
+        "fit": 42099,
+        "validation": 8356,
+        "calibration": 22493,
+        "test": 22800
+      }
+    },
+    {
+      "report": "history-v4/external-azt1d/report.json",
+      "report_sha256": "9a1b28cb8abe409590a49db791e32ca74bb937bd46d1606e2362e01dea252297",
+      "feature_version": "offline-causal-history-v4",
+      "feature_count": 82,
+      "context_policy": "event-time-replay",
+      "selected_profiles": "long-context-huber",
+      "split_counts": {
+        "fit": 22051,
+        "validation": 4550,
+        "calibration": 28286,
+        "test": 40900
+      }
+    },
+    {
+      "report": "history-v4/external-ohio/report.json",
+      "report_sha256": "45d09c73e171608fad95d552a29ce10126a1854bb52134cf958695c18934748a",
+      "feature_version": "offline-causal-history-v4",
+      "feature_count": 82,
+      "context_policy": "event-time-replay",
+      "selected_profiles": "long-context-huber",
+      "split_counts": {
+        "fit": 38835,
+        "validation": 7801,
+        "calibration": 28041,
+        "test": 24801
+      }
+    },
+    {
+      "report": "history-v4/external-physiocgm/report.json",
+      "report_sha256": "37380b876916773873ec59ff032ef57002e4edb58a00932075686902ced03712",
+      "feature_version": "offline-causal-history-v4",
+      "feature_count": 82,
+      "context_policy": "event-time-replay",
+      "selected_profiles": "long-context-huber",
+      "split_counts": {
+        "fit": 34978,
+        "validation": 6777,
+        "calibration": 17135,
+        "test": 35813
+      }
+    },
+    {
+      "report": "history-v4-dense/pooled/report.json",
+      "report_sha256": "a35c1531b95903989cd70c71ee5e2eed2cfc1791b528c58db5cb1a7556c531b6",
+      "feature_version": "offline-causal-history-v4",
+      "feature_count": 82,
+      "context_policy": "event-time-replay",
+      "selected_profiles": "history-ensemble",
+      "split_counts": {
+        "fit": 83877,
+        "validation": 8356,
+        "calibration": 22493,
+        "test": 22800
+      }
+    },
+    {
+      "report": "history-v4-dense/external-azt1d/report.json",
+      "report_sha256": "0a96817932fb7c16f3d7d59f980f846f09bdf4285cd3797a841ff45b77f89946",
+      "feature_version": "offline-causal-history-v4",
+      "feature_count": 82,
+      "context_policy": "event-time-replay",
+      "selected_profiles": "long-context-huber",
+      "split_counts": {
+        "fit": 43991,
+        "validation": 4550,
+        "calibration": 28286,
+        "test": 40900
+      }
+    },
+    {
+      "report": "history-v4-dense/external-ohio/report.json",
+      "report_sha256": "cbdd06f222b7ef72ea8f68d122b6e75bb95ca3455fca467ac9427f55d702c077",
+      "feature_version": "offline-causal-history-v4",
+      "feature_count": 82,
+      "context_policy": "event-time-replay",
+      "selected_profiles": "long-context-huber",
+      "split_counts": {
+        "fit": 77382,
+        "validation": 7801,
+        "calibration": 28041,
+        "test": 24801
+      }
+    },
+    {
+      "report": "history-v4-dense/external-physiocgm/report.json",
+      "report_sha256": "64c709b12cfab8dc694e413fc5dcc338c013f7b66ac2b54a6cad24a636a7fd06",
+      "feature_version": "offline-causal-history-v4",
+      "feature_count": 82,
+      "context_policy": "event-time-replay",
+      "selected_profiles": "long-context-huber",
+      "split_counts": {
+        "fit": 69643,
+        "validation": 6777,
+        "calibration": 17135,
+        "test": 35813
+      }
+    },
+    {
+      "report": "analogues-v5/pooled/report.json",
+      "report_sha256": "bb5bfdbdb848dc51a9218e6a10af416d40476479226e292ded94d4b61f4b4fde",
+      "feature_version": "offline-causal-analogues-v5",
+      "feature_count": 97,
+      "context_policy": "event-time-replay",
+      "selected_profiles": [
+        "v4",
+        "v4-analogue-blend",
+        "v4-analogue-blend",
+        "v4-analogue-blend"
+      ],
+      "split_counts": {
+        "fit": 42099,
+        "validation": 8356,
+        "calibration": 22493,
+        "test": 22800
+      }
+    },
+    {
+      "report": "analogues-v5/external-azt1d/report.json",
+      "report_sha256": "2bb058a4965f8416ee8b35382d923ac66b1976b628b852a1a1460a41b94be750",
+      "feature_version": "offline-causal-analogues-v5",
+      "feature_count": 97,
+      "context_policy": "event-time-replay",
+      "selected_profiles": [
+        "v4",
+        "v4-analogue-blend",
+        "v4-analogue-blend",
+        "v4-analogue-blend"
+      ],
+      "split_counts": {
+        "fit": 22051,
+        "validation": 4550,
+        "calibration": 28286,
+        "test": 40900
+      }
+    },
+    {
+      "report": "analogues-v5/external-ohio/report.json",
+      "report_sha256": "108309b582fedf21223f7e1b39ec72812da7f5c3557b789fa5e5ba46b5ecae25",
+      "feature_version": "offline-causal-analogues-v5",
+      "feature_count": 97,
+      "context_policy": "event-time-replay",
+      "selected_profiles": [
+        "analogue-l1",
+        "analogue-l1",
+        "analogue-l1",
+        "v4-analogue-blend"
+      ],
+      "split_counts": {
+        "fit": 38835,
+        "validation": 7801,
+        "calibration": 28041,
+        "test": 24801
+      }
+    },
+    {
+      "report": "analogues-v5/external-physiocgm/report.json",
+      "report_sha256": "e3e6764b31314e0827bfd080e85d565a9da839366155d1f78877afdbbdc347c4",
+      "feature_version": "offline-causal-analogues-v5",
+      "feature_count": 97,
+      "context_policy": "event-time-replay",
+      "selected_profiles": [
+        "analogue-blend",
+        "analogue-l1",
+        "analogue-blend",
+        "v4-analogue-blend"
+      ],
+      "split_counts": {
+        "fit": 34978,
+        "validation": 6777,
+        "calibration": 17135,
+        "test": 35813
+      }
+    },
+    {
+      "report": "analogues-v5-neural/pooled/report.json",
+      "report_sha256": "09f860c7d361110481259080180f9149d493c98527d68d5a30c835bf8430a6a2",
+      "feature_version": "offline-causal-analogues-v5",
+      "feature_count": 97,
+      "context_policy": "event-time-replay",
+      "selected_profiles": [
+        "v4",
+        "three-model-blend",
+        "three-model-blend",
+        "three-model-blend"
+      ],
+      "split_counts": {
+        "fit": 42099,
+        "validation": 8356,
+        "calibration": 22493,
+        "test": 22800
+      }
+    },
+    {
+      "report": "analogues-v5-neural/external-azt1d/report.json",
+      "report_sha256": "71cee976230048cecd18791d32e9fb86db35c18e30ff3e7eb357ae6ba5ce0969",
+      "feature_version": "offline-causal-analogues-v5",
+      "feature_count": 97,
+      "context_policy": "event-time-replay",
+      "selected_profiles": [
+        "v4",
+        "v4-analogue-blend",
+        "v4-analogue-blend",
+        "three-model-blend"
+      ],
+      "split_counts": {
+        "fit": 22051,
+        "validation": 4550,
+        "calibration": 28286,
+        "test": 40900
+      }
+    },
+    {
+      "report": "analogues-v5-neural/external-ohio/report.json",
+      "report_sha256": "2d7f5580fcebb17fbe3831c45640d8dc3a13736bf3914867374c520445da75c9",
+      "feature_version": "offline-causal-analogues-v5",
+      "feature_count": 97,
+      "context_policy": "event-time-replay",
+      "selected_profiles": [
+        "analogue-l1",
+        "analogue-l1",
+        "three-model-blend",
+        "three-model-blend"
+      ],
+      "split_counts": {
+        "fit": 38835,
+        "validation": 7801,
+        "calibration": 28041,
+        "test": 24801
+      }
+    },
+    {
+      "report": "analogues-v5-neural/external-physiocgm/report.json",
+      "report_sha256": "96c0eb646af9208a5a9ed28f2688989cd35b2bb14d71b03eefdd17060bbbcfa3",
+      "feature_version": "offline-causal-analogues-v5",
+      "feature_count": 97,
+      "context_policy": "event-time-replay",
+      "selected_profiles": [
+        "analogue-blend",
+        "three-model-blend",
+        "analogue-neural-blend",
+        "three-model-blend"
+      ],
+      "split_counts": {
+        "fit": 34978,
+        "validation": 6777,
+        "calibration": 17135,
+        "test": 35813
+      }
+    },
+    {
+      "report": "uncertainty-v2/pooled/report.json",
+      "report_sha256": "5ad3551e7ad2cd00ad80da15d5e5e8693f1c24f6ccec048e810590c2a05612a7",
+      "feature_version": null,
+      "feature_count": 38,
+      "context_policy": null,
+      "selected_profiles": null,
+      "split_counts": null
+    },
+    {
+      "report": "uncertainty-v2/external-azt1d/report.json",
+      "report_sha256": "8ee4d26a2055054db8495e79185a6e4660390f07eec8b8dd55eae19cb5f37645",
+      "feature_version": null,
+      "feature_count": 38,
+      "context_policy": null,
+      "selected_profiles": null,
+      "split_counts": null
+    },
+    {
+      "report": "uncertainty-v2/external-ohio/report.json",
+      "report_sha256": "900af89e06fd8268fed5005cbf14bf0e8654a5401b82b5be2a4668db9ca432ea",
+      "feature_version": null,
+      "feature_count": 38,
+      "context_policy": null,
+      "selected_profiles": null,
+      "split_counts": null
+    },
+    {
+      "report": "uncertainty-v2/external-physiocgm/report.json",
+      "report_sha256": "7c45b1b912d6c5eb3654733023bc52d54f08ae83a81a64d724a79e0776e52bbf",
+      "feature_version": null,
+      "feature_count": 38,
+      "context_policy": null,
+      "selected_profiles": null,
+      "split_counts": null
+    }
+  ],
+  "components": [
+    {
+      "path_in_local_results": "three-dataset-v1/pooled/ridge-cgm.json",
+      "expected_sha256": "10a4918fb4ffbc1eb06400fd3517da6339d27e1674c4c6bbb47f0c04556e63f7",
+      "status": "verified",
+      "referenced_by": "three-dataset-v1/pooled/report.json",
+      "model_format": "json"
+    },
+    {
+      "path_in_local_results": "three-dataset-v1/pooled/ridge-context.json",
+      "expected_sha256": "39f42f08a13c994d968630fb19c0f5f396773243edb07f19cc100cb970a64a38",
+      "status": "verified",
+      "referenced_by": "three-dataset-v1/pooled/report.json",
+      "model_format": "json"
+    },
+    {
+      "path_in_local_results": "three-dataset-v1/pooled/xgb-cgm.json",
+      "expected_sha256": "60e0d827cc2c45a703e39cb1b3e3186ed94c9ebdf8555d5f4da3864f19ce44d2",
+      "status": "verified",
+      "referenced_by": "three-dataset-v1/pooled/report.json",
+      "model_format": "json"
+    },
+    {
+      "path_in_local_results": "three-dataset-v1/pooled/xgb-context.json",
+      "expected_sha256": "7a62f53dfff9743819059d2181cb20b24a8b8940cb6754cfd8351747f686ab43",
+      "status": "verified",
+      "referenced_by": "three-dataset-v1/pooled/report.json",
+      "model_format": "json"
+    },
+    {
+      "path_in_local_results": "three-dataset-v1/external-azt1d/ridge-cgm.json",
+      "expected_sha256": "fd845f687439ab576787bd0cf9dbe334187284e157a8d0f43f082cb873168ede",
+      "status": "verified",
+      "referenced_by": "three-dataset-v1/external-azt1d/report.json",
+      "model_format": "json"
+    },
+    {
+      "path_in_local_results": "three-dataset-v1/external-azt1d/ridge-context.json",
+      "expected_sha256": "d9474447b158471562314e9dc8d4b9215f8f0747d14764f36233e7314f8056e5",
+      "status": "verified",
+      "referenced_by": "three-dataset-v1/external-azt1d/report.json",
+      "model_format": "json"
+    },
+    {
+      "path_in_local_results": "three-dataset-v1/external-azt1d/xgb-cgm.json",
+      "expected_sha256": "6bd306aa7b2ec10159ceba14f619650c174a8ea47e52ee4ba9bbc5e9f3f186c6",
+      "status": "verified",
+      "referenced_by": "three-dataset-v1/external-azt1d/report.json",
+      "model_format": "json"
+    },
+    {
+      "path_in_local_results": "three-dataset-v1/external-azt1d/xgb-context.json",
+      "expected_sha256": "16b76cf2492dbebc133f980e02c387f13f784846321a820d2c8154c2e59ce157",
+      "status": "verified",
+      "referenced_by": "three-dataset-v1/external-azt1d/report.json",
+      "model_format": "json"
+    },
+    {
+      "path_in_local_results": "three-dataset-v1/external-ohio/ridge-cgm.json",
+      "expected_sha256": "d03b8ebcd6f9526bd5e9a427d1e009913869950ed12a0164894220fc6147c9bd",
+      "status": "verified",
+      "referenced_by": "three-dataset-v1/external-ohio/report.json",
+      "model_format": "json"
+    },
+    {
+      "path_in_local_results": "three-dataset-v1/external-ohio/ridge-context.json",
+      "expected_sha256": "b7d40b0bc6aad63b37332de74f9bf6bf4b5bbf2b32dbce02411d7d3fcd753a7f",
+      "status": "verified",
+      "referenced_by": "three-dataset-v1/external-ohio/report.json",
+      "model_format": "json"
+    },
+    {
+      "path_in_local_results": "three-dataset-v1/external-ohio/xgb-cgm.json",
+      "expected_sha256": "57f58c9991c8bee589dc5a77ee96cfe81b671e7e3bf965f9c026931d7ed8d04a",
+      "status": "verified",
+      "referenced_by": "three-dataset-v1/external-ohio/report.json",
+      "model_format": "json"
+    },
+    {
+      "path_in_local_results": "three-dataset-v1/external-ohio/xgb-context.json",
+      "expected_sha256": "0557940d4757c5dc158d2f015842d75b5f50e0b4c58eef14b12dd4ea564c2f97",
+      "status": "verified",
+      "referenced_by": "three-dataset-v1/external-ohio/report.json",
+      "model_format": "json"
+    },
+    {
+      "path_in_local_results": "three-dataset-v1/external-physiocgm/ridge-cgm.json",
+      "expected_sha256": "162d554e7af6ebf543f6424cd90308d4beeedffd38590ce110060232a1112728",
+      "status": "verified",
+      "referenced_by": "three-dataset-v1/external-physiocgm/report.json",
+      "model_format": "json"
+    },
+    {
+      "path_in_local_results": "three-dataset-v1/external-physiocgm/ridge-context.json",
+      "expected_sha256": "9fa1ad117b1cdb488bdbfdc7799e51b337ea1af7dc8b66743fe4f1b1ee7df789",
+      "status": "verified",
+      "referenced_by": "three-dataset-v1/external-physiocgm/report.json",
+      "model_format": "json"
+    },
+    {
+      "path_in_local_results": "three-dataset-v1/external-physiocgm/xgb-cgm.json",
+      "expected_sha256": "6478cd8b9440d3cd5c4a0ee271517595fd19c8ff4e02192d54045493f4d4bcd7",
+      "status": "verified",
+      "referenced_by": "three-dataset-v1/external-physiocgm/report.json",
+      "model_format": "json"
+    },
+    {
+      "path_in_local_results": "three-dataset-v1/external-physiocgm/xgb-context.json",
+      "expected_sha256": "49e15c4975e348cd78764e4d155c06d072f9299184295fbbf3d440cb9b01a5f0",
+      "status": "verified",
+      "referenced_by": "three-dataset-v1/external-physiocgm/report.json",
+      "model_format": "json"
+    },
+    {
+      "path_in_local_results": "history-v3/pooled/long-cgm.json",
+      "expected_sha256": "bc1507e75cccfa7be0e38a3aeb5412021fb0e21fe543643e73c10dc760967a4a",
+      "status": "verified",
+      "referenced_by": "history-v3/pooled/report.json",
+      "model_format": "json"
+    },
+    {
+      "path_in_local_results": "history-v3/pooled/long-context-huber.json",
+      "expected_sha256": "3a74c3c44fefcff4a67b3cb5e167c4f981f316434a4fecb6aa847a8e594566df",
+      "status": "verified",
+      "referenced_by": "history-v3/pooled/report.json",
+      "model_format": "json"
+    },
+    {
+      "path_in_local_results": "history-v3/pooled/long-context.json",
+      "expected_sha256": "082e9ac49204fb5af3cb070e522cf1764c48793387305ffd2ad93c39a357ae50",
+      "status": "verified",
+      "referenced_by": "history-v3/pooled/report.json",
+      "model_format": "json"
+    },
+    {
+      "path_in_local_results": "three-dataset-v1/pooled/xgb-context.json",
+      "expected_sha256": "7a62f53dfff9743819059d2181cb20b24a8b8940cb6754cfd8351747f686ab43",
+      "status": "verified",
+      "referenced_by": "history-v3/pooled/report.json",
+      "model_format": "json"
+    },
+    {
+      "path_in_local_results": "history-v3/external-azt1d/long-cgm.json",
+      "expected_sha256": "672e56b5d21fc29cc5029958144ef8e6b744dd397c2dfb69dd685d2c7e34ac81",
+      "status": "verified",
+      "referenced_by": "history-v3/external-azt1d/report.json",
+      "model_format": "json"
+    },
+    {
+      "path_in_local_results": "history-v3/external-azt1d/long-context-huber.json",
+      "expected_sha256": "3ae7cf3837a18d37424eaa072f100af3795a494981c81c351c7e421da88899ac",
+      "status": "verified",
+      "referenced_by": "history-v3/external-azt1d/report.json",
+      "model_format": "json"
+    },
+    {
+      "path_in_local_results": "history-v3/external-azt1d/long-context.json",
+      "expected_sha256": "e7032b6fa77d7eb2bc8598a9573a78c6827f143ce5c8248faffb820e9133edae",
+      "status": "verified",
+      "referenced_by": "history-v3/external-azt1d/report.json",
+      "model_format": "json"
+    },
+    {
+      "path_in_local_results": "three-dataset-v1/external-azt1d/xgb-context.json",
+      "expected_sha256": "16b76cf2492dbebc133f980e02c387f13f784846321a820d2c8154c2e59ce157",
+      "status": "verified",
+      "referenced_by": "history-v3/external-azt1d/report.json",
+      "model_format": "json"
+    },
+    {
+      "path_in_local_results": "history-v3/external-ohio/long-cgm.json",
+      "expected_sha256": "a7c85a23f7d33762e1f4a0ea798d7163e0881da2425ccf2e1a549b152ac19f64",
+      "status": "verified",
+      "referenced_by": "history-v3/external-ohio/report.json",
+      "model_format": "json"
+    },
+    {
+      "path_in_local_results": "history-v3/external-ohio/long-context-huber.json",
+      "expected_sha256": "675529d5eb7b27d93433675b95f9cdc6a041805ac54e088cf288ac59badbe992",
+      "status": "verified",
+      "referenced_by": "history-v3/external-ohio/report.json",
+      "model_format": "json"
+    },
+    {
+      "path_in_local_results": "history-v3/external-ohio/long-context.json",
+      "expected_sha256": "6c60f70f2f30fd2184d3852a4f7ab434f43f8b81e4229a80f9c23cab2f618538",
+      "status": "verified",
+      "referenced_by": "history-v3/external-ohio/report.json",
+      "model_format": "json"
+    },
+    {
+      "path_in_local_results": "three-dataset-v1/external-ohio/xgb-context.json",
+      "expected_sha256": "0557940d4757c5dc158d2f015842d75b5f50e0b4c58eef14b12dd4ea564c2f97",
+      "status": "verified",
+      "referenced_by": "history-v3/external-ohio/report.json",
+      "model_format": "json"
+    },
+    {
+      "path_in_local_results": "history-v3/external-physiocgm/long-cgm.json",
+      "expected_sha256": "14fb5d65529f838a8d69dc1cff107f44dc5984c6ca5d5fd01ff102ce3e88c35d",
+      "status": "verified",
+      "referenced_by": "history-v3/external-physiocgm/report.json",
+      "model_format": "json"
+    },
+    {
+      "path_in_local_results": "history-v3/external-physiocgm/long-context-huber.json",
+      "expected_sha256": "12d7c763cd3f28f95db01266439055f9b8d8484aaa2cafc354d1cb14b8eba65e",
+      "status": "verified",
+      "referenced_by": "history-v3/external-physiocgm/report.json",
+      "model_format": "json"
+    },
+    {
+      "path_in_local_results": "history-v3/external-physiocgm/long-context.json",
+      "expected_sha256": "79c91ba27beb61e568a3f907b9f29888df301c930dcc7e853c4b7b895070c8e8",
+      "status": "verified",
+      "referenced_by": "history-v3/external-physiocgm/report.json",
+      "model_format": "json"
+    },
+    {
+      "path_in_local_results": "three-dataset-v1/external-physiocgm/xgb-context.json",
+      "expected_sha256": "49e15c4975e348cd78764e4d155c06d072f9299184295fbbf3d440cb9b01a5f0",
+      "status": "verified",
+      "referenced_by": "history-v3/external-physiocgm/report.json",
+      "model_format": "json"
+    },
+    {
+      "path_in_local_results": "history-v4/pooled/long-cgm.json",
+      "expected_sha256": "123f693f4901349a14c4c6a3f81543958538c10a91a03568ebe407d35176616b",
+      "status": "verified",
+      "referenced_by": "history-v4/pooled/report.json",
+      "model_format": "json"
+    },
+    {
+      "path_in_local_results": "history-v4/pooled/long-context-huber.json",
+      "expected_sha256": "0447f5e2b14bdeeba6d00154272df90af6e636122311f95a09b9bf3a2c829b8a",
+      "status": "verified",
+      "referenced_by": "history-v4/pooled/report.json",
+      "model_format": "json"
+    },
+    {
+      "path_in_local_results": "history-v4/pooled/long-context.json",
+      "expected_sha256": "cd2f1cc73c475af92f10f69fbcf3589181e25fdd5b535fbcd02ea1eb83f69949",
+      "status": "verified",
+      "referenced_by": "history-v4/pooled/report.json",
+      "model_format": "json"
+    },
+    {
+      "path_in_local_results": "three-dataset-v1/pooled/xgb-context.json",
+      "expected_sha256": "7a62f53dfff9743819059d2181cb20b24a8b8940cb6754cfd8351747f686ab43",
+      "status": "verified",
+      "referenced_by": "history-v4/pooled/report.json",
+      "model_format": "json"
+    },
+    {
+      "path_in_local_results": "history-v4/external-azt1d/long-cgm.json",
+      "expected_sha256": "f8413b6975e1ce60673104b97a22afd1ec00413e0c45eb9bba73716e84d331a8",
+      "status": "verified",
+      "referenced_by": "history-v4/external-azt1d/report.json",
+      "model_format": "json"
+    },
+    {
+      "path_in_local_results": "history-v4/external-azt1d/long-context-huber.json",
+      "expected_sha256": "478c94967e2fdb680f9701d2b1651c7927ff6321e3f7b965e1cbbe502c8fe537",
+      "status": "verified",
+      "referenced_by": "history-v4/external-azt1d/report.json",
+      "model_format": "json"
+    },
+    {
+      "path_in_local_results": "history-v4/external-azt1d/long-context.json",
+      "expected_sha256": "7c4fb69d15fa2bf2157c99976f9e4764c9ccb035217f7219388f53008644d701",
+      "status": "verified",
+      "referenced_by": "history-v4/external-azt1d/report.json",
+      "model_format": "json"
+    },
+    {
+      "path_in_local_results": "three-dataset-v1/external-azt1d/xgb-context.json",
+      "expected_sha256": "16b76cf2492dbebc133f980e02c387f13f784846321a820d2c8154c2e59ce157",
+      "status": "verified",
+      "referenced_by": "history-v4/external-azt1d/report.json",
+      "model_format": "json"
+    },
+    {
+      "path_in_local_results": "history-v4/external-ohio/long-cgm.json",
+      "expected_sha256": "b61c58f83438b4364015a6667ecd7dbec877414ed9cf90754e6b21b515a4e48a",
+      "status": "verified",
+      "referenced_by": "history-v4/external-ohio/report.json",
+      "model_format": "json"
+    },
+    {
+      "path_in_local_results": "history-v4/external-ohio/long-context-huber.json",
+      "expected_sha256": "7753a2acc4f38587a4d6c81443016393999349052fae4c1d8b5c486806ff268b",
+      "status": "verified",
+      "referenced_by": "history-v4/external-ohio/report.json",
+      "model_format": "json"
+    },
+    {
+      "path_in_local_results": "history-v4/external-ohio/long-context.json",
+      "expected_sha256": "fbd94d0103d4f7c16ad76c12cd187dbdc6ad3195bfead8ae9adcf333f70c2891",
+      "status": "verified",
+      "referenced_by": "history-v4/external-ohio/report.json",
+      "model_format": "json"
+    },
+    {
+      "path_in_local_results": "three-dataset-v1/external-ohio/xgb-context.json",
+      "expected_sha256": "0557940d4757c5dc158d2f015842d75b5f50e0b4c58eef14b12dd4ea564c2f97",
+      "status": "verified",
+      "referenced_by": "history-v4/external-ohio/report.json",
+      "model_format": "json"
+    },
+    {
+      "path_in_local_results": "history-v4/external-physiocgm/long-cgm.json",
+      "expected_sha256": "d7d14091fcb1af89d0db00283fd6bafb0d43da022112c6ccf4ca04868ddcee01",
+      "status": "verified",
+      "referenced_by": "history-v4/external-physiocgm/report.json",
+      "model_format": "json"
+    },
+    {
+      "path_in_local_results": "history-v4/external-physiocgm/long-context-huber.json",
+      "expected_sha256": "83488f4c0bcacaa457477c29f856efb9fa89909d5546b827b0a8e050cec285da",
+      "status": "verified",
+      "referenced_by": "history-v4/external-physiocgm/report.json",
+      "model_format": "json"
+    },
+    {
+      "path_in_local_results": "history-v4/external-physiocgm/long-context.json",
+      "expected_sha256": "496787f3f4e922135dc695452b675d8ce13420e843cfbe9312d87b3f6eb7a694",
+      "status": "verified",
+      "referenced_by": "history-v4/external-physiocgm/report.json",
+      "model_format": "json"
+    },
+    {
+      "path_in_local_results": "three-dataset-v1/external-physiocgm/xgb-context.json",
+      "expected_sha256": "49e15c4975e348cd78764e4d155c06d072f9299184295fbbf3d440cb9b01a5f0",
+      "status": "verified",
+      "referenced_by": "history-v4/external-physiocgm/report.json",
+      "model_format": "json"
+    },
+    {
+      "path_in_local_results": "history-v4-dense/pooled/long-cgm.json",
+      "expected_sha256": "3ebae52c08f8721d1ed64abd9decd0a98b548683605c05f2de6b1459baf88234",
+      "status": "verified",
+      "referenced_by": "history-v4-dense/pooled/report.json",
+      "model_format": "json"
+    },
+    {
+      "path_in_local_results": "history-v4-dense/pooled/long-context-huber.json",
+      "expected_sha256": "49b408f90e335eb0c359802a5914240f8d1d99d6cb59f743529af08316ad7dbd",
+      "status": "verified",
+      "referenced_by": "history-v4-dense/pooled/report.json",
+      "model_format": "json"
+    },
+    {
+      "path_in_local_results": "history-v4-dense/pooled/long-context.json",
+      "expected_sha256": "696caea6b84bc0a6d0b829410a4641d3297bf183f662e2bb5b9a483e7a14f4b8",
+      "status": "verified",
+      "referenced_by": "history-v4-dense/pooled/report.json",
+      "model_format": "json"
+    },
+    {
+      "path_in_local_results": "three-dataset-v1/pooled/xgb-context.json",
+      "expected_sha256": "7a62f53dfff9743819059d2181cb20b24a8b8940cb6754cfd8351747f686ab43",
+      "status": "verified",
+      "referenced_by": "history-v4-dense/pooled/report.json",
+      "model_format": "json"
+    },
+    {
+      "path_in_local_results": "history-v4-dense/external-azt1d/long-cgm.json",
+      "expected_sha256": "b35cd8d6b14bdaa1cd0baffeeead152623857adef87497518d069b5d7f648802",
+      "status": "verified",
+      "referenced_by": "history-v4-dense/external-azt1d/report.json",
+      "model_format": "json"
+    },
+    {
+      "path_in_local_results": "history-v4-dense/external-azt1d/long-context-huber.json",
+      "expected_sha256": "aac1b6d9009384e2c8547a01f931ff8e3287d6e6737968a738c028d99b0d74fe",
+      "status": "verified",
+      "referenced_by": "history-v4-dense/external-azt1d/report.json",
+      "model_format": "json"
+    },
+    {
+      "path_in_local_results": "history-v4-dense/external-azt1d/long-context.json",
+      "expected_sha256": "e74a0d562e9571240c742d30a1f5d850512585dd67cd35291d2100205661c91f",
+      "status": "verified",
+      "referenced_by": "history-v4-dense/external-azt1d/report.json",
+      "model_format": "json"
+    },
+    {
+      "path_in_local_results": "three-dataset-v1/external-azt1d/xgb-context.json",
+      "expected_sha256": "16b76cf2492dbebc133f980e02c387f13f784846321a820d2c8154c2e59ce157",
+      "status": "verified",
+      "referenced_by": "history-v4-dense/external-azt1d/report.json",
+      "model_format": "json"
+    },
+    {
+      "path_in_local_results": "history-v4-dense/external-ohio/long-cgm.json",
+      "expected_sha256": "938aa5db08780a1e8e09e7876d0f5f6c684ecbb1cfa20cf4ea06e81f84a7aeca",
+      "status": "verified",
+      "referenced_by": "history-v4-dense/external-ohio/report.json",
+      "model_format": "json"
+    },
+    {
+      "path_in_local_results": "history-v4-dense/external-ohio/long-context-huber.json",
+      "expected_sha256": "d3bc0ed66a11090ca332377448ced45c639cdab4e9be2bbb5264766c81a8923e",
+      "status": "verified",
+      "referenced_by": "history-v4-dense/external-ohio/report.json",
+      "model_format": "json"
+    },
+    {
+      "path_in_local_results": "history-v4-dense/external-ohio/long-context.json",
+      "expected_sha256": "cd793c5e6b1dd913b4db259fe7b6b2b53c1733dba48d5802c3ef32a80447b31b",
+      "status": "verified",
+      "referenced_by": "history-v4-dense/external-ohio/report.json",
+      "model_format": "json"
+    },
+    {
+      "path_in_local_results": "three-dataset-v1/external-ohio/xgb-context.json",
+      "expected_sha256": "0557940d4757c5dc158d2f015842d75b5f50e0b4c58eef14b12dd4ea564c2f97",
+      "status": "verified",
+      "referenced_by": "history-v4-dense/external-ohio/report.json",
+      "model_format": "json"
+    },
+    {
+      "path_in_local_results": "history-v4-dense/external-physiocgm/long-cgm.json",
+      "expected_sha256": "b4689b0f34323e885ab8dc8782820f56c313d8c613b272858bb4dc92250fa837",
+      "status": "verified",
+      "referenced_by": "history-v4-dense/external-physiocgm/report.json",
+      "model_format": "json"
+    },
+    {
+      "path_in_local_results": "history-v4-dense/external-physiocgm/long-context-huber.json",
+      "expected_sha256": "dbb2b42a7d35e48d3edcb27d0ce4e1fb3d432067f451f328987bba40c3a75ad7",
+      "status": "verified",
+      "referenced_by": "history-v4-dense/external-physiocgm/report.json",
+      "model_format": "json"
+    },
+    {
+      "path_in_local_results": "history-v4-dense/external-physiocgm/long-context.json",
+      "expected_sha256": "17127185bfe799ff3648303a339c6061d9a032fe64394b80ddbf57ba4e21e984",
+      "status": "verified",
+      "referenced_by": "history-v4-dense/external-physiocgm/report.json",
+      "model_format": "json"
+    },
+    {
+      "path_in_local_results": "three-dataset-v1/external-physiocgm/xgb-context.json",
+      "expected_sha256": "49e15c4975e348cd78764e4d155c06d072f9299184295fbbf3d440cb9b01a5f0",
+      "status": "verified",
+      "referenced_by": "history-v4-dense/external-physiocgm/report.json",
+      "model_format": "json"
+    },
+    {
+      "path_in_local_results": "history-v4/pooled/long-context-huber.json",
+      "expected_sha256": "0447f5e2b14bdeeba6d00154272df90af6e636122311f95a09b9bf3a2c829b8a",
+      "status": "verified",
+      "referenced_by": "analogues-v5/pooled/report.json",
+      "model_format": "json"
+    },
+    {
+      "path_in_local_results": "history-v4/pooled/long-cgm.json",
+      "expected_sha256": "123f693f4901349a14c4c6a3f81543958538c10a91a03568ebe407d35176616b",
+      "status": "verified",
+      "referenced_by": "analogues-v5/pooled/report.json",
+      "model_format": "json"
+    },
+    {
+      "path_in_local_results": "analogues-v5/pooled/analogue-huber.json",
+      "expected_sha256": "285753022b5ba6ef334bb0f23f1daa6dffb687ea355d98ec1e972eab4b44b6df",
+      "status": "verified",
+      "referenced_by": "analogues-v5/pooled/report.json",
+      "model_format": "json"
+    },
+    {
+      "path_in_local_results": "analogues-v5/pooled/analogue-l1.json",
+      "expected_sha256": "1f5f66187a0e6a42d2a086724d1c8f4ce4f881195b87845e1b10b55a507816f7",
+      "status": "verified",
+      "referenced_by": "analogues-v5/pooled/report.json",
+      "model_format": "json"
+    },
+    {
+      "path_in_local_results": "history-v4/external-azt1d/long-context-huber.json",
+      "expected_sha256": "478c94967e2fdb680f9701d2b1651c7927ff6321e3f7b965e1cbbe502c8fe537",
+      "status": "verified",
+      "referenced_by": "analogues-v5/external-azt1d/report.json",
+      "model_format": "json"
+    },
+    {
+      "path_in_local_results": "history-v4/external-azt1d/long-cgm.json",
+      "expected_sha256": "f8413b6975e1ce60673104b97a22afd1ec00413e0c45eb9bba73716e84d331a8",
+      "status": "verified",
+      "referenced_by": "analogues-v5/external-azt1d/report.json",
+      "model_format": "json"
+    },
+    {
+      "path_in_local_results": "analogues-v5/external-azt1d/analogue-huber.json",
+      "expected_sha256": "182108f4140bbae67e630f1918ab7f4173fd26eb523e4464c85684e6c85c7e4d",
+      "status": "verified",
+      "referenced_by": "analogues-v5/external-azt1d/report.json",
+      "model_format": "json"
+    },
+    {
+      "path_in_local_results": "analogues-v5/external-azt1d/analogue-l1.json",
+      "expected_sha256": "e6cf1f5638304a081ddb7a7a15ea7f0b1eecc2e291197ae72aa1c75be591b0a5",
+      "status": "verified",
+      "referenced_by": "analogues-v5/external-azt1d/report.json",
+      "model_format": "json"
+    },
+    {
+      "path_in_local_results": "history-v4/external-ohio/long-context-huber.json",
+      "expected_sha256": "7753a2acc4f38587a4d6c81443016393999349052fae4c1d8b5c486806ff268b",
+      "status": "verified",
+      "referenced_by": "analogues-v5/external-ohio/report.json",
+      "model_format": "json"
+    },
+    {
+      "path_in_local_results": "history-v4/external-ohio/long-cgm.json",
+      "expected_sha256": "b61c58f83438b4364015a6667ecd7dbec877414ed9cf90754e6b21b515a4e48a",
+      "status": "verified",
+      "referenced_by": "analogues-v5/external-ohio/report.json",
+      "model_format": "json"
+    },
+    {
+      "path_in_local_results": "analogues-v5/external-ohio/analogue-huber.json",
+      "expected_sha256": "e2f503d7a9331bcdb24f842a0a429c8a3b55ac076955107edab2c867913e1a4b",
+      "status": "verified",
+      "referenced_by": "analogues-v5/external-ohio/report.json",
+      "model_format": "json"
+    },
+    {
+      "path_in_local_results": "analogues-v5/external-ohio/analogue-l1.json",
+      "expected_sha256": "c0023eccef79256f7c55ea36a1232bcb0680217a02cec5e5a34aedc6d22efdd7",
+      "status": "verified",
+      "referenced_by": "analogues-v5/external-ohio/report.json",
+      "model_format": "json"
+    },
+    {
+      "path_in_local_results": "history-v4/external-physiocgm/long-context-huber.json",
+      "expected_sha256": "83488f4c0bcacaa457477c29f856efb9fa89909d5546b827b0a8e050cec285da",
+      "status": "verified",
+      "referenced_by": "analogues-v5/external-physiocgm/report.json",
+      "model_format": "json"
+    },
+    {
+      "path_in_local_results": "history-v4/external-physiocgm/long-cgm.json",
+      "expected_sha256": "d7d14091fcb1af89d0db00283fd6bafb0d43da022112c6ccf4ca04868ddcee01",
+      "status": "verified",
+      "referenced_by": "analogues-v5/external-physiocgm/report.json",
+      "model_format": "json"
+    },
+    {
+      "path_in_local_results": "analogues-v5/external-physiocgm/analogue-huber.json",
+      "expected_sha256": "da48539f32c1a04bec4559fdaeeb7ccf3c5d12948b5a12e53aa52c798db906e7",
+      "status": "verified",
+      "referenced_by": "analogues-v5/external-physiocgm/report.json",
+      "model_format": "json"
+    },
+    {
+      "path_in_local_results": "analogues-v5/external-physiocgm/analogue-l1.json",
+      "expected_sha256": "7ba6ee8f8d094c981ed35e3bfd1b14bdef82e96bf812c94db9501f0864f5e716",
+      "status": "verified",
+      "referenced_by": "analogues-v5/external-physiocgm/report.json",
+      "model_format": "json"
+    },
+    {
+      "path_in_local_results": "history-v4/pooled/long-context-huber.json",
+      "expected_sha256": "0447f5e2b14bdeeba6d00154272df90af6e636122311f95a09b9bf3a2c829b8a",
+      "status": "verified",
+      "referenced_by": "analogues-v5-neural/pooled/report.json",
+      "model_format": "json"
+    },
+    {
+      "path_in_local_results": "history-v4/pooled/long-cgm.json",
+      "expected_sha256": "123f693f4901349a14c4c6a3f81543958538c10a91a03568ebe407d35176616b",
+      "status": "verified",
+      "referenced_by": "analogues-v5-neural/pooled/report.json",
+      "model_format": "json"
+    },
+    {
+      "path_in_local_results": "analogues-v5-neural/pooled/analogue-huber.json",
+      "expected_sha256": "285753022b5ba6ef334bb0f23f1daa6dffb687ea355d98ec1e972eab4b44b6df",
+      "status": "verified",
+      "referenced_by": "analogues-v5-neural/pooled/report.json",
+      "model_format": "json"
+    },
+    {
+      "path_in_local_results": "analogues-v5-neural/pooled/analogue-l1.json",
+      "expected_sha256": "1f5f66187a0e6a42d2a086724d1c8f4ce4f881195b87845e1b10b55a507816f7",
+      "status": "verified",
+      "referenced_by": "analogues-v5-neural/pooled/report.json",
+      "model_format": "json"
+    },
+    {
+      "path_in_local_results": "analogues-v5-neural/pooled/neural.npz",
+      "expected_sha256": "a9397aeb13e30fee34ccd82c5d2d64f7e4ab4f43a3b1751ad94caad26cb0f8d5",
+      "status": "verified",
+      "referenced_by": "analogues-v5-neural/pooled/report.json",
+      "model_format": "npz"
+    },
+    {
+      "path_in_local_results": "history-v4/external-azt1d/long-context-huber.json",
+      "expected_sha256": "478c94967e2fdb680f9701d2b1651c7927ff6321e3f7b965e1cbbe502c8fe537",
+      "status": "verified",
+      "referenced_by": "analogues-v5-neural/external-azt1d/report.json",
+      "model_format": "json"
+    },
+    {
+      "path_in_local_results": "history-v4/external-azt1d/long-cgm.json",
+      "expected_sha256": "f8413b6975e1ce60673104b97a22afd1ec00413e0c45eb9bba73716e84d331a8",
+      "status": "verified",
+      "referenced_by": "analogues-v5-neural/external-azt1d/report.json",
+      "model_format": "json"
+    },
+    {
+      "path_in_local_results": "analogues-v5-neural/external-azt1d/analogue-huber.json",
+      "expected_sha256": "182108f4140bbae67e630f1918ab7f4173fd26eb523e4464c85684e6c85c7e4d",
+      "status": "verified",
+      "referenced_by": "analogues-v5-neural/external-azt1d/report.json",
+      "model_format": "json"
+    },
+    {
+      "path_in_local_results": "analogues-v5-neural/external-azt1d/analogue-l1.json",
+      "expected_sha256": "e6cf1f5638304a081ddb7a7a15ea7f0b1eecc2e291197ae72aa1c75be591b0a5",
+      "status": "verified",
+      "referenced_by": "analogues-v5-neural/external-azt1d/report.json",
+      "model_format": "json"
+    },
+    {
+      "path_in_local_results": "analogues-v5-neural/external-azt1d/neural.npz",
+      "expected_sha256": "e33f29c7510ac04c570d3d1178025b3a5e40557bbe88fd8662865163144ef761",
+      "status": "verified",
+      "referenced_by": "analogues-v5-neural/external-azt1d/report.json",
+      "model_format": "npz"
+    },
+    {
+      "path_in_local_results": "history-v4/external-ohio/long-context-huber.json",
+      "expected_sha256": "7753a2acc4f38587a4d6c81443016393999349052fae4c1d8b5c486806ff268b",
+      "status": "verified",
+      "referenced_by": "analogues-v5-neural/external-ohio/report.json",
+      "model_format": "json"
+    },
+    {
+      "path_in_local_results": "history-v4/external-ohio/long-cgm.json",
+      "expected_sha256": "b61c58f83438b4364015a6667ecd7dbec877414ed9cf90754e6b21b515a4e48a",
+      "status": "verified",
+      "referenced_by": "analogues-v5-neural/external-ohio/report.json",
+      "model_format": "json"
+    },
+    {
+      "path_in_local_results": "analogues-v5-neural/external-ohio/analogue-huber.json",
+      "expected_sha256": "e2f503d7a9331bcdb24f842a0a429c8a3b55ac076955107edab2c867913e1a4b",
+      "status": "verified",
+      "referenced_by": "analogues-v5-neural/external-ohio/report.json",
+      "model_format": "json"
+    },
+    {
+      "path_in_local_results": "analogues-v5-neural/external-ohio/analogue-l1.json",
+      "expected_sha256": "c0023eccef79256f7c55ea36a1232bcb0680217a02cec5e5a34aedc6d22efdd7",
+      "status": "verified",
+      "referenced_by": "analogues-v5-neural/external-ohio/report.json",
+      "model_format": "json"
+    },
+    {
+      "path_in_local_results": "analogues-v5-neural/external-ohio/neural.npz",
+      "expected_sha256": "fac349a877feb448a72a630f8cc008ec48d0482259c7ca3a91c667814f7aef4e",
+      "status": "verified",
+      "referenced_by": "analogues-v5-neural/external-ohio/report.json",
+      "model_format": "npz"
+    },
+    {
+      "path_in_local_results": "history-v4/external-physiocgm/long-context-huber.json",
+      "expected_sha256": "83488f4c0bcacaa457477c29f856efb9fa89909d5546b827b0a8e050cec285da",
+      "status": "verified",
+      "referenced_by": "analogues-v5-neural/external-physiocgm/report.json",
+      "model_format": "json"
+    },
+    {
+      "path_in_local_results": "history-v4/external-physiocgm/long-cgm.json",
+      "expected_sha256": "d7d14091fcb1af89d0db00283fd6bafb0d43da022112c6ccf4ca04868ddcee01",
+      "status": "verified",
+      "referenced_by": "analogues-v5-neural/external-physiocgm/report.json",
+      "model_format": "json"
+    },
+    {
+      "path_in_local_results": "analogues-v5-neural/external-physiocgm/analogue-huber.json",
+      "expected_sha256": "da48539f32c1a04bec4559fdaeeb7ccf3c5d12948b5a12e53aa52c798db906e7",
+      "status": "verified",
+      "referenced_by": "analogues-v5-neural/external-physiocgm/report.json",
+      "model_format": "json"
+    },
+    {
+      "path_in_local_results": "analogues-v5-neural/external-physiocgm/analogue-l1.json",
+      "expected_sha256": "7ba6ee8f8d094c981ed35e3bfd1b14bdef82e96bf812c94db9501f0864f5e716",
+      "status": "verified",
+      "referenced_by": "analogues-v5-neural/external-physiocgm/report.json",
+      "model_format": "json"
+    },
+    {
+      "path_in_local_results": "analogues-v5-neural/external-physiocgm/neural.npz",
+      "expected_sha256": "544d95ffb8784c12e6337a683ae0bf5be1973e33d9db3062201edbe630933dce",
+      "status": "verified",
+      "referenced_by": "analogues-v5-neural/external-physiocgm/report.json",
+      "model_format": "npz"
+    },
+    {
+      "path_in_local_results": "uncertainty-v2/pooled/residual-scale.json",
+      "expected_sha256": "58b36d407a04a7d0c7f2eac7bd35abe8ff6f4ce708a2ae1126e5be110289e94d",
+      "status": "verified",
+      "referenced_by": "uncertainty-v2/pooled/report.json",
+      "model_format": "json"
+    },
+    {
+      "path_in_local_results": "three-dataset-v1/pooled/xgb-context.json",
+      "expected_sha256": "7a62f53dfff9743819059d2181cb20b24a8b8940cb6754cfd8351747f686ab43",
+      "status": "verified",
+      "referenced_by": "uncertainty-v2/pooled/report.json",
+      "model_format": "json"
+    },
+    {
+      "path_in_local_results": "uncertainty-v2/external-azt1d/residual-scale.json",
+      "expected_sha256": "98b0550cfe16a3aff5a1bf49079f462ccfd62ffbf076e49f12fc2dc656af2b3c",
+      "status": "verified",
+      "referenced_by": "uncertainty-v2/external-azt1d/report.json",
+      "model_format": "json"
+    },
+    {
+      "path_in_local_results": "three-dataset-v1/external-azt1d/xgb-context.json",
+      "expected_sha256": "16b76cf2492dbebc133f980e02c387f13f784846321a820d2c8154c2e59ce157",
+      "status": "verified",
+      "referenced_by": "uncertainty-v2/external-azt1d/report.json",
+      "model_format": "json"
+    },
+    {
+      "path_in_local_results": "uncertainty-v2/external-ohio/residual-scale.json",
+      "expected_sha256": "998f81561c80fab31053d4595172476d2aa6a19cf4fbeaa4cc96151adf92379c",
+      "status": "verified",
+      "referenced_by": "uncertainty-v2/external-ohio/report.json",
+      "model_format": "json"
+    },
+    {
+      "path_in_local_results": "three-dataset-v1/external-ohio/xgb-context.json",
+      "expected_sha256": "0557940d4757c5dc158d2f015842d75b5f50e0b4c58eef14b12dd4ea564c2f97",
+      "status": "verified",
+      "referenced_by": "uncertainty-v2/external-ohio/report.json",
+      "model_format": "json"
+    },
+    {
+      "path_in_local_results": "uncertainty-v2/external-physiocgm/residual-scale.json",
+      "expected_sha256": "1c212b5d78548f9f99dd031428de6b7e8b2759b17b633ce2eb94975c81b2792e",
+      "status": "verified",
+      "referenced_by": "uncertainty-v2/external-physiocgm/report.json",
+      "model_format": "json"
+    },
+    {
+      "path_in_local_results": "three-dataset-v1/external-physiocgm/xgb-context.json",
+      "expected_sha256": "49e15c4975e348cd78764e4d155c06d072f9299184295fbbf3d440cb9b01a5f0",
+      "status": "verified",
+      "referenced_by": "uncertainty-v2/external-physiocgm/report.json",
+      "model_format": "json"
+    }
+  ],
+  "verified_reference_count": 108,
+  "unique_files_verified": 76,
+  "unverified_reference_count": 0,
+  "distribution": "Hashes and aggregate evidence only. Research weights remain local."
+}

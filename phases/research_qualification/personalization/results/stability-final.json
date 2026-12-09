@@ -1,0 +1,1665 @@
+{
+  "protocol": "phase07-residual-sign-stability-v1",
+  "source_sha256": "f9725405a0761e4e6f51be7a0ea0a221e58afe8eda96ecedb213998cf382526c",
+  "evaluation_code_sha256": "1e51892f40d8cf5564c09a019532a9da04d13b9d6e8980fdf3d45b1198d5219e",
+  "candidate_profile_sha256": "7be5941ba20bb02ff671493b738d44d1ab031e37535fbc32c4dec61b6b46c2c2",
+  "model_digests": {
+    "analogue-huber": "285753022b5ba6ef334bb0f23f1daa6dffb687ea355d98ec1e972eab4b44b6df",
+    "v4": "0447f5e2b14bdeeba6d00154272df90af6e636122311f95a09b9bf3a2c829b8a"
+  },
+  "selected_point_profiles": [
+    "frozen-v5",
+    "frozen-v5",
+    "context-offset",
+    "context-offset"
+  ],
+  "horizon_minutes": [
+    30,
+    60,
+    90,
+    120
+  ],
+  "cohort": "T1D-UOM v1.0.4, previously studied, 5-minute eligible windows",
+  "partition": "within-person chronological replay, seven-day warm-up, event time",
+  "window_pipeline_counts": {
+    "ambiguous_glucose_excluded": 0,
+    "conflicting_timestamps_excluded": 253,
+    "cadence_or_clock_breaks": 127817,
+    "identical_timestamp_duplicates_collapsed": 15658,
+    "verified_glucose_records": 339978,
+    "candidate_windows": 30686,
+    "accepted_windows": 30686
+  },
+  "cold": {
+    "participants": 9,
+    "frozen_mae": [
+      13.283919020909252,
+      22.719038248913485,
+      30.970425222833896,
+      34.803383277376334
+    ],
+    "candidate_mae": [
+      13.283919020909252,
+      22.719038248913485,
+      30.970425222833896,
+      34.803383277376334
+    ],
+    "candidate_minus_frozen_mae": [
+      0.0,
+      0.0,
+      0.0,
+      0.0
+    ],
+    "paired_bootstrap_95_percentile": [
+      [
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      [
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ]
+    ],
+    "participants_improved": [
+      0,
+      0,
+      0,
+      0
+    ],
+    "windows": 2331,
+    "issued": 2331,
+    "withheld": 0,
+    "participants_deteriorated": [
+      0,
+      0,
+      0,
+      0
+    ],
+    "macro_bias_mg_dl": [
+      0.7252599650669982,
+      3.093359924106112,
+      6.714245751568396,
+      7.820497524780005
+    ],
+    "all_window_macro_coverage": [
+      0.9177871242166246,
+      0.9174105446739111,
+      0.8652558089611255,
+      0.8714964559900332
+    ],
+    "outcome_strata": {
+      "low": {
+        "observed": [
+          31,
+          31,
+          30,
+          30
+        ],
+        "issued_observed": [
+          31,
+          31,
+          30,
+          30
+        ],
+        "withheld_observed": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "true_positive": [
+          2,
+          0,
+          0,
+          0
+        ],
+        "false_positive": [
+          2,
+          0,
+          0,
+          0
+        ],
+        "false_negative": [
+          29,
+          31,
+          30,
+          30
+        ],
+        "issued_bias_mg_dl": [
+          29.159676630087834,
+          51.994322534963445,
+          70.96694798386311,
+          76.31680484468693
+        ],
+        "issued_interval_coverage": [
+          0.7096774193548387,
+          0.6774193548387096,
+          0.6,
+          0.6
+        ],
+        "participant_sensitivity_distribution": [
+          {
+            "participants": 7,
+            "min_median_max": [
+              0.0,
+              0.0,
+              0.16666666666666666
+            ]
+          },
+          {
+            "participants": 7,
+            "min_median_max": [
+              0.0,
+              0.0,
+              0.0
+            ]
+          },
+          {
+            "participants": 7,
+            "min_median_max": [
+              0.0,
+              0.0,
+              0.0
+            ]
+          },
+          {
+            "participants": 7,
+            "min_median_max": [
+              0.0,
+              0.0,
+              0.0
+            ]
+          }
+        ]
+      },
+      "high": {
+        "observed": [
+          422,
+          419,
+          419,
+          418
+        ],
+        "issued_observed": [
+          422,
+          419,
+          419,
+          418
+        ],
+        "withheld_observed": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "true_positive": [
+          347,
+          277,
+          220,
+          171
+        ],
+        "false_positive": [
+          50,
+          78,
+          78,
+          66
+        ],
+        "false_negative": [
+          75,
+          142,
+          199,
+          247
+        ],
+        "issued_bias_mg_dl": [
+          -11.411865601682074,
+          -29.55744832184301,
+          -45.78501983260416,
+          -57.24215637717534
+        ],
+        "issued_interval_coverage": [
+          0.7796208530805687,
+          0.7159904534606205,
+          0.6539379474940334,
+          0.6578947368421053
+        ],
+        "participant_sensitivity_distribution": [
+          {
+            "participants": 8,
+            "min_median_max": [
+              0.42857142857142855,
+              0.7611428571428571,
+              0.9565217391304348
+            ]
+          },
+          {
+            "participants": 8,
+            "min_median_max": [
+              0.14285714285714285,
+              0.5700000000000001,
+              0.7966101694915254
+            ]
+          },
+          {
+            "participants": 8,
+            "min_median_max": [
+              0.0,
+              0.375,
+              0.6864406779661016
+            ]
+          },
+          {
+            "participants": 8,
+            "min_median_max": [
+              0.0,
+              0.21789473684210525,
+              0.5641025641025641
+            ]
+          }
+        ]
+      }
+    }
+  },
+  "warm": {
+    "population": {
+      "participants": 9,
+      "frozen_mae": [
+        14.828410480600903,
+        24.20633674446755,
+        29.598627007575416,
+        32.898615384822236
+      ],
+      "candidate_mae": [
+        14.828410480600903,
+        24.20633674446755,
+        29.598627007575416,
+        32.898615384822236
+      ],
+      "candidate_minus_frozen_mae": [
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "paired_bootstrap_95_percentile": [
+        [
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ]
+      ],
+      "participants_improved": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "windows": 28355,
+      "issued": 28355,
+      "withheld": 0,
+      "participants_deteriorated": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "macro_bias_mg_dl": [
+        -0.31239618429499066,
+        -0.4107805828942977,
+        -0.8068105527839504,
+        -0.7506432342019548
+      ],
+      "all_window_macro_coverage": [
+        0.8833281665872621,
+        0.8798187723877476,
+        0.8856724628952024,
+        0.8941661872570145
+      ],
+      "outcome_strata": {
+        "low": {
+          "observed": [
+            546,
+            561,
+            572,
+            590
+          ],
+          "issued_observed": [
+            546,
+            561,
+            572,
+            590
+          ],
+          "withheld_observed": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "true_positive": [
+            58,
+            6,
+            1,
+            0
+          ],
+          "false_positive": [
+            26,
+            4,
+            0,
+            0
+          ],
+          "false_negative": [
+            488,
+            555,
+            571,
+            590
+          ],
+          "issued_bias_mg_dl": [
+            23.332003233093936,
+            46.2996838837578,
+            60.34447543998212,
+            69.89152970592967
+          ],
+          "issued_interval_coverage": [
+            0.7619047619047619,
+            0.6702317290552585,
+            0.6346153846153846,
+            0.5847457627118644
+          ],
+          "participant_sensitivity_distribution": [
+            {
+              "participants": 9,
+              "min_median_max": [
+                0.0,
+                0.034482758620689655,
+                0.40625
+              ]
+            },
+            {
+              "participants": 9,
+              "min_median_max": [
+                0.0,
+                0.0,
+                0.05405405405405406
+              ]
+            },
+            {
+              "participants": 9,
+              "min_median_max": [
+                0.0,
+                0.0,
+                0.008130081300813009
+              ]
+            },
+            {
+              "participants": 9,
+              "min_median_max": [
+                0.0,
+                0.0,
+                0.0
+              ]
+            }
+          ]
+        },
+        "high": {
+          "observed": [
+            5013,
+            4965,
+            4932,
+            4920
+          ],
+          "issued_observed": [
+            5013,
+            4965,
+            4932,
+            4920
+          ],
+          "withheld_observed": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "true_positive": [
+            3955,
+            2983,
+            2166,
+            1551
+          ],
+          "false_positive": [
+            755,
+            1029,
+            1003,
+            810
+          ],
+          "false_negative": [
+            1058,
+            1982,
+            2766,
+            3369
+          ],
+          "issued_bias_mg_dl": [
+            -10.668989501194647,
+            -29.13790223198273,
+            -45.842382886103444,
+            -56.81590023536609
+          ],
+          "issued_interval_coverage": [
+            0.808098942748853,
+            0.7232628398791541,
+            0.6652473641524737,
+            0.6595528455284553
+          ],
+          "participant_sensitivity_distribution": [
+            {
+              "participants": 9,
+              "min_median_max": [
+                0.5378787878787878,
+                0.7631578947368421,
+                0.8983666061705989
+              ]
+            },
+            {
+              "participants": 9,
+              "min_median_max": [
+                0.2890625,
+                0.548936170212766,
+                0.8095238095238095
+              ]
+            },
+            {
+              "participants": 9,
+              "min_median_max": [
+                0.14285714285714285,
+                0.35988620199146515,
+                0.7077534791252486
+              ]
+            },
+            {
+              "participants": 9,
+              "min_median_max": [
+                0.025,
+                0.24466571834992887,
+                0.5823045267489712
+              ]
+            }
+          ]
+        }
+      }
+    },
+    "locked": {
+      "participants": 9,
+      "frozen_mae": [
+        14.828410480600903,
+        24.20633674446755,
+        29.598627007575416,
+        32.898615384822236
+      ],
+      "candidate_mae": [
+        14.828410480600903,
+        24.20633674446755,
+        29.161927475158848,
+        32.27217824750292
+      ],
+      "candidate_minus_frozen_mae": [
+        0.0,
+        0.0,
+        -0.43669953241656423,
+        -0.6264371373193115
+      ],
+      "paired_bootstrap_95_percentile": [
+        [
+          0.0,
+          0.0,
+          -0.7401919842608522,
+          -1.0539894077630103
+        ],
+        [
+          0.0,
+          0.0,
+          -0.1309836451275355,
+          -0.2207330467785501
+        ]
+      ],
+      "participants_improved": [
+        0,
+        0,
+        8,
+        8
+      ],
+      "windows": 28355,
+      "issued": 28350,
+      "withheld": 5,
+      "participants_deteriorated": [
+        0,
+        0,
+        1,
+        1
+      ],
+      "macro_bias_mg_dl": [
+        -0.31239618429499066,
+        -0.4107805828942977,
+        -3.4496146566037567,
+        -4.745792242567669
+      ],
+      "all_window_macro_coverage": [
+        0.8872781731594916,
+        0.888577544355912,
+        0.893695194479363,
+        0.8985118758771533
+      ],
+      "outcome_strata": {
+        "low": {
+          "observed": [
+            546,
+            561,
+            572,
+            590
+          ],
+          "issued_observed": [
+            544,
+            561,
+            572,
+            590
+          ],
+          "withheld_observed": [
+            2,
+            0,
+            0,
+            0
+          ],
+          "true_positive": [
+            57,
+            6,
+            1,
+            0
+          ],
+          "false_positive": [
+            24,
+            3,
+            0,
+            2
+          ],
+          "false_negative": [
+            487,
+            555,
+            571,
+            590
+          ],
+          "issued_bias_mg_dl": [
+            23.3840272837189,
+            46.2996838837578,
+            55.02603168807928,
+            62.829455778128086
+          ],
+          "issued_interval_coverage": [
+            0.7389705882352942,
+            0.6595365418894831,
+            0.6643356643356644,
+            0.6440677966101694
+          ],
+          "participant_sensitivity_distribution": [
+            {
+              "participants": 9,
+              "min_median_max": [
+                0.0,
+                0.034482758620689655,
+                0.40625
+              ]
+            },
+            {
+              "participants": 9,
+              "min_median_max": [
+                0.0,
+                0.0,
+                0.05405405405405406
+              ]
+            },
+            {
+              "participants": 9,
+              "min_median_max": [
+                0.0,
+                0.0,
+                0.008130081300813009
+              ]
+            },
+            {
+              "participants": 9,
+              "min_median_max": [
+                0.0,
+                0.0,
+                0.0
+              ]
+            }
+          ]
+        },
+        "high": {
+          "observed": [
+            5013,
+            4965,
+            4932,
+            4920
+          ],
+          "issued_observed": [
+            5013,
+            4965,
+            4932,
+            4919
+          ],
+          "withheld_observed": [
+            0,
+            0,
+            0,
+            1
+          ],
+          "true_positive": [
+            3955,
+            2983,
+            2147,
+            1577
+          ],
+          "false_positive": [
+            755,
+            1029,
+            917,
+            725
+          ],
+          "false_negative": [
+            1058,
+            1982,
+            2785,
+            3342
+          ],
+          "issued_bias_mg_dl": [
+            -10.668989501194647,
+            -29.13790223198273,
+            -46.1843734732053,
+            -58.064564844399484
+          ],
+          "issued_interval_coverage": [
+            0.8110911629762617,
+            0.7363544813695871,
+            0.6741686942416869,
+            0.6393575930067087
+          ],
+          "participant_sensitivity_distribution": [
+            {
+              "participants": 9,
+              "min_median_max": [
+                0.5378787878787878,
+                0.7631578947368421,
+                0.8983666061705989
+              ]
+            },
+            {
+              "participants": 9,
+              "min_median_max": [
+                0.2890625,
+                0.548936170212766,
+                0.8095238095238095
+              ]
+            },
+            {
+              "participants": 9,
+              "min_median_max": [
+                0.07874015748031496,
+                0.35988620199146515,
+                0.6785185185185185
+              ]
+            },
+            {
+              "participants": 9,
+              "min_median_max": [
+                0.015503875968992248,
+                0.2332859174964438,
+                0.5871015567086731
+              ]
+            }
+          ]
+        }
+      }
+    },
+    "sign_stable_v1": {
+      "participants": 9,
+      "frozen_mae": [
+        14.828410480600903,
+        24.20633674446755,
+        29.598627007575416,
+        32.898615384822236
+      ],
+      "candidate_mae": [
+        14.828410480600903,
+        24.20633674446755,
+        29.350193101553632,
+        32.530945599471025
+      ],
+      "candidate_minus_frozen_mae": [
+        0.0,
+        0.0,
+        -0.24843390602178259,
+        -0.36766978535121414
+      ],
+      "paired_bootstrap_95_percentile": [
+        [
+          0.0,
+          0.0,
+          -0.5904611372210588,
+          -0.78946455768814
+        ],
+        [
+          0.0,
+          0.0,
+          0.10041772595442366,
+          0.08358296636167574
+        ]
+      ],
+      "participants_improved": [
+        0,
+        0,
+        6,
+        7
+      ],
+      "windows": 28355,
+      "issued": 28350,
+      "withheld": 5,
+      "participants_deteriorated": [
+        0,
+        0,
+        3,
+        2
+      ],
+      "macro_bias_mg_dl": [
+        -0.31239618429499066,
+        -0.4107805828942977,
+        -3.0406925594889045,
+        -4.133749825202047
+      ],
+      "all_window_macro_coverage": [
+        0.8872781731594916,
+        0.888577544355912,
+        0.8933562567204122,
+        0.8974781701667176
+      ],
+      "outcome_strata": {
+        "low": {
+          "observed": [
+            546,
+            561,
+            572,
+            590
+          ],
+          "issued_observed": [
+            544,
+            561,
+            572,
+            590
+          ],
+          "withheld_observed": [
+            2,
+            0,
+            0,
+            0
+          ],
+          "true_positive": [
+            57,
+            6,
+            1,
+            0
+          ],
+          "false_positive": [
+            24,
+            3,
+            0,
+            2
+          ],
+          "false_negative": [
+            487,
+            555,
+            571,
+            590
+          ],
+          "issued_bias_mg_dl": [
+            23.3840272837189,
+            46.2996838837578,
+            56.18594615209451,
+            64.4288099313221
+          ],
+          "issued_interval_coverage": [
+            0.7389705882352942,
+            0.6595365418894831,
+            0.6590909090909091,
+            0.6220338983050847
+          ],
+          "participant_sensitivity_distribution": [
+            {
+              "participants": 9,
+              "min_median_max": [
+                0.0,
+                0.034482758620689655,
+                0.40625
+              ]
+            },
+            {
+              "participants": 9,
+              "min_median_max": [
+                0.0,
+                0.0,
+                0.05405405405405406
+              ]
+            },
+            {
+              "participants": 9,
+              "min_median_max": [
+                0.0,
+                0.0,
+                0.008130081300813009
+              ]
+            },
+            {
+              "participants": 9,
+              "min_median_max": [
+                0.0,
+                0.0,
+                0.0
+              ]
+            }
+          ]
+        },
+        "high": {
+          "observed": [
+            5013,
+            4965,
+            4932,
+            4920
+          ],
+          "issued_observed": [
+            5013,
+            4965,
+            4932,
+            4919
+          ],
+          "withheld_observed": [
+            0,
+            0,
+            0,
+            1
+          ],
+          "true_positive": [
+            3955,
+            2983,
+            2141,
+            1542
+          ],
+          "false_positive": [
+            755,
+            1029,
+            924,
+            734
+          ],
+          "false_negative": [
+            1058,
+            1982,
+            2791,
+            3377
+          ],
+          "issued_bias_mg_dl": [
+            -10.668989501194647,
+            -29.13790223198273,
+            -46.44743213096587,
+            -58.29921423857426
+          ],
+          "issued_interval_coverage": [
+            0.8110911629762617,
+            0.7363544813695871,
+            0.6719383617193836,
+            0.6401707664159382
+          ],
+          "participant_sensitivity_distribution": [
+            {
+              "participants": 9,
+              "min_median_max": [
+                0.5378787878787878,
+                0.7631578947368421,
+                0.8983666061705989
+              ]
+            },
+            {
+              "participants": 9,
+              "min_median_max": [
+                0.2890625,
+                0.548936170212766,
+                0.8095238095238095
+              ]
+            },
+            {
+              "participants": 9,
+              "min_median_max": [
+                0.07874015748031496,
+                0.3442389758179232,
+                0.68389662027833
+              ]
+            },
+            {
+              "participants": 9,
+              "min_median_max": [
+                0.015503875968992248,
+                0.23470839260312945,
+                0.5611564121571534
+              ]
+            }
+          ]
+        }
+      }
+    },
+    "persistence_reference": {
+      "participants": 9,
+      "frozen_mae": [
+        14.828410480600903,
+        24.20633674446755,
+        29.598627007575416,
+        32.898615384822236
+      ],
+      "candidate_mae": [
+        17.555744134697036,
+        28.20693198047789,
+        35.24914184669039,
+        40.143957257525116
+      ],
+      "candidate_minus_frozen_mae": [
+        2.727333654096134,
+        4.000595236010344,
+        5.650514839114973,
+        7.245341872702884
+      ],
+      "paired_bootstrap_95_percentile": [
+        [
+          2.149967370575325,
+          2.946070285812248,
+          3.7806839511573025,
+          4.228229327689523
+        ],
+        [
+          3.3817735940108817,
+          4.969767323061454,
+          7.13891881302982,
+          9.538074726973475
+        ]
+      ],
+      "participants_improved": [
+        0,
+        0,
+        1,
+        1
+      ],
+      "windows": 28355,
+      "issued": 27827,
+      "withheld": 528,
+      "participants_deteriorated": [
+        9,
+        9,
+        8,
+        8
+      ],
+      "macro_bias_mg_dl": [
+        0.6040281146027724,
+        0.9875429020700306,
+        1.283150668574962,
+        1.5418450841337412
+      ],
+      "all_window_macro_coverage": [
+        0.8383982832777999,
+        0.8416058055027427,
+        0.829609031497522,
+        0.8226870756076382
+      ],
+      "outcome_strata": {
+        "low": {
+          "observed": [
+            546,
+            561,
+            572,
+            590
+          ],
+          "issued_observed": [
+            347,
+            448,
+            479,
+            518
+          ],
+          "withheld_observed": [
+            199,
+            113,
+            93,
+            72
+          ],
+          "true_positive": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "false_positive": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "false_negative": [
+            347,
+            448,
+            479,
+            518
+          ],
+          "issued_bias_mg_dl": [
+            27.499545655165218,
+            48.41135778635782,
+            64.06364610957509,
+            75.75741764930953
+          ],
+          "issued_interval_coverage": [
+            0.6945244956772334,
+            0.640625,
+            0.5594989561586639,
+            0.5366795366795367
+          ],
+          "participant_sensitivity_distribution": [
+            {
+              "participants": 9,
+              "min_median_max": [
+                0.0,
+                0.0,
+                0.0
+              ]
+            },
+            {
+              "participants": 9,
+              "min_median_max": [
+                0.0,
+                0.0,
+                0.0
+              ]
+            },
+            {
+              "participants": 9,
+              "min_median_max": [
+                0.0,
+                0.0,
+                0.0
+              ]
+            },
+            {
+              "participants": 9,
+              "min_median_max": [
+                0.0,
+                0.0,
+                0.0
+              ]
+            }
+          ]
+        },
+        "high": {
+          "observed": [
+            5013,
+            4965,
+            4932,
+            4920
+          ],
+          "issued_observed": [
+            5013,
+            4950,
+            4885,
+            4852
+          ],
+          "withheld_observed": [
+            0,
+            15,
+            47,
+            68
+          ],
+          "true_positive": [
+            3941,
+            3197,
+            2665,
+            2275
+          ],
+          "false_positive": [
+            1115,
+            1859,
+            2391,
+            2781
+          ],
+          "false_negative": [
+            1072,
+            1753,
+            2220,
+            2577
+          ],
+          "issued_bias_mg_dl": [
+            -7.819668860961484,
+            -20.913276913276828,
+            -32.71238485158646,
+            -42.43276664958454
+          ],
+          "issued_interval_coverage": [
+            0.732296030321165,
+            0.6872727272727273,
+            0.6364380757420676,
+            0.5962489694971146
+          ],
+          "participant_sensitivity_distribution": [
+            {
+              "participants": 9,
+              "min_median_max": [
+                0.5378787878787878,
+                0.7467105263157895,
+                0.9382940108892922
+              ]
+            },
+            {
+              "participants": 9,
+              "min_median_max": [
+                0.373015873015873,
+                0.5888157894736842,
+                0.9066666666666666
+              ]
+            },
+            {
+              "participants": 9,
+              "min_median_max": [
+                0.2774936061381074,
+                0.48714285714285716,
+                0.8846918489065606
+              ]
+            },
+            {
+              "participants": 9,
+              "min_median_max": [
+                0.18076923076923077,
+                0.4197707736389685,
+                0.8559670781893004
+              ]
+            }
+          ]
+        }
+      }
+    }
+  },
+  "candidate_by_history": {
+    "sparse": {
+      "participants": 8,
+      "frozen_mae": [
+        13.734683382473767,
+        24.150405723675114,
+        29.546543387182197,
+        32.147790999035735
+      ],
+      "candidate_mae": [
+        13.734683382473767,
+        24.150405723675114,
+        29.546543387182197,
+        32.147790999035735
+      ],
+      "candidate_minus_frozen_mae": [
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "paired_bootstrap_95_percentile": [
+        [
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ]
+      ],
+      "participants_improved": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "windows": 891,
+      "issued": 891,
+      "withheld": 0,
+      "participants_deteriorated": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "macro_bias_mg_dl": [
+        -0.5895748543258994,
+        -0.761136744309395,
+        -1.4921395265535866,
+        -2.0484914641281837
+      ],
+      "all_window_macro_coverage": [
+        0.9044009898029328,
+        0.8852388546730385,
+        0.8698814097068608,
+        0.8816727553986013
+      ],
+      "outcome_strata": {
+        "low": {
+          "observed": [
+            19,
+            20,
+            21,
+            21
+          ],
+          "issued_observed": [
+            19,
+            20,
+            21,
+            21
+          ],
+          "withheld_observed": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "true_positive": [
+            3,
+            0,
+            0,
+            0
+          ],
+          "false_positive": [
+            1,
+            0,
+            0,
+            0
+          ],
+          "false_negative": [
+            16,
+            20,
+            21,
+            21
+          ],
+          "issued_bias_mg_dl": [
+            19.339824676075608,
+            40.65087924809069,
+            56.75344974902096,
+            67.05376696883225
+          ],
+          "issued_interval_coverage": [
+            0.8947368421052632,
+            0.85,
+            0.5714285714285714,
+            0.5238095238095238
+          ],
+          "participant_sensitivity_distribution": [
+            {
+              "participants": 2,
+              "min_median_max": [
+                0.07142857142857142,
+                0.2357142857142857,
+                0.4
+              ]
+            },
+            {
+              "participants": 2,
+              "min_median_max": [
+                0.0,
+                0.0,
+                0.0
+              ]
+            },
+            {
+              "participants": 2,
+              "min_median_max": [
+                0.0,
+                0.0,
+                0.0
+              ]
+            },
+            {
+              "participants": 2,
+              "min_median_max": [
+                0.0,
+                0.0,
+                0.0
+              ]
+            }
+          ]
+        },
+        "high": {
+          "observed": [
+            174,
+            176,
+            176,
+            177
+          ],
+          "issued_observed": [
+            174,
+            176,
+            176,
+            177
+          ],
+          "withheld_observed": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "true_positive": [
+            141,
+            107,
+            84,
+            55
+          ],
+          "false_positive": [
+            28,
+            40,
+            43,
+            38
+          ],
+          "false_negative": [
+            33,
+            69,
+            92,
+            122
+          ],
+          "issued_bias_mg_dl": [
+            -11.904410190396359,
+            -32.22819081148911,
+            -47.410666722759714,
+            -57.48569189497074
+          ],
+          "issued_interval_coverage": [
+            0.7988505747126436,
+            0.7159090909090909,
+            0.6761363636363636,
+            0.6666666666666666
+          ],
+          "participant_sensitivity_distribution": [
+            {
+              "participants": 6,
+              "min_median_max": [
+                0.7786885245901639,
+                0.8500000000000001,
+                1.0
+              ]
+            },
+            {
+              "participants": 6,
+              "min_median_max": [
+                0.0,
+                0.5637108792846497,
+                0.9
+              ]
+            },
+            {
+              "participants": 6,
+              "min_median_max": [
+                0.0,
+                0.4113263785394933,
+                0.7894736842105263
+              ]
+            },
+            {
+              "participants": 6,
+              "min_median_max": [
+                0.0,
+                0.1877309682187731,
+                0.6111111111111112
+              ]
+            }
+          ]
+        }
+      }
+    },
+    "supported": {
+      "participants": 9,
+      "frozen_mae": [
+        14.811097594170551,
+        24.14336636290806,
+        29.533026128885442,
+        32.84341194267874
+      ],
+      "candidate_mae": [
+        14.811097594170551,
+        24.14336636290806,
+        29.274432511812424,
+        32.46702301696476
+      ],
+      "candidate_minus_frozen_mae": [
+        0.0,
+        0.0,
+        -0.2585936170730155,
+        -0.3763889257139926
+      ],
+      "paired_bootstrap_95_percentile": [
+        [
+          0.0,
+          0.0,
+          -0.6043087653918724,
+          -0.8006057765265921
+        ],
+        [
+          0.0,
+          0.0,
+          0.09819171479738631,
+          0.07511350199379874
+        ]
+      ],
+      "participants_improved": [
+        0,
+        0,
+        6,
+        7
+      ],
+      "windows": 27464,
+      "issued": 27459,
+      "withheld": 5,
+      "participants_deteriorated": [
+        0,
+        0,
+        3,
+        2
+      ],
+      "macro_bias_mg_dl": [
+        -0.31252449383983755,
+        -0.42546088307586183,
+        -3.138205633252678,
+        -4.258693403852512
+      ],
+      "all_window_macro_coverage": [
+        0.8875150792057037,
+        0.88855580571111,
+        0.8935725875288701,
+        0.8978726614626945
+      ],
+      "outcome_strata": {
+        "low": {
+          "observed": [
+            527,
+            541,
+            551,
+            569
+          ],
+          "issued_observed": [
+            525,
+            541,
+            551,
+            569
+          ],
+          "withheld_observed": [
+            2,
+            0,
+            0,
+            0
+          ],
+          "true_positive": [
+            54,
+            6,
+            1,
+            0
+          ],
+          "false_positive": [
+            23,
+            3,
+            0,
+            2
+          ],
+          "false_negative": [
+            471,
+            535,
+            550,
+            569
+          ],
+          "issued_bias_mg_dl": [
+            23.530388901900285,
+            46.50851215125012,
+            56.16431715838227,
+            64.33193102484103
+          ],
+          "issued_interval_coverage": [
+            0.7333333333333333,
+            0.6524953789279113,
+            0.662431941923775,
+            0.6256590509666081
+          ],
+          "participant_sensitivity_distribution": [
+            {
+              "participants": 9,
+              "min_median_max": [
+                0.0,
+                0.015384615384615385,
+                0.4065934065934066
+              ]
+            },
+            {
+              "participants": 9,
+              "min_median_max": [
+                0.0,
+                0.0,
+                0.05714285714285714
+              ]
+            },
+            {
+              "participants": 9,
+              "min_median_max": [
+                0.0,
+                0.0,
+                0.008620689655172414
+              ]
+            },
+            {
+              "participants": 9,
+              "min_median_max": [
+                0.0,
+                0.0,
+                0.0
+              ]
+            }
+          ]
+        },
+        "high": {
+          "observed": [
+            4839,
+            4789,
+            4756,
+            4743
+          ],
+          "issued_observed": [
+            4839,
+            4789,
+            4756,
+            4742
+          ],
+          "withheld_observed": [
+            0,
+            0,
+            0,
+            1
+          ],
+          "true_positive": [
+            3814,
+            2876,
+            2057,
+            1487
+          ],
+          "false_positive": [
+            727,
+            989,
+            881,
+            696
+          ],
+          "false_negative": [
+            1025,
+            1913,
+            2699,
+            3255
+          ],
+          "issued_bias_mg_dl": [
+            -10.624566438594705,
+            -29.024331384208008,
+            -46.41178678021817,
+            -58.329579792099636
+          ],
+          "issued_interval_coverage": [
+            0.8115313081215128,
+            0.7371058676132805,
+            0.6717830109335576,
+            0.6391817798397301
+          ],
+          "participant_sensitivity_distribution": [
+            {
+              "participants": 9,
+              "min_median_max": [
+                0.5343511450381679,
+                0.7577854671280276,
+                0.896421845574388
+              ]
+            },
+            {
+              "participants": 9,
+              "min_median_max": [
+                0.29133858267716534,
+                0.5507868383404864,
+                0.805940594059406
+              ]
+            },
+            {
+              "participants": 9,
+              "min_median_max": [
+                0.07936507936507936,
+                0.3472022955523673,
+                0.6797520661157025
+              ]
+            },
+            {
+              "participants": 9,
+              "min_median_max": [
+                0.015625,
+                0.23672883787661406,
+                0.5611564121571534
+              ]
+            }
+          ]
+        }
+      }
+    }
+  },
+  "outcome_identity": "retrospective complete four-horizon archive measurements",
+  "missing_outcomes": "complete windows only, prospective ascertainment unknown",
+  "independent_clinical_validation": false,
+  "eligible_for_activation": false
+}

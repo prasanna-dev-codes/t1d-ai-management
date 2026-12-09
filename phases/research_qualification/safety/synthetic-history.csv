@@ -1,0 +1,6 @@
+device,category,measured,recorded,value,unit
+fixture,scan_sensor,2020-02-04T01:01:00Z,2020-02-04T01:01:00Z,100,mg/dL
+fixture,historical_sensor,2020-02-04T01:01:00Z,2020-02-04T01:01:00Z,105,mg/dL
+fixture,scan_sensor,2020-02-04T01:01:00Z,2020-02-04T01:01:00Z,100,mg/dL
+fixture,historical_sensor,2020-02-04T01:06:00Z,2020-02-04T01:06:00Z,,mg/dL
+fixture,scan_sensor,2020-02-04T01:07:00Z,,101,mg/dL

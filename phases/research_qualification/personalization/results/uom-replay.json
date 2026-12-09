@@ -1,0 +1,377 @@
+{
+  "cohort": "T1D-UOM v1.0.4",
+  "archive_sha256": "f9725405a0761e4e6f51be7a0ea0a221e58afe8eda96ecedb213998cf382526c",
+  "context_policy": "event-time-replay",
+  "source_counts": {
+    "glucose_read": 356146,
+    "carbohydrate_invalid": 61,
+    "carbohydrate_read": 4248,
+    "carbohydrate_missing": 42,
+    "bolus_read": 5326,
+    "bolus_invalid": 142,
+    "bolus_missing": 192,
+    "ambiguous_context_rows_excluded": 36,
+    "participants_with_cgm": 17
+  },
+  "window_counts": {
+    "ambiguous_glucose_excluded": 0,
+    "conflicting_timestamps_excluded": 253,
+    "cadence_or_clock_breaks": 127817,
+    "identical_timestamp_duplicates_collapsed": 15658,
+    "verified_glucose_records": 339978,
+    "candidate_windows": 30686,
+    "accepted_windows": 30686
+  },
+  "participants_with_eligible_windows": 9,
+  "phase07_profiles": [
+    "frozen-v5",
+    "frozen-v5",
+    "context-offset",
+    "context-offset"
+  ],
+  "recorded_timing_profiles": [
+    "frozen-v5",
+    "frozen-v5",
+    "recorded-event-timing-offset",
+    "recorded-event-timing-offset"
+  ],
+  "baseline_model_sha256": {
+    "analogue-huber": "285753022b5ba6ef334bb0f23f1daa6dffb687ea355d98ec1e972eab4b44b6df",
+    "v4": "0447f5e2b14bdeeba6d00154272df90af6e636122311f95a09b9bf3a2c829b8a"
+  },
+  "phase07_artifact_sha256": "7be5941ba20bb02ff671493b738d44d1ab031e37535fbc32c4dec61b6b46c2c2",
+  "cold": {
+    "windows": 2331,
+    "participants": 9,
+    "mae_mg_dl": [
+      13.28391902090925,
+      22.719038248913495,
+      30.970425222833946,
+      34.80338327737627
+    ],
+    "rmse_mg_dl": [
+      19.84727481451251,
+      31.649090887758526,
+      41.542074072313326,
+      46.06865012890422
+    ]
+  },
+  "cold_intervals": {
+    "30": {
+      "window_coverage": 0.9013299013299013,
+      "patient_macro_coverage": 0.9177871242166246,
+      "patient_bootstrap_coverage_ci95": [
+        0.8742552046341098,
+        0.9557766361410184
+      ],
+      "mean_width_mg_dl": 63.47639846801758,
+      "p95_width_mg_dl": 63.47639846801758,
+      "mean_interval_score": 101.42836638311691,
+      "nonpositive_lower_bounds": 0,
+      "nonpositive_point_predictions": 0
+    },
+    "60": {
+      "window_coverage": 0.9026169026169026,
+      "patient_macro_coverage": 0.9174105446739111,
+      "patient_bootstrap_coverage_ci95": [
+        0.8715258029590267,
+        0.9552519041151116
+      ],
+      "mean_width_mg_dl": 101.04729223251343,
+      "p95_width_mg_dl": 101.04729223251343,
+      "mean_interval_score": 155.3740319897014,
+      "nonpositive_lower_bounds": 0,
+      "nonpositive_point_predictions": 0
+    },
+    "90": {
+      "window_coverage": 0.9051909051909052,
+      "patient_macro_coverage": 0.8652558089611255,
+      "patient_bootstrap_coverage_ci95": [
+        0.7550883751639416,
+        0.9480166873148429
+      ],
+      "mean_width_mg_dl": 123.96998596191406,
+      "p95_width_mg_dl": 123.96998596191406,
+      "mean_interval_score": 187.7636668542189,
+      "nonpositive_lower_bounds": 0,
+      "nonpositive_point_predictions": 0
+    },
+    "120": {
+      "window_coverage": 0.9129129129129129,
+      "patient_macro_coverage": 0.8714964559900332,
+      "patient_bootstrap_coverage_ci95": [
+        0.7611087493550265,
+        0.9527333260752007
+      ],
+      "mean_width_mg_dl": 139.58041381835938,
+      "p95_width_mg_dl": 139.58041381835938,
+      "mean_interval_score": 202.6194286462077,
+      "nonpositive_lower_bounds": 0,
+      "nonpositive_point_predictions": 0
+    }
+  },
+  "warm": {
+    "phase06": {
+      "windows": 28355,
+      "participants": 9,
+      "mae_mg_dl": [
+        14.828410480600901,
+        24.20633674446758,
+        29.598627007575473,
+        32.898615384821866
+      ],
+      "rmse_mg_dl": [
+        21.382745068169424,
+        33.64948210043634,
+        40.49310671423782,
+        44.620595535588805
+      ]
+    },
+    "phase07": {
+      "windows": 28355,
+      "participants": 9,
+      "mae_mg_dl": [
+        14.828410480600901,
+        24.20633674446758,
+        29.161927475158773,
+        32.272178247502914
+      ],
+      "rmse_mg_dl": [
+        21.382745068169424,
+        33.64948210043634,
+        40.11835565162678,
+        44.22798847560422
+      ]
+    },
+    "recorded_timing": {
+      "windows": 28355,
+      "participants": 9,
+      "mae_mg_dl": [
+        14.828410480600901,
+        24.20633674446758,
+        29.105196648373493,
+        32.22291022912334
+      ],
+      "rmse_mg_dl": [
+        21.382745068169424,
+        33.64948210043634,
+        40.006055598869146,
+        44.11401100456175
+      ]
+    }
+  },
+  "warm_intervals": {
+    "phase07_constant": {
+      "30": {
+        "window_coverage": 0.89162405219538,
+        "patient_macro_coverage": 0.8763593547993033,
+        "patient_bootstrap_coverage_ci95": [
+          0.8429737012499862,
+          0.9040190430818055
+        ],
+        "mean_width_mg_dl": 61.73876762390137,
+        "p95_width_mg_dl": 61.73876762390137,
+        "mean_interval_score": 92.66898587650505,
+        "nonpositive_lower_bounds": 0,
+        "nonpositive_point_predictions": 0
+      },
+      "60": {
+        "window_coverage": 0.8902133662493388,
+        "patient_macro_coverage": 0.8754752667187504,
+        "patient_bootstrap_coverage_ci95": [
+          0.8376493980641666,
+          0.9044525541732529
+        ],
+        "mean_width_mg_dl": 99.52363586425781,
+        "p95_width_mg_dl": 99.52363586425781,
+        "mean_interval_score": 144.18048327423807,
+        "nonpositive_lower_bounds": 0,
+        "nonpositive_point_predictions": 0
+      },
+      "90": {
+        "window_coverage": 0.8963145829659672,
+        "patient_macro_coverage": 0.8817299383836951,
+        "patient_bootstrap_coverage_ci95": [
+          0.8424852559931603,
+          0.9150728210459688
+        ],
+        "mean_width_mg_dl": 122.07017671429168,
+        "p95_width_mg_dl": 122.0701767142917,
+        "mean_interval_score": 171.8637908686691,
+        "nonpositive_lower_bounds": 0,
+        "nonpositive_point_predictions": 0
+      },
+      "120": {
+        "window_coverage": 0.904002821371892,
+        "patient_macro_coverage": 0.8898896204389454,
+        "patient_bootstrap_coverage_ci95": [
+          0.8533579078731742,
+          0.9243472499446993
+        ],
+        "mean_width_mg_dl": 137.49659006678053,
+        "p95_width_mg_dl": 137.49659006678053,
+        "mean_interval_score": 188.76418864621644,
+        "nonpositive_lower_bounds": 1,
+        "nonpositive_point_predictions": 0
+      }
+    },
+    "phase07_personal": {
+      "30": {
+        "window_coverage": 0.8959971786281079,
+        "patient_macro_coverage": 0.8872781731594915,
+        "patient_bootstrap_coverage_ci95": [
+          0.8701680582754385,
+          0.9022933933586075
+        ],
+        "mean_width_mg_dl": 62.64478546849893,
+        "p95_width_mg_dl": 71.52931488823528,
+        "mean_interval_score": 91.27972547613295,
+        "nonpositive_lower_bounds": 0,
+        "nonpositive_point_predictions": 0
+      },
+      "60": {
+        "window_coverage": 0.8967377887497796,
+        "patient_macro_coverage": 0.8885775443559119,
+        "patient_bootstrap_coverage_ci95": [
+          0.8688079775772355,
+          0.9048464578793372
+        ],
+        "mean_width_mg_dl": 101.46696545527614,
+        "p95_width_mg_dl": 115.45334211887044,
+        "mean_interval_score": 141.7535101499738,
+        "nonpositive_lower_bounds": 0,
+        "nonpositive_point_predictions": 0
+      },
+      "90": {
+        "window_coverage": 0.9013577852230648,
+        "patient_macro_coverage": 0.8936951944793632,
+        "patient_bootstrap_coverage_ci95": [
+          0.8737886018376168,
+          0.9120554107214953
+        ],
+        "mean_width_mg_dl": 122.88885164782072,
+        "p95_width_mg_dl": 142.70158689842876,
+        "mean_interval_score": 168.57756386377474,
+        "nonpositive_lower_bounds": 0,
+        "nonpositive_point_predictions": 0
+      },
+      "120": {
+        "window_coverage": 0.906118850290954,
+        "patient_macro_coverage": 0.8985118758771531,
+        "patient_bootstrap_coverage_ci95": [
+          0.8777819825619033,
+          0.9189308499377165
+        ],
+        "mean_width_mg_dl": 136.85204628351983,
+        "p95_width_mg_dl": 162.57544335723748,
+        "mean_interval_score": 184.48783839269237,
+        "nonpositive_lower_bounds": 5,
+        "nonpositive_point_predictions": 0
+      }
+    }
+  },
+  "warm_subgroups": {
+    "recent_carbs": {
+      "phase07": {
+        "windows": 6775,
+        "participants": 7,
+        "mae_mg_dl": [
+          18.68909507115664,
+          30.616050747557694,
+          36.798353554153216,
+          40.889875225292656
+        ],
+        "rmse_mg_dl": [
+          25.500496755136812,
+          40.49700410368194,
+          48.47701150977368,
+          54.19825373507272
+        ]
+      },
+      "recorded_timing": {
+        "windows": 6775,
+        "participants": 7,
+        "mae_mg_dl": [
+          18.68909507115664,
+          30.616050747557694,
+          36.70008305923859,
+          40.79504760113941
+        ],
+        "rmse_mg_dl": [
+          25.500496755136812,
+          40.49700410368194,
+          48.289325514002236,
+          54.02947909734943
+        ]
+      }
+    },
+    "recent_bolus": {
+      "phase07": {
+        "windows": 9292,
+        "participants": 8,
+        "mae_mg_dl": [
+          17.15633515244449,
+          28.631166100599312,
+          35.11402181940415,
+          38.66895918655765
+        ],
+        "rmse_mg_dl": [
+          23.93126106847489,
+          38.341805015481505,
+          46.421291452813826,
+          51.171662528849026
+        ]
+      },
+      "recorded_timing": {
+        "windows": 9292,
+        "participants": 8,
+        "mae_mg_dl": [
+          17.15633515244449,
+          28.631166100599312,
+          35.0226042608804,
+          38.58286281409138
+        ],
+        "rmse_mg_dl": [
+          23.93126106847489,
+          38.341805015481505,
+          46.25308729741364,
+          50.962078826542914
+        ]
+      }
+    },
+    "carbs_and_bolus": {
+      "phase07": {
+        "windows": 4395,
+        "participants": 7,
+        "mae_mg_dl": [
+          18.374892486254804,
+          31.221717101936587,
+          39.21553008207373,
+          45.07414927637264
+        ],
+        "rmse_mg_dl": [
+          25.33478166420501,
+          41.221813007068164,
+          51.096056840802774,
+          58.647444083493085
+        ]
+      },
+      "recorded_timing": {
+        "windows": 4395,
+        "participants": 7,
+        "mae_mg_dl": [
+          18.374892486254804,
+          31.221717101936587,
+          39.160011474108465,
+          45.01672011828384
+        ],
+        "rmse_mg_dl": [
+          25.33478166420501,
+          41.221813007068164,
+          50.9382733418954,
+          58.505764935036794
+        ]
+      }
+    }
+  }
+}
