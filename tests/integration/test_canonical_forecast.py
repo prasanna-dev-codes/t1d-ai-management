@@ -197,6 +197,19 @@ def test_canonical_forecast_features(
             service.replay(foreign, case.principal, identity, uuid4())
 
     assert service.replay(case.scope, case.principal, identity, uuid4()) == released
+    denied_export = uuid4()
+    with monkeypatch.context() as failing:
+        failing.setattr(persistence, "audit", fail_audit)
+        with pytest.raises(DBAPIError):
+            service.export_evidence(case.scope, case.principal, identity, denied_export)
+    with case.admin.connect() as connection:
+        assert (
+            connection.execute(
+                text("SELECT count(*) FROM audit_events WHERE correlation_id=:id"),
+                {"id": denied_export},
+            ).scalar_one()
+            == 0
+        )
     with case.admin.begin() as connection:
         stored = connection.execute(
             text("SELECT manifest, expires_at-captured_at AS lifetime FROM forecast_manifests")
@@ -256,6 +269,9 @@ def test_canonical_forecast_features(
         denied = uuid4()
         with pytest.raises(DataError, match=denial):
             service.replay(case.scope, case.principal, identity, denied)
+        monkeypatch.setattr(persistence, "reproduce_forecast", original_reproduce)
+        with pytest.raises(DataError, match=denial):
+            service.export_evidence(case.scope, case.principal, identity, denied)
         with case.admin.connect() as connection:
             assert (
                 connection.execute(
@@ -281,6 +297,8 @@ def test_canonical_forecast_features(
         withdrawal.result(timeout=5)
     with pytest.raises(DataError, match=denial):
         service.replay(case.scope, case.principal, identity, uuid4())
+    with pytest.raises(DataError, match=denial):
+        service.export_evidence(case.scope, case.principal, identity, uuid4())
 
 
 def _check_transport(case: Case, abstention: str | None) -> None:
@@ -329,12 +347,41 @@ def _check_transport(case: Case, abstention: str | None) -> None:
         replay = client.post(replay_path, headers=headers)
         assert replay.status_code == 200
         assert replay.json() == {**body, "operation": "replay"}
+        export_path = f"{path}/{body['manifest_id']}/evidence"
+        assert (
+            client.post(export_path, headers={"X-Study-ID": str(case.foreign_study)}).status_code
+            == 404
+        )
+        exported = client.post(export_path, headers=headers)
+        assert exported.status_code == 200, exported.text
+        assert exported.headers["Cache-Control"] == "no-store"
+        proof = exported.json()
+        assert proof["points"] == body["points"]
+        assert proof["committed_visibility"] == "verified-fresh-capture"
+        assert proof["artifact_reproduced"] is True
+        assert proof["independently_observed_outcomes"] == "not-assessed"
+        assert proof["forecast"]["inputs"]["id"] == body["manifest_id"]
         with case.admin.begin() as connection:
+            assert (
+                connection.execute(
+                    text(
+                        "SELECT count(*) FROM audit_events WHERE id IN (:capture,:release) "
+                        "AND resource_id=:manifest AND outcome='recorded'"
+                    ),
+                    {
+                        "capture": proof["capture_audit_id"],
+                        "release": proof["export_audit_id"],
+                        "manifest": body["manifest_id"],
+                    },
+                ).scalar_one()
+                == 2
+            )
             connection.execute(
                 text("ALTER TABLE forecast_manifests DISABLE TRIGGER immutable_forecast_manifest")
             )
             connection.execute(text("UPDATE forecast_manifests SET digest=repeat('0',64)"))
         assert client.post(replay_path, headers=headers).status_code == 503
+        assert client.post(export_path, headers=headers).status_code == 503
         with case.admin.begin() as connection:
             connection.execute(
                 text(
@@ -344,6 +391,7 @@ def _check_transport(case: Case, abstention: str | None) -> None:
             )
         expired = client.post(replay_path, headers=headers)
         assert expired.status_code == 404
+        assert client.post(export_path, headers=headers).status_code == 404
         assert expired.json()["error"]["code"] == "FORECAST_MANIFEST_UNAVAILABLE"
 
 

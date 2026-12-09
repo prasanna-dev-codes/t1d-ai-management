@@ -153,6 +153,46 @@ export type FoodInput = {
   readonly review: "provisional" | "approved" | "withdrawn";
 };
 
+export type ForecastEvidenceExport = {
+  readonly version: "synthetic-forecast-evidence-export-v1";
+  readonly forecast: StoredForecast;
+  readonly stored_manifest_sha256: string;
+  readonly capture_audit_id: string;
+  readonly issued_at: string;
+  readonly export_audit_id: string;
+  readonly committed_visibility: "verified-fresh-capture";
+  readonly artifact_reproduced: true;
+  readonly independently_observed_outcomes: "not-assessed";
+  readonly points: Array<ForecastPoint>;
+};
+
+export type ForecastInputManifest = {
+  readonly version: "synthetic-forecast-input-v1";
+  readonly operation: "synthetic-cgm-forecast";
+  readonly capture_boundary: "fresh-committed-view";
+  readonly feature_version: "cgm12-five-minute-age-aware-v1";
+  readonly preprocessing_version: "synthetic-research-grid5-fresh5-v2";
+  readonly uncertainty_method: "synthetic-patient-max-split-residual-v1";
+  readonly cadence_minutes: 5;
+  readonly id: string;
+  readonly study_id: string;
+  readonly patient_id: string;
+  readonly actor_id: string;
+  readonly audit_reference: string;
+  readonly result_id: string;
+  readonly cutoff: string;
+  readonly expires_at: string;
+  readonly retention_policy_ref: string;
+  readonly canonical_inputs_sha256: string;
+  readonly feature_inputs_sha256: string;
+  readonly artifact_sha256: string;
+  readonly model_version_id: string;
+  readonly model_profile: "persistence-v1" | "linear-v1" | "ridge-v1";
+  readonly horizons_minutes: Array<30 | 60 | 90 | 120>;
+  readonly readings: Array<Reading>;
+  readonly result_sha256: string;
+};
+
 export type ForecastPoint = {
   readonly horizon_minutes: 30 | 60 | 90 | 120;
   readonly target_time: string;
@@ -327,6 +367,17 @@ export type ReadinessResponse = {
   readonly status: "ready";
 };
 
+export type Reading = {
+  readonly id: string;
+  readonly event_time: string;
+  readonly available_at: string;
+  readonly value: number | null;
+  readonly unit: "mg/dL" | "mmol/L";
+  readonly quality: "accepted" | "warning" | "quarantined";
+  readonly valid_sensor: boolean;
+  readonly quality_flags: Array<string>;
+};
+
 export type RebuildRequest = {
   readonly definition_version: "research-response120-context120-v1";
 };
@@ -450,6 +501,11 @@ export type SnapshotRetrievalResult = {
   readonly captured_at: string;
   readonly expires_at: string;
   readonly result: RetrievalResult;
+};
+
+export type StoredForecast = {
+  readonly inputs: ForecastInputManifest;
+  readonly sources: Array<ForecastSource>;
 };
 
 export type StoredRevision = {

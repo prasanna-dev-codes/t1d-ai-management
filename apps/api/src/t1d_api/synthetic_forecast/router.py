@@ -18,7 +18,11 @@ from t1d_api.synthetic_forecast.contracts import (
 )
 from t1d_api.synthetic_forecast.engine import Abstain
 from t1d_api.synthetic_forecast.manifest import ARTIFACT_SHA256
-from t1d_api.synthetic_forecast.persistence import POLICY, ForecastPersistence
+from t1d_api.synthetic_forecast.persistence import (
+    POLICY,
+    ForecastEvidenceExport,
+    ForecastPersistence,
+)
 
 router = APIRouter(
     prefix="/api/v1/patients/{patient_id}/synthetic-forecasts",
@@ -110,3 +114,19 @@ def replay(
     return SyntheticForecastResponse(
         operation="replay", status="forecast", manifest_id=manifest_id, points=points, reason=None
     )
+
+
+@router.post("/{manifest_id}/evidence", response_model=ForecastEvidenceExport)
+def export_evidence(
+    request: Request, patient_id: UUID, study: Study, principal: PrincipalDep, manifest_id: UUID
+) -> ForecastEvidenceExport:
+    service: ForecastPersistence = request.app.state.synthetic_forecasts
+    try:
+        return service.export_evidence(
+            Scope(principal.subject_id, study, patient_id),
+            principal,
+            manifest_id,
+            request.state.correlation_id,
+        )
+    except (OSError, ValueError, SQLAlchemyError):
+        raise DataError(503, "FORECAST_UNAVAILABLE") from None

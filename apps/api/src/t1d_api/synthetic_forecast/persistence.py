@@ -1,6 +1,6 @@
 """Internal, explicitly enabled synthetic forecast capture and audited replay."""
 
-from datetime import timedelta
+from datetime import datetime, timedelta
 from typing import Final, Literal
 from uuid import UUID
 
@@ -11,7 +11,7 @@ from t1d_memory.episodes import canonical_hash
 from t1d_api.auth import Principal
 from t1d_api.data.errors import DataError
 from t1d_api.data.service import audit
-from t1d_api.db.models import EventRevision
+from t1d_api.db.models import AuditEvent, EventRevision
 from t1d_api.db.session import Database, Scope
 from t1d_api.memory_service import MemoryService, principal_check
 from t1d_api.memory_store import canonical_events
@@ -46,6 +46,43 @@ class StoredForecast(ForecastContract):
 
     def digest(self) -> str:
         return canonical_hash(self.model_dump(mode="json"))
+
+
+class ForecastEvidenceExport(ForecastContract):
+    version: Literal["synthetic-forecast-evidence-export-v1"] = (
+        "synthetic-forecast-evidence-export-v1"
+    )
+    forecast: StoredForecast
+    stored_manifest_sha256: str
+    capture_audit_id: UUID
+    issued_at: datetime
+    export_audit_id: UUID
+    committed_visibility: Literal["verified-fresh-capture"] = "verified-fresh-capture"
+    artifact_reproduced: Literal[True] = True
+    independently_observed_outcomes: Literal["not-assessed"] = "not-assessed"
+    points: tuple[ForecastPoint, ...]
+
+
+def _audit_record(
+    session: Session, scope: Scope, action: str, identity: UUID, correlation: UUID, actor: UUID
+) -> AuditEvent:
+    records = session.scalars(
+        select(AuditEvent)
+        .where(
+            AuditEvent.study_id == scope.study_id,
+            AuditEvent.patient_id == scope.patient_id,
+            AuditEvent.actor_ref == str(actor),
+            AuditEvent.action == action,
+            AuditEvent.resource_type == "forecast",
+            AuditEvent.resource_id == identity,
+            AuditEvent.outcome == "recorded",
+            AuditEvent.correlation_id == correlation,
+        )
+        .limit(2)
+    ).all()
+    if len(records) != 1:
+        raise DataError(503, "FORECAST_AUDIT_EVIDENCE_UNAVAILABLE")
+    return records[0]
 
 
 def _authorize(session: Session, scope: Scope, principal: Principal) -> None:
@@ -220,6 +257,25 @@ class ForecastPersistence:
     def replay(
         self, scope: Scope, principal: Principal, identity: UUID, correlation: UUID
     ) -> list[ForecastPoint]:
+        return self._release(scope, principal, identity, correlation, "forecast_replay")[0]
+
+    def export_evidence(
+        self, scope: Scope, principal: Principal, identity: UUID, correlation: UUID
+    ) -> ForecastEvidenceExport:
+        _, exported = self._release(
+            scope, principal, identity, correlation, "forecast_evidence_export"
+        )
+        assert exported is not None
+        return exported
+
+    def _release(
+        self,
+        scope: Scope,
+        principal: Principal,
+        identity: UUID,
+        correlation: UUID,
+        action: Literal["forecast_replay", "forecast_evidence_export"],
+    ) -> tuple[list[ForecastPoint], ForecastEvidenceExport | None]:
         self._gate()
         with self.database.sessions.begin() as session:
             _authorize(session, scope, principal)
@@ -233,7 +289,29 @@ class ForecastPersistence:
                 or sources != stored.sources
             ):
                 raise DataError(503, "FORECAST_MANIFEST_INTEGRITY_FAILURE")
-            _finish_release(
-                session, scope, principal, stored.inputs, "forecast_replay", correlation
-            )
-        return points
+            exported = None
+            if action == "forecast_evidence_export":
+                capture = _audit_record(
+                    session,
+                    scope,
+                    "forecast_capture",
+                    identity,
+                    stored.inputs.audit_reference,
+                    stored.inputs.actor_id,
+                )
+                if not stored.inputs.cutoff <= capture.created_at < stored.inputs.expires_at:
+                    raise DataError(503, "FORECAST_AUDIT_EVIDENCE_UNAVAILABLE")
+            _finish_release(session, scope, principal, stored.inputs, action, correlation)
+            if action == "forecast_evidence_export":
+                released = _audit_record(
+                    session, scope, action, identity, correlation, scope.actor_id
+                )
+                exported = ForecastEvidenceExport(
+                    forecast=stored,
+                    stored_manifest_sha256=stored.digest(),
+                    capture_audit_id=capture.id,
+                    issued_at=capture.created_at,
+                    export_audit_id=released.id,
+                    points=tuple(points),
+                )
+        return points, exported

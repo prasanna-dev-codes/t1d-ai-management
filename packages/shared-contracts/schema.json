@@ -1033,6 +1033,246 @@
       "title": "FoodInput",
       "type": "object"
     },
+    "ForecastEvidenceExport": {
+      "additionalProperties": false,
+      "properties": {
+        "artifact_reproduced": {
+          "const": true,
+          "default": true,
+          "title": "Artifact Reproduced",
+          "type": "boolean"
+        },
+        "capture_audit_id": {
+          "format": "uuid",
+          "title": "Capture Audit Id",
+          "type": "string"
+        },
+        "committed_visibility": {
+          "const": "verified-fresh-capture",
+          "default": "verified-fresh-capture",
+          "title": "Committed Visibility",
+          "type": "string"
+        },
+        "export_audit_id": {
+          "format": "uuid",
+          "title": "Export Audit Id",
+          "type": "string"
+        },
+        "forecast": {
+          "$ref": "#/$defs/StoredForecast"
+        },
+        "independently_observed_outcomes": {
+          "const": "not-assessed",
+          "default": "not-assessed",
+          "title": "Independently Observed Outcomes",
+          "type": "string"
+        },
+        "issued_at": {
+          "format": "date-time",
+          "title": "Issued At",
+          "type": "string"
+        },
+        "points": {
+          "items": {
+            "$ref": "#/$defs/ForecastPoint"
+          },
+          "title": "Points",
+          "type": "array"
+        },
+        "stored_manifest_sha256": {
+          "title": "Stored Manifest Sha256",
+          "type": "string"
+        },
+        "version": {
+          "const": "synthetic-forecast-evidence-export-v1",
+          "default": "synthetic-forecast-evidence-export-v1",
+          "title": "Version",
+          "type": "string"
+        }
+      },
+      "required": [
+        "forecast",
+        "stored_manifest_sha256",
+        "capture_audit_id",
+        "issued_at",
+        "export_audit_id",
+        "points"
+      ],
+      "title": "ForecastEvidenceExport",
+      "type": "object"
+    },
+    "ForecastInputManifest": {
+      "additionalProperties": false,
+      "properties": {
+        "actor_id": {
+          "format": "uuid",
+          "title": "Actor Id",
+          "type": "string"
+        },
+        "artifact_sha256": {
+          "pattern": "^[0-9a-f]{64}$",
+          "title": "Artifact Sha256",
+          "type": "string"
+        },
+        "audit_reference": {
+          "format": "uuid",
+          "title": "Audit Reference",
+          "type": "string"
+        },
+        "cadence_minutes": {
+          "const": 5,
+          "default": 5,
+          "title": "Cadence Minutes",
+          "type": "integer"
+        },
+        "canonical_inputs_sha256": {
+          "pattern": "^[0-9a-f]{64}$",
+          "title": "Canonical Inputs Sha256",
+          "type": "string"
+        },
+        "capture_boundary": {
+          "const": "fresh-committed-view",
+          "default": "fresh-committed-view",
+          "title": "Capture Boundary",
+          "type": "string"
+        },
+        "cutoff": {
+          "format": "date-time",
+          "title": "Cutoff",
+          "type": "string"
+        },
+        "expires_at": {
+          "format": "date-time",
+          "title": "Expires At",
+          "type": "string"
+        },
+        "feature_inputs_sha256": {
+          "pattern": "^[0-9a-f]{64}$",
+          "title": "Feature Inputs Sha256",
+          "type": "string"
+        },
+        "feature_version": {
+          "const": "cgm12-five-minute-age-aware-v1",
+          "default": "cgm12-five-minute-age-aware-v1",
+          "title": "Feature Version",
+          "type": "string"
+        },
+        "horizons_minutes": {
+          "items": {
+            "enum": [
+              30,
+              60,
+              90,
+              120
+            ],
+            "type": "integer"
+          },
+          "maxItems": 4,
+          "minItems": 1,
+          "title": "Horizons Minutes",
+          "type": "array"
+        },
+        "id": {
+          "format": "uuid",
+          "title": "Id",
+          "type": "string"
+        },
+        "model_profile": {
+          "enum": [
+            "persistence-v1",
+            "linear-v1",
+            "ridge-v1"
+          ],
+          "title": "Model Profile",
+          "type": "string"
+        },
+        "model_version_id": {
+          "format": "uuid",
+          "title": "Model Version Id",
+          "type": "string"
+        },
+        "operation": {
+          "const": "synthetic-cgm-forecast",
+          "default": "synthetic-cgm-forecast",
+          "title": "Operation",
+          "type": "string"
+        },
+        "patient_id": {
+          "format": "uuid",
+          "title": "Patient Id",
+          "type": "string"
+        },
+        "preprocessing_version": {
+          "const": "synthetic-research-grid5-fresh5-v2",
+          "default": "synthetic-research-grid5-fresh5-v2",
+          "title": "Preprocessing Version",
+          "type": "string"
+        },
+        "readings": {
+          "items": {
+            "$ref": "#/$defs/Reading"
+          },
+          "maxItems": 12,
+          "minItems": 12,
+          "title": "Readings",
+          "type": "array"
+        },
+        "result_id": {
+          "format": "uuid",
+          "title": "Result Id",
+          "type": "string"
+        },
+        "result_sha256": {
+          "pattern": "^[0-9a-f]{64}$",
+          "title": "Result Sha256",
+          "type": "string"
+        },
+        "retention_policy_ref": {
+          "maxLength": 128,
+          "minLength": 1,
+          "title": "Retention Policy Ref",
+          "type": "string"
+        },
+        "study_id": {
+          "format": "uuid",
+          "title": "Study Id",
+          "type": "string"
+        },
+        "uncertainty_method": {
+          "const": "synthetic-patient-max-split-residual-v1",
+          "default": "synthetic-patient-max-split-residual-v1",
+          "title": "Uncertainty Method",
+          "type": "string"
+        },
+        "version": {
+          "const": "synthetic-forecast-input-v1",
+          "default": "synthetic-forecast-input-v1",
+          "title": "Version",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "study_id",
+        "patient_id",
+        "actor_id",
+        "audit_reference",
+        "result_id",
+        "cutoff",
+        "expires_at",
+        "retention_policy_ref",
+        "canonical_inputs_sha256",
+        "feature_inputs_sha256",
+        "artifact_sha256",
+        "model_version_id",
+        "model_profile",
+        "horizons_minutes",
+        "readings",
+        "result_sha256"
+      ],
+      "title": "ForecastInputManifest",
+      "type": "object"
+    },
     "ForecastPoint": {
       "additionalProperties": false,
       "properties": {
@@ -2126,6 +2366,78 @@
       "title": "ReadinessResponse",
       "type": "object"
     },
+    "Reading": {
+      "additionalProperties": false,
+      "properties": {
+        "available_at": {
+          "format": "date-time",
+          "title": "Available At",
+          "type": "string"
+        },
+        "event_time": {
+          "format": "date-time",
+          "title": "Event Time",
+          "type": "string"
+        },
+        "id": {
+          "format": "uuid",
+          "title": "Id",
+          "type": "string"
+        },
+        "quality": {
+          "enum": [
+            "accepted",
+            "warning",
+            "quarantined"
+          ],
+          "title": "Quality",
+          "type": "string"
+        },
+        "quality_flags": {
+          "default": [],
+          "items": {
+            "type": "string"
+          },
+          "title": "Quality Flags",
+          "type": "array"
+        },
+        "unit": {
+          "enum": [
+            "mg/dL",
+            "mmol/L"
+          ],
+          "title": "Unit",
+          "type": "string"
+        },
+        "valid_sensor": {
+          "title": "Valid Sensor",
+          "type": "boolean"
+        },
+        "value": {
+          "anyOf": [
+            {
+              "exclusiveMinimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Value"
+        }
+      },
+      "required": [
+        "id",
+        "event_time",
+        "available_at",
+        "value",
+        "unit",
+        "quality",
+        "valid_sensor"
+      ],
+      "title": "Reading",
+      "type": "object"
+    },
     "RebuildRequest": {
       "additionalProperties": false,
       "properties": {
@@ -2887,6 +3199,27 @@
         "result"
       ],
       "title": "SnapshotRetrievalResult",
+      "type": "object"
+    },
+    "StoredForecast": {
+      "additionalProperties": false,
+      "properties": {
+        "inputs": {
+          "$ref": "#/$defs/ForecastInputManifest"
+        },
+        "sources": {
+          "items": {
+            "$ref": "#/$defs/ForecastSource"
+          },
+          "title": "Sources",
+          "type": "array"
+        }
+      },
+      "required": [
+        "inputs",
+        "sources"
+      ],
+      "title": "StoredForecast",
       "type": "object"
     },
     "StoredRevision": {

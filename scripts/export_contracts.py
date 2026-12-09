@@ -33,6 +33,7 @@ from t1d_api.personalization_store import (
     CandidateRevision,
     CandidateTransition,
 )
+from t1d_api.synthetic_forecast.persistence import ForecastEvidenceExport
 from t1d_api.synthetic_forecast.router import SyntheticForecastCapture, SyntheticForecastResponse
 from t1d_memory.contracts import (
     RebuildRequest,
@@ -123,6 +124,7 @@ def artifacts() -> dict[Path, str]:
         CandidateTransition,
         SyntheticForecastCapture,
         SyntheticForecastResponse,
+        ForecastEvidenceExport,
     ]
     for model in models:
         schema = model.model_json_schema(mode="serialization")
