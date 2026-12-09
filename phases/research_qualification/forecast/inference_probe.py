@@ -1,7 +1,6 @@
 """Verified, history-only five-minute research replay and synthetic performance probe."""
 
 import argparse
-import hashlib
 import json
 import math
 import platform
@@ -39,15 +38,17 @@ def verified_replay(source, dataset, participant, anchor, history, analogues):
         visible.append(event)
     if not any(e.kind == "glucose" and e.time == anchor and e.value is not None for e in visible):
         raise ValueError("No observed anchor at requested cutoff")
-    if hashlib.sha256((analogues / "report.json").read_bytes()).hexdigest() != REPORT:
-        raise ValueError("Unrecognized research model manifest")
     start = time.perf_counter()
     scoped = replace(source, events=tuple(visible))
     features, lineage = observed_analogue_features((scoped,), dataset, participant)
     prepared = time.perf_counter()
     matrix = np.array([features], dtype=np.float32)
     points, report, hashes = predict_frozen(
-        matrix, np.asarray([[features[11] * 100]]), history, analogues
+        matrix,
+        np.asarray([[features[11] * 100]]),
+        history,
+        analogues,
+        expected_report_sha256=REPORT,
     )
     result = forecast_payload(points, np.asarray([report["calibration_radii"]], dtype=float))
     elapsed = time.perf_counter()

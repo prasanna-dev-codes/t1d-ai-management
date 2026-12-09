@@ -1,7 +1,7 @@
 name: Independent metabolic research
 on:
   push:
-    branches: ["workstream/archit-v2-research-qualification"]
+    branches: ["workstream/archit-v2-research-qualification", "workstream/archit-v2-advanced-qualification"]
   pull_request:
     paths:
       - "phases/**"

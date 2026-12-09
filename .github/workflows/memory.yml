@@ -1,7 +1,10 @@
 name: Synthetic memory qualification
 on:
+  push:
+    branches: ["workstream/archit-v2-advanced-qualification"]
   pull_request:
     paths:
+      - "phases/research_qualification/advanced/**"
       - "phases/phase-05-memory/**"
       - "phases/phase-06-forecasting/**"
       - "phases/phase-07-personalization/**"
@@ -31,4 +34,14 @@ jobs:
       - run: python -m pip install uv==0.13.6
       - run: uv sync --locked --all-packages
       - run: uv run --locked --no-sync python -B scripts/export_contracts.py --check
-      - run: uv run --locked --no-sync python -B scripts/run_memory_tests.py -p no:cacheprovider --tb=short
+      - name: Run disposable service tests with aggregate performance measurements
+        env:
+          PYTHONPATH: ${{ github.workspace }}/phases/research_qualification/advanced/system
+          T1D_SERVICE_BENCHMARK: ${{ runner.temp }}/service-performance.json
+        run: uv run --locked --no-sync python -B scripts/run_memory_tests.py -p no:cacheprovider -p service_metrics --tb=short phases/research_qualification/advanced/system/service_recovery.py
+      - name: Save aggregate synthetic measurements
+        uses: actions/upload-artifact@v4
+        with:
+          name: advanced-service-performance
+          path: ${{ runner.temp }}/service-performance.json
+          if-no-files-found: error

@@ -2,6 +2,7 @@
 
 import hashlib
 import json
+from io import BytesIO
 from pathlib import Path
 from typing import Any
 
@@ -30,7 +31,7 @@ NEURAL_LAYERS = (96, 48, 24)
 NEURAL_OUTPUT_SCALE = np.asarray([1.0, 1.0, 1.2, 1.35], dtype=np.float32)
 
 
-def read_neural(path: Path) -> dict[str, Any]:
+def read_neural(path: Path | BytesIO) -> dict[str, Any]:
     sizes = (len(ANALOGUE_FEATURE_NAMES), *NEURAL_LAYERS, 4)
     shapes: dict[str, tuple[int, ...]] = {"mean": (sizes[0],), "scale": (sizes[0],)}
     for index, (width, output) in enumerate(zip(sizes, sizes[1:], strict=False)):
@@ -62,12 +63,23 @@ def neural_predict(matrix: Any, parameters: dict[str, Any]) -> Any:
 
 
 def predict_frozen(
-    matrix: Any, last: Any, history_directory: Path, analogue_directory: Path
+    matrix: Any,
+    last: Any,
+    history_directory: Path,
+    analogue_directory: Path,
+    *,
+    expected_report_sha256: str | None = None,
 ) -> tuple[Any, dict[str, Any], dict[str, str]]:
     """Replay the exported Phase 06 point forecast on one or more feature rows."""
     from xgboost import XGBRegressor
 
-    report = json.loads((analogue_directory / "report.json").read_text(encoding="utf-8"))
+    manifest = (analogue_directory / "report.json").read_bytes()
+    if (
+        expected_report_sha256 is not None
+        and hashlib.sha256(manifest).hexdigest() != expected_report_sha256
+    ):
+        raise ValueError("Unrecognized research model manifest")
+    report = json.loads(manifest)
     if (
         report["feature_version"] != ANALOGUE_FEATURE_VERSION
         or report["feature_names"] != list(ANALOGUE_FEATURE_NAMES)
@@ -104,14 +116,15 @@ def predict_frozen(
             inputs = matrix
         else:
             raise ValueError("Unknown analogue model component")
-        actual = hashlib.sha256(path.read_bytes()).hexdigest()
+        payload = path.read_bytes()
+        actual = hashlib.sha256(payload).hexdigest()
         if actual != report["model_sha256"][key]:
             raise ValueError("Point model checksum mismatch")
         if key == "neural":
-            residual = neural_predict(inputs, read_neural(path))
+            residual = neural_predict(inputs, read_neural(BytesIO(payload)))
         else:
             model = XGBRegressor(n_jobs=4)
-            model.load_model(path)
+            model.load_model(bytearray(payload))
             if model.n_features_in_ != inputs.shape[1]:
                 raise ValueError("Point model dimensions mismatch")
             residual = model.predict(inputs)

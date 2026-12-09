@@ -88,11 +88,12 @@ def forecast(
     ):
         raise ValueError("Feature version/order mismatch")
     path = model_directory / "xgb-context.json"
-    actual = hashlib.sha256(path.read_bytes()).hexdigest()
+    payload = path.read_bytes()
+    actual = hashlib.sha256(payload).hexdigest()
     if actual != report["artifact_sha256"][path.name] or actual != intervals["point_model_sha256"]:
         raise ValueError("Point model checksum mismatch")
     model = XGBRegressor(n_jobs=4)
-    model.load_model(path)
+    model.load_model(bytearray(payload))
     if model.n_features_in_ != x.shape[1]:
         raise ValueError("Point model dimensions mismatch")
     points = model.predict(x) + x[:, 11:12] * 100
@@ -100,10 +101,11 @@ def forecast(
         radii = np.asarray(intervals["calibration"]["constant_radii"])[None, :]
     elif method == "scaled-per-forecast-v2":
         scale_path = uncertainty_directory / "residual-scale.json"
-        if hashlib.sha256(scale_path.read_bytes()).hexdigest() != intervals["scale_model_sha256"]:
+        scale_payload = scale_path.read_bytes()
+        if hashlib.sha256(scale_payload).hexdigest() != intervals["scale_model_sha256"]:
             raise ValueError("Scale model checksum mismatch")
         scale = XGBRegressor(n_jobs=4)
-        scale.load_model(scale_path)
+        scale.load_model(bytearray(scale_payload))
         radii = np.maximum(1.0, scale.predict(x)) * np.asarray(
             intervals["calibration"]["scaled_quantiles"]
         )
@@ -262,12 +264,13 @@ def forecast_history(
             path = history_directory / f"{component}.json"
             expected = report["artifact_sha256"][path.name]
             scale = TARGET_SCALE
-        actual = hashlib.sha256(path.read_bytes()).hexdigest()
+        payload = path.read_bytes()
+        actual = hashlib.sha256(payload).hexdigest()
         if actual != expected:
             raise ValueError("Point model checksum mismatch")
         columns = MODEL_COLUMNS[component]
         model = XGBRegressor(n_jobs=4)
-        model.load_model(path)
+        model.load_model(bytearray(payload))
         if model.n_features_in_ != len(columns):
             raise ValueError("Point model dimensions mismatch")
         residual = model.predict(matrix[:, columns])
