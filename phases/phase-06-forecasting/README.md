@@ -46,6 +46,12 @@ Domain code/artifacts/tests live here. API integration, generated shared contrac
 root workspace and real-service tests retain their existing shared locations.
 Phase 07 personalization and Phase 08 clinical simulation are not implemented.
 
+## Prospective CGM qualification
+
+The [shadow evaluation](PROSPECTIVE_QUALIFICATION.md) verifies scheduled
+attempts, committed receipts, exact input revisions and later CGM outcomes.
+It reports evidence for independent review and does not enable serving.
+
 ## Three-dataset offline research extension
 
 The first approved offline experiment now fits actual OhioT1DM, PhysioCGM and
