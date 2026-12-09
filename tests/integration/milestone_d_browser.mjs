@@ -23,11 +23,17 @@ try {
   const exportEvidence = (manifest, actor = "milestone-d-test") =>
     post(`${forecasts}/${manifest}/evidence`, actor);
   if (config.revoked) {
-    assert.equal((await exportEvidence(config.manifest)).status(), 404);
-    assert.equal((await post(`${journal}/${config.candidateId}/outcome-evaluation`,
-      "milestone-d-evaluator", config.evaluation)).status(), 404);
+    const deniedExport = await exportEvidence(config.manifest);
+    const deniedEvaluation = await post(`${journal}/${config.candidateId}/outcome-evaluation`,
+      "milestone-d-evaluator", config.evaluation);
+    assert.equal(deniedExport.status(), 404);
+    assert.equal(deniedEvaluation.status(), 404);
     await page.getByRole("alert").filter({ hasText: "scope or feature is unavailable" }).waitFor();
     assert(await page.getByRole("heading", { name: "Canonical timeline" }).count() === 0);
+    console.log(JSON.stringify({
+      export: { status: deniedExport.status(), correlation: deniedExport.headers()["x-request-id"] },
+      evaluation: { status: deniedEvaluation.status(), correlation: deniedEvaluation.headers()["x-request-id"] },
+    }));
   } else {
     await page.getByRole("heading", { name: "Historical dashboard" }).waitFor();
     await page.getByLabel("Historical CSV").setInputFiles({

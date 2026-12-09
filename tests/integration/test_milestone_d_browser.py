@@ -305,8 +305,9 @@ def test_milestone_d_browser(case: Case, tmp_path: Path) -> None:
                             synthetic=True,
                         )
                     )
-                subprocess.run(
+                denied = subprocess.run(
                     ["node", "tests/integration/milestone_d_browser.mjs"],
+                    stdout=subprocess.PIPE,
                     input=json.dumps(
                         payload
                         | {
@@ -366,11 +367,71 @@ def test_milestone_d_browser(case: Case, tmp_path: Path) -> None:
                         ).strip(),
                         "limitations": ["Outcome window open; no evaluation or activation claimed"],
                     }
+                    scope_args = {"study": case.scope.study_id, "patient": case.scope.patient_id}
+
+                    def scoped_rows(query: str) -> list[dict[str, object]]:
+                        return [
+                            dict(row)
+                            for row in connection.execute(
+                                text(query + " WHERE study_id=:study AND patient_id=:patient"),
+                                scope_args,
+                            ).mappings()
+                        ]
+
+                    denial_receipts = json.loads(denied.stdout)
+                    assert all(
+                        row["status"] == 404 and row["correlation"]
+                        for row in denial_receipts.values()
+                    )
+                    audit_rows = scoped_rows(
+                        "SELECT id,actor_ref,action,resource_id,resource_revision,outcome,"
+                        "reason_code,correlation_id,created_at FROM audit_events"
+                    )
+                    successful = {
+                        str(row["correlation_id"])
+                        for row in audit_rows
+                        if row["outcome"] == "recorded"
+                    }
+                    assert not any(
+                        row["correlation"] in successful for row in denial_receipts.values()
+                    )
+                    evidence["database_assertions"] = {
+                        "event_revisions": scoped_rows(
+                            "SELECT id,kind,source_ref,source_version,revision,supersedes_id,"
+                            "event_time,recorded_at,available_at FROM event_revisions"
+                        ),
+                        "food_and_nutrient_revisions": scoped_rows(
+                            "SELECT id,kind,identity,revision,supersedes_id FROM food_references"
+                        ),
+                        "patient_extension_revisions": scoped_rows(
+                            "SELECT id,kind,identity,revision,supersedes_id FROM patient_extensions"
+                        ),
+                        "memory_snapshots": scoped_rows(
+                            "SELECT id,digest,captured_at FROM memory_retrieval_snapshots"
+                        ),
+                        "consent_revisions": scoped_rows(
+                            "SELECT id,version,status,effective_at,actor_id FROM consent_records"
+                        ),
+                        "scoped_audits": audit_rows,
+                        "denied_requests": denial_receipts,
+                    }
+                    if observed_lifecycle and observed_lifecycle.get("research_report"):
+                        assert any(
+                            row["action"] == "research_evidence_report"
+                            and str(row["resource_id"]) == observed_lifecycle["research_report"]
+                            and row["outcome"] == "recorded"
+                            for row in audit_rows
+                        )
                 assert len(set(evidence["actors"].values())) == 4
-                (tmp_path / "scenario-evidence.json").write_text(json.dumps(evidence, indent=2))
+                (tmp_path / "scenario-evidence.json").write_text(
+                    json.dumps(evidence, indent=2, default=str)
+                )
                 if elapsed_root is not None and observed_lifecycle is not None:
                     evidence.update(
-                        version="cycle2-wall-clock-v1",
+                        version="cycle2-wall-clock-v2",
+                        scenario=json.loads((elapsed_root / "frozen.json").read_bytes())[
+                            "scenario"
+                        ],
                         limitations=[
                             "Engineered synthetic fixture. Monitoring reproduces without outcomes."
                         ],
