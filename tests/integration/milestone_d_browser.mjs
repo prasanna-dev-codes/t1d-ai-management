@@ -117,6 +117,22 @@ try {
     await page.getByText(/Experimental prediction · replay/).waitFor();
     await click("Generate evidence report");
     await page.getByText("Observed glucose measurements: 12", { exact: true }).waitFor();
+    const baseline = (await page.getByText(/^Manifest /).innerText()).slice("Manifest ".length);
+    await page.getByLabel("Forecast profile").selectOption("linear-v1");
+    await click("Capture synthetic forecast");
+    await page.getByText(/Experimental prediction · capture/).waitFor();
+    const candidate = (await page.getByText(/^Manifest /).innerText()).slice("Manifest ".length);
+    assert.notEqual(candidate, baseline);
+    await page.getByLabel("Frozen baseline manifest").fill(baseline);
+    await page.getByLabel("Candidate manifest").fill(candidate);
+    await click("Register synthetic candidate");
+    const row = page.getByText(/Candidate .* · revision 1 · registered/);
+    await row.waitFor();
+    const candidateId = (await row.innerText()).split(" ")[1];
+    await page.getByLabel("Candidate identity").fill(candidateId);
+    await click("Read candidate history");
+    await row.waitFor();
+    await page.getByText("Evaluation: independent evidence pending", { exact: true }).waitFor();
 
   }
 } finally {

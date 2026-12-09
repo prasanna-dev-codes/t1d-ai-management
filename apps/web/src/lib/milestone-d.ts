@@ -1,4 +1,4 @@
-import type { CGMReceipt, ImportCommit, ImportInput, ImportPreview, MealCalculation, MealReceipt,
+import type { CandidateRegistration, CandidateRevision, CGMReceipt, ImportCommit, ImportInput, ImportPreview, MealCalculation, MealReceipt,
   MeasuredMeal, PortionReviewResult, ResearchEvidenceReport, RevisionPage, StoredRevision, SyntheticForecastResponse } from "@t1d/shared-contracts";
 import { apiBaseUrl } from "./api";
 import { validScope, type VisionScope } from "./vision";
@@ -28,13 +28,13 @@ export function milestoneD(scope: VisionScope, bearer: string, signal: AbortSign
     if (!data || typeof data !== "object" || Array.isArray(data)) throw new Error("Invalid API response.");
     return data as T;
   }
-  async function forecast(manifestId?: string): Promise<SyntheticForecastResponse> {
+  async function forecast(manifestId?: string, profile = "persistence-v1"): Promise<SyntheticForecastResponse> {
     if (manifestId !== undefined && !validScope({study: manifestId, patient: manifestId}))
       throw new Error("Invalid forecast manifest reference.");
     const route = `/api/v1/patients/${scope.patient}/synthetic-forecasts`;
     const result = await request<SyntheticForecastResponse>(
       manifestId ? `${route}/${manifestId}/replay` : route,
-      manifestId ? undefined : { version: "synthetic-forecast-v1" }, undefined, true,
+      manifestId ? undefined : { version: "synthetic-forecast-v1", profile }, undefined, true,
     );
     if (result.version !== "synthetic-forecast-v1" || result.scope !== "disposable-synthetic-research" ||
         !Array.isArray(result.points) || !/^[a-f0-9]{64}$/.test(result.artifact_sha256) ||
@@ -48,6 +48,16 @@ export function milestoneD(scope: VisionScope, bearer: string, signal: AbortSign
   }
   return {
     forecast,
+    registerCandidate: (body: CandidateRegistration) =>
+      request<CandidateRevision>(`/api/v2/patients/${scope.patient}/synthetic-personalization`, body),
+    candidateHistory: async (id: string) => {
+      if (!validScope({ study: id, patient: id })) throw new Error("Invalid candidate identity.");
+      const value = await request<{ revisions: CandidateRevision[] }>(
+        `/api/v2/patients/${scope.patient}/synthetic-personalization/${id}`,
+      );
+      if (!Array.isArray(value.revisions)) throw new Error("Invalid candidate history.");
+      return value.revisions;
+    },
     evidenceReport: () => request<ResearchEvidenceReport>("/research-evidence"),
     records: (kind: RecordKind) => request<RevisionPage>(`/records/${kind}`),
     save: (kind: RecordKind, body: object, key: string) => request<StoredRevision>(`/records/${kind}`, body, key),

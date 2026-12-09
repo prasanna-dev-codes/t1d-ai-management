@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import type { ImportPreview, MealCalculation, MeasuredMeal, PortionReviewResult, ResearchEvidenceReport, SnapshotRetrievalResult, StoredRevision, SyntheticForecastResponse } from "@t1d/shared-contracts";
+import type { CandidateRevision, ImportPreview, MealCalculation, MeasuredMeal, PortionReviewResult, ResearchEvidenceReport, SnapshotRetrievalResult, StoredRevision, SyntheticForecastResponse } from "@t1d/shared-contracts";
 import { milestoneD, type RecordKind } from "@/lib/milestone-d";
 import { researchMemory } from "@/lib/research-memory";
 import { VisionTester } from "./vision-tester";
@@ -26,11 +26,12 @@ function latest(rows: StoredRevision[]) {
   return rows.filter(row => !rows.some(other => other.identity === row.identity && other.revision > row.revision));
 }
 
-export function MilestoneDWorkspace({ enableMealVision = false, enableMealMemory = false, enableForecastResearch = false, enableEvidenceReport = false }: {
+export function MilestoneDWorkspace({ enableMealVision = false, enableMealMemory = false, enableForecastResearch = false, enableEvidenceReport = false, enablePersonalization = false }: {
   enableMealVision?: boolean;
   enableMealMemory?: boolean;
   enableForecastResearch?: boolean;
   enableEvidenceReport?: boolean;
+  enablePersonalization?: boolean;
 }) {
   const access = useRef<Access | null>(null);
   const operation = useRef<AbortController | null>(null);
@@ -46,6 +47,8 @@ export function MilestoneDWorkspace({ enableMealVision = false, enableMealMemory
   const [meal, setMeal] = useState<{ request: MeasuredMeal; totals: MealCalculation; key: string }>();
   const [recentMeal, setRecentMeal] = useState<{ request: MeasuredMeal; id: string }>();
   const [evidenceReport, setEvidenceReport] = useState<ResearchEvidenceReport>();
+  const [candidateHistory, setCandidateHistory] = useState<CandidateRevision[]>([]);
+  const [forecastProfile, setForecastProfile] = useState("persistence-v1");
   const [forecast, setForecast] = useState<SyntheticForecastResponse>();
   const [memory, setMemory] = useState<SnapshotRetrievalResult>();
   const [error, setError] = useState("");
@@ -56,7 +59,7 @@ export function MilestoneDWorkspace({ enableMealVision = false, enableMealMemory
   function reset() {
     operation.current?.abort();
     access.current = null;
-    setVisionSession(undefined); setMemory(undefined); setForecast(undefined); setEvidenceReport(undefined);
+    setVisionSession(undefined); setMemory(undefined); setForecast(undefined); setEvidenceReport(undefined); setCandidateHistory([]);
     setCatalogue(emptyCatalogues); setHistory(undefined); setImports([]); setImportPreview(undefined);
     setMeal(undefined); setRecentMeal(undefined); setLines([emptyLine()]); setSearch(""); setSelected([]);
     setStatus(""); setError(""); setBusy(false);
@@ -89,7 +92,7 @@ export function MilestoneDWorkspace({ enableMealVision = false, enableMealMemory
       await task(session, active.signal);
     } catch (failure) {
       if (!active.signal.aborted) {
-        setVisionSession(undefined); setMemory(undefined); setForecast(undefined); setEvidenceReport(undefined);
+        setVisionSession(undefined); setMemory(undefined); setForecast(undefined); setEvidenceReport(undefined); setCandidateHistory([]);
         setCatalogue(emptyCatalogues); setHistory(undefined); setImports([]);
         setImportPreview(undefined); setMeal(undefined); setRecentMeal(undefined);
         setError(failure instanceof Error && [
@@ -210,6 +213,43 @@ export function MilestoneDWorkspace({ enableMealVision = false, enableMealMemory
         </>}
         <p>{imports.length} committed imports in the current history page.</p>
       </section>
+      {enablePersonalization && <section className="space-y-3">
+        <h2 className="text-xl font-semibold">Synthetic personalization journal</h2>
+        <p>Registration records a research candidate. Eligibility and independent review are required before fixture activation.</p>
+        <form className="space-y-2" onSubmit={event => {
+          event.preventDefault(); const data = new FormData(event.currentTarget);
+          setCandidateHistory([]);
+          void run(async (session, signal) => {
+            const revision = await milestoneD(session, session.bearer, signal).registerCandidate({
+              baseline_manifest: get(data, "baseline").trim(), candidate_manifest: get(data, "candidate").trim(),
+            });
+            if (!signal.aborted) setCandidateHistory([revision]);
+          });
+        }}>
+          <label>Frozen baseline manifest<input className={field} name="baseline" required /></label>
+          <label>Candidate manifest<input className={field} name="candidate" required /></label>
+          <button className={button}>Register synthetic candidate</button>
+        </form>
+        <form className="space-y-2" onSubmit={event => {
+          event.preventDefault(); const identity = get(new FormData(event.currentTarget), "candidate-id").trim();
+          setCandidateHistory([]);
+          void run(async (session, signal) => {
+            const history = await milestoneD(session, session.bearer, signal).candidateHistory(identity);
+            if (!signal.aborted) setCandidateHistory(history);
+          });
+        }}>
+          <label>Candidate identity<input className={field} name="candidate-id" required /></label>
+          <button className={button}>Read candidate history</button>
+        </form>
+        {candidateHistory.length > 0 && <ol className="space-y-2">{candidateHistory.map(entry => <li key={entry.revision}>
+          <p className="break-all">Candidate {entry.candidate.identity} · revision {entry.revision} · {entry.candidate.state}</p>
+          <p>Baseline {entry.candidate.baseline.profile} · candidate profile {entry.candidate.candidate.profile}</p>
+          <p>Evaluation: {entry.candidate.evaluation?.manifest_id ?? "independent evidence pending"}</p>
+          <p>Clinical qualification and observed outcome metrics are unavailable.</p>
+          <p>Review: {entry.candidate.reviewer ?? "pending"} · monitoring records: {entry.candidate.monitors.length}</p>
+          {entry.candidate.rollback_reason && <p>Rollback: {entry.candidate.rollback_reason}</p>}
+        </li>)}</ol>}
+      </section>}
       {enableEvidenceReport && <section className="space-y-3">
         <h2 className="text-xl font-semibold">Synthetic evidence report</h2>
         <button type="button" className={button} onClick={() => {
@@ -243,10 +283,15 @@ export function MilestoneDWorkspace({ enableMealVision = false, enableMealMemory
       {enableForecastResearch && <section className="space-y-3">
         <h2 className="text-xl font-semibold">Synthetic forecast research</h2>
         <p>Experimental predictions for disposable synthetic records.</p>
+        <label>Forecast profile<select value={forecastProfile} onChange={event => setForecastProfile(event.target.value)}>
+          <option value="persistence-v1">Frozen persistence baseline</option>
+          <option value="linear-v1">Synthetic linear fixture</option>
+          <option value="ridge-v1">Synthetic ridge fixture</option>
+        </select></label>
         <button type="button" className={button} onClick={() => {
           setForecast(undefined);
           void run(async (session, signal) => {
-            const result = await milestoneD(session, session.bearer, signal).forecast();
+            const result = await milestoneD(session, session.bearer, signal).forecast(undefined, forecastProfile);
             if (!signal.aborted) setForecast(result);
           });
         }}>Capture synthetic forecast</button>
@@ -254,6 +299,7 @@ export function MilestoneDWorkspace({ enableMealVision = false, enableMealMemory
         {forecast?.status === "forecast" && <div className="space-y-2">
           <p>Experimental prediction · {forecast.operation} · {forecast.cadence_minutes}-minute input cadence</p>
           <p className="break-all">Artifact {forecast.artifact_sha256}</p>
+          <p className="break-all">Manifest {forecast.manifest_id}</p>
           <p>Interval method: {forecast.uncertainty_method}</p>
           <ul>{forecast.points.map(point => <li key={point.horizon_minutes}>
             {point.horizon_minutes} minutes · predicted {point.glucose_mg_dl.toFixed(1)} mg/dL

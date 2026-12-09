@@ -53,6 +53,7 @@ def test_milestone_d_browser(case: Case, tmp_path: Path) -> None:
         enable_synthetic_portions=True,
         enable_synthetic_forecasts=True,
         enable_synthetic_reports=True,
+        enable_synthetic_personalization=True,
     )
 
     class Auth:
@@ -97,6 +98,7 @@ def test_milestone_d_browser(case: Case, tmp_path: Path) -> None:
                     T1D_ENABLE_MEAL_MEMORY_UI="1",
                     T1D_ENABLE_FORECAST_UI="1",
                     T1D_ENABLE_EVIDENCE_REPORT_UI="1",
+                    T1D_ENABLE_PERSONALIZATION_UI="1",
                     T1D_ENABLE_VISION_CANDIDATE_UI="1" if candidate is not None else "0",
                 ),
             )
@@ -143,7 +145,8 @@ def test_milestone_d_browser(case: Case, tmp_path: Path) -> None:
                         ("cgm_readings", 38),
                         ("meals", 3),
                         ("memory_retrieval_snapshots", 1),
-                        ("forecast_manifests", 1),
+                        ("forecast_manifests", 2),
+                        ("personalization_journal", 1),
                     ):
                         assert (
                             connection.execute(text(f"SELECT count(*) FROM {table}")).scalar_one()
@@ -166,7 +169,7 @@ def test_milestone_d_browser(case: Case, tmp_path: Path) -> None:
                         )
                     ).tuples()
                     assert dict(forecast_audit.all()) == {
-                        "forecast_capture": 1,
+                        "forecast_capture": 2,
                         "forecast_replay": 1,
                         "research_evidence_report": 2,
                     }

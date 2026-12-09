@@ -14,6 +14,51 @@ export type Candidate = {
   readonly score: number;
 };
 
+export type CandidateHistory = {
+  readonly revisions: Array<CandidateRevision>;
+};
+
+export type CandidateRegistration = {
+  readonly baseline_manifest: string;
+  readonly candidate_manifest: string;
+};
+
+export type CandidateRevision = {
+  readonly revision: number;
+  readonly recorded_at: string;
+  readonly actor_id: string;
+  readonly audit_id: string;
+  readonly candidate: CandidateState;
+};
+
+export type CandidateState = {
+  readonly version: "synthetic-personalization-journal-v1";
+  readonly identity: string;
+  readonly study_id: string;
+  readonly patient_id: string;
+  readonly submitter: string;
+  readonly state: "registered" | "evaluated" | "approved" | "rejected" | "active" | "rolled_back" | "retired";
+  readonly baseline: EvidenceWindow;
+  readonly candidate: EvidenceWindow;
+  readonly feature_version: "cgm12-five-minute-age-aware-v1";
+  readonly preprocessing_version: "synthetic-research-grid5-fresh5-v2";
+  readonly preparation_protocol: "prebuilt-synthetic-profiles-v1";
+  readonly evaluation_protocol: "held-out-synthetic-reproduction-v1";
+  readonly evaluation: EvidenceWindow | null;
+  readonly readiness: "independent_clinical_qualification_unavailable";
+  readonly evaluator: string | null;
+  readonly reviewer: string | null;
+  readonly monitors: Array<EvidenceWindow>;
+  readonly rollback_reason: "review_withdrawn" | "fixture_retired" | "monitoring_concern" | null;
+};
+
+export type CandidateTransition = {
+  readonly expected_revision: number;
+  readonly action: "evaluate" | "approve" | "reject" | "activate" | "monitor" | "rollback" | "retire";
+  readonly manifest_id: string | null;
+  readonly rollback_reason: "review_withdrawn" | "fixture_retired" | "monitoring_concern" | null;
+};
+
 export type ContextInput = {
   readonly identity: string;
   readonly predecessor: string | null;
@@ -83,6 +128,19 @@ export type Evidence = {
   readonly response: GlucoseResponse;
 };
 
+export type EvidenceWindow = {
+  readonly manifest_id: string;
+  readonly source_revisions: Array<string>;
+  readonly sources: Array<ForecastSource>;
+  readonly from_time: string;
+  readonly through_time: string;
+  readonly artifact_sha256: string;
+  readonly profile: "persistence-v1" | "linear-v1" | "ridge-v1";
+  readonly result_sha256: string;
+  readonly metric_status: "observed_outcomes_unavailable";
+  readonly manifest_sha256: string;
+};
+
 export type FoodInput = {
   readonly identity: string;
   readonly predecessor: string | null;
@@ -101,6 +159,15 @@ export type ForecastPoint = {
   readonly glucose_mg_dl: number;
   readonly lower_mg_dl: number;
   readonly upper_mg_dl: number;
+};
+
+export type ForecastSource = {
+  readonly kind: "cgm";
+  readonly revision_id: string;
+  readonly study_id: string;
+  readonly patient_id: string;
+  readonly source_ref: string;
+  readonly source_version: string;
 };
 
 export type GlucoseResponse = {

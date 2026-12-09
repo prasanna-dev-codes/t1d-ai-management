@@ -101,7 +101,7 @@ def _finish_release(
         raise DataError(404, "FORECAST_MANIFEST_UNAVAILABLE")
 
 
-def _load(session: Session, scope: Scope, identity: UUID) -> StoredForecast:
+def load_forecast_manifest(session: Session, scope: Scope, identity: UUID) -> StoredForecast:
     row = (
         session.execute(
             text(
@@ -223,12 +223,15 @@ class ForecastPersistence:
         self._gate()
         with self.database.sessions.begin() as session:
             _authorize(session, scope, principal)
-            stored = _load(session, scope, identity)
+            stored = load_forecast_manifest(session, scope, identity)
         points = reproduce_forecast(stored.inputs, stored.inputs.digest())
         with self.database.sessions.begin() as session:
             _authorize(session, scope, principal)
             sources = _lock_sources(session, scope, stored.inputs)
-            if _load(session, scope, identity) != stored or sources != stored.sources:
+            if (
+                load_forecast_manifest(session, scope, identity) != stored
+                or sources != stored.sources
+            ):
                 raise DataError(503, "FORECAST_MANIFEST_INTEGRITY_FAILURE")
             _finish_release(
                 session, scope, principal, stored.inputs, "forecast_replay", correlation

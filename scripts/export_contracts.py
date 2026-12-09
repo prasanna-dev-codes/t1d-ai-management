@@ -27,6 +27,12 @@ from t1d_api.milestone_d.contracts import (
     SettingResolution,
     StoredRevision,
 )
+from t1d_api.personalization_store import (
+    CandidateHistory,
+    CandidateRegistration,
+    CandidateRevision,
+    CandidateTransition,
+)
 from t1d_api.synthetic_forecast.router import SyntheticForecastCapture, SyntheticForecastResponse
 from t1d_memory.contracts import (
     RebuildRequest,
@@ -111,6 +117,10 @@ def artifacts() -> dict[Path, str]:
         RevisionPage,
         StoredRevision,
         SettingResolution,
+        CandidateHistory,
+        CandidateRegistration,
+        CandidateRevision,
+        CandidateTransition,
         SyntheticForecastCapture,
         SyntheticForecastResponse,
     ]

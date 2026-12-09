@@ -81,6 +81,7 @@ class Database:
                     "0006_food_references",
                     "0007_forecast_manifests",
                     "0008_scoped_source_locks",
+                    "0009_personalization_journal",
                 }
             ):
                 raise DataError(503, "DATABASE_CONFIGURATION")
