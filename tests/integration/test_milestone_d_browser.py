@@ -27,6 +27,7 @@ from t1d_api.synthetic_forecast.receipts import ForecastReceipt
 from t1d_vision.candidate import CandidateRuntime
 
 from . import elapsed_lifecycle
+from .browser_workspace import isolated_browser_workspace
 from .conftest import Case
 from .test_memory import seed
 from .test_milestone_d import CSV, seed_catalogue
@@ -47,9 +48,10 @@ def test_milestone_d_browser(case: Case, tmp_path: Path) -> None:
             update={"expires_at": datetime.now(UTC) + timedelta(hours=6)}
         )
     seed(case, count=1)
-    root = Path(web).resolve()
-    assert root.is_relative_to(Path("/private/tmp"))
-    origin = "http://127.0.0.1:3317"
+    root = isolated_browser_workspace(web)
+    browser_port = int(os.getenv("T1D_BROWSER_MILESTONE_D_PORT", "3317"))
+    assert 1024 <= browser_port <= 65535
+    origin = f"http://127.0.0.1:{browser_port}"
     bundle = os.getenv("T1D_CANDIDATE_TEST_BUNDLE")
     photo = os.getenv("T1D_CANDIDATE_RESEARCH_JPEG")
     candidate = None
@@ -113,7 +115,7 @@ def test_milestone_d_browser(case: Case, tmp_path: Path) -> None:
                     "--hostname",
                     "127.0.0.1",
                     "--port",
-                    "3317",
+                    str(browser_port),
                 ],
                 cwd=root / "apps/web",
                 stdout=log,

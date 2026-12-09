@@ -30,6 +30,7 @@ from t1d_api.db.models import ConsentRecord, Meal, NutritionRecord
 from t1d_vision.candidate import CandidateRuntime, process_candidate
 from t1d_vision.runtime import ProcessBudget
 
+from .browser_workspace import isolated_browser_workspace
 from .conftest import Case
 from .test_vision_candidate import png
 
@@ -59,8 +60,7 @@ def test_browser_candidate(case: Case, tmp_path: Path) -> None:
     assert config["web"] and config["chrome"] and config["driver"]
     root = Path(bundle)
     pin = hashlib.sha256((root / "candidate.json").read_bytes()).hexdigest()
-    web = Path(config["web"]).resolve()
-    assert web.is_relative_to(Path("/private/tmp")), "Use an isolated web copy"
+    web = isolated_browser_workspace(config["web"])
     app_origin = "http://127.0.0.1:3309"
     slow = tmp_path / "slow.png"
     buffer = io.BytesIO()
