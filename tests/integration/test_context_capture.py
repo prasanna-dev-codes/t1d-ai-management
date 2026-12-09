@@ -1,0 +1,140 @@
+"""Verify the contextual capture against committed Milestone D records."""
+
+from datetime import UTC, datetime, timedelta
+from uuid import UUID, uuid4
+
+import pytest
+from fastapi.testclient import TestClient
+from t1d_api.app import create_app
+from t1d_api.auth import Principal, get_authenticator
+from t1d_api.config import Settings
+from t1d_api.context_capture import capture_contextual_inputs
+from t1d_api.research_protocols import assess_protocols
+
+from .conftest import Case
+from .test_milestone_d import seed_catalogue
+
+
+@pytest.mark.integration
+def test_context_capture_pins_typed_actual_intent_and_weighing(case: Case) -> None:
+    class Auth:
+        async def authenticate(self, request: object) -> Principal:
+            return case.principal
+
+    app = create_app(Settings(environment="test", enable_milestone_d=True), database=case.database)
+    app.dependency_overrides[get_authenticator] = Auth
+    base = f"/api/v2/patients/{case.scope.patient_id}/milestone-d"
+    headers = {"X-Study-ID": str(case.scope.study_id)}
+    now = (datetime.now(UTC) - timedelta(minutes=1)).isoformat()
+    with TestClient(app) as client:
+        catalogue = seed_catalogue(client, base, headers)
+        food, reference = catalogue["foods"][0]
+
+        def persist(path: str, body: dict[str, object]) -> dict[str, object]:
+            response = client.post(
+                f"{base}/{path}", headers=headers | {"Idempotency-Key": str(uuid4())}, json=body
+            )
+            assert response.status_code == 201, response.text
+            result: dict[str, object] = response.json()
+            return result
+
+        shared = {
+            "product_revision": catalogue["product"]["id"],
+            "event_time": now,
+            "source": "synthetic:fixture",
+            "source_version": "1",
+            "missing_reason": "unknown",
+        }
+        reported = persist(
+            "records/delivery",
+            shared
+            | {
+                "identity": "capture-reported",
+                "event_kind": "reported_actual",
+            },
+        )
+        planned = persist(
+            "records/delivery",
+            shared
+            | {
+                "identity": "capture-planned",
+                "event_kind": "planned",
+            },
+        )
+        sleep = persist(
+            "records/context",
+            {
+                "identity": "capture-sleep",
+                "context_kind": "sleep",
+                "started_at": now,
+                "completion": "partial",
+                "source": "synthetic:fixture",
+                "source_version": "1",
+            },
+        )
+        receipt = persist(
+            "meals/confirm",
+            {
+                "identity": "capture-meal",
+                "event_time": now,
+                "recorded_at": now,
+                "reviewed": True,
+                "record_measurement_provenance": True,
+                "components": [
+                    {
+                        "food_revision": food["id"],
+                        "reference_revision": reference["id"],
+                        "grams": "50",
+                        "measured_at": now,
+                        "source": "synthetic:bench-scale",
+                    }
+                ],
+            },
+        )
+    captured = capture_contextual_inputs(
+        case.database,
+        case.scope,
+        case.principal,
+        lookback=timedelta(days=1),
+        settings=("insulin_to_carb_ratio",),
+    )
+    assert [str(item.reference.revision_id) for item in captured.actual_delivery] == [
+        reported["id"]
+    ]
+    assert [str(item.reference.revision_id) for item in captured.insulin_intent] == [planned["id"]]
+    assert [str(item.reference.revision_id) for item in captured.context] == [sleep["id"]]
+    assert captured.actual_delivery[0].reference.source_version == "1"
+    assert captured.actual_delivery[0].payload.missing_reason == "unknown"
+    [meal] = captured.canonical.events
+    [measurement_entry] = captured.weighing
+    assert measurement_entry[0] == meal.id
+    assert receipt["meal_ids"] == [str(meal.id)]
+    assert measurement_entry[1][0].food_revision == UUID(food["id"])
+    assert measurement_entry[1][0].source == "synthetic:bench-scale"
+    assert captured.settings[0][1].status == "unavailable"
+    protocols = {
+        delta.protocol: delta
+        for delta in assess_protocols(captured, confirmed_meal_revision=meal.id)
+    }
+    assert set(protocols) == {
+        "active_insulin",
+        "meal_simulation",
+        "correction_simulation",
+        "combined",
+    }
+    assert all(delta.status == "unavailable" for delta in protocols.values())
+    assert "ACTUAL_DELIVERY_EVIDENCE_INCOMPLETE" in protocols["active_insulin"].reason_codes
+    assert "GLUCOSE_RESEARCH_INPUT_UNAVAILABLE" in protocols["correction_simulation"].reason_codes
+    assert "CONFIRMED_WEIGHED_MEAL_EVIDENCE_UNAVAILABLE" not in protocols["combined"].reason_codes
+    assert (
+        "CONFIRMED_WEIGHED_MEAL_EVIDENCE_UNAVAILABLE" in assess_protocols(captured)[3].reason_codes
+    )
+
+    with pytest.raises(ValueError, match="unverified_historical_visibility"):
+        capture_contextual_inputs(
+            case.database,
+            case.scope,
+            case.principal,
+            lookback=timedelta(days=1),
+            historical_cutoff=datetime.now(UTC),
+        )
