@@ -43,6 +43,7 @@ for cadence in 5 15; do
   uv run --locked python "$Q/study/shadow_trial.py" review "$OUT/shadow-$cadence" --pin "$pin" --output "$OUT/report-$cadence.json"
 done
 uv run --locked --with matplotlib==3.11.2 python "$Q/paper/figure.py"
+uv run --locked --with matplotlib==3.11.2 python "$Q/paper/runtime_figure.py" "$Q/system/results/scaling-windows.json" "$OUT/history-scaling.png"
 ```
 
 Expected observations include 40 nonempty results out of 48 held-out retrieval queries and 16 issued opportunities after four withdrawals on each disrupted cadence. The dry run uses fabricated people and independent synthetic receipt files. For the full persistent-service suite, install Docker with disposable Linux containers on an authorized machine. The service runner creates its own scoped database, graph and runtime roles.
