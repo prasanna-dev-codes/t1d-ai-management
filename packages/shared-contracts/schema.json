@@ -641,6 +641,50 @@
       "title": "FoodInput",
       "type": "object"
     },
+    "ForecastPoint": {
+      "additionalProperties": false,
+      "properties": {
+        "glucose_mg_dl": {
+          "exclusiveMinimum": 0,
+          "title": "Glucose Mg Dl",
+          "type": "number"
+        },
+        "horizon_minutes": {
+          "enum": [
+            30,
+            60,
+            90,
+            120
+          ],
+          "title": "Horizon Minutes",
+          "type": "integer"
+        },
+        "lower_mg_dl": {
+          "exclusiveMinimum": 0,
+          "title": "Lower Mg Dl",
+          "type": "number"
+        },
+        "target_time": {
+          "format": "date-time",
+          "title": "Target Time",
+          "type": "string"
+        },
+        "upper_mg_dl": {
+          "exclusiveMinimum": 0,
+          "title": "Upper Mg Dl",
+          "type": "number"
+        }
+      },
+      "required": [
+        "horizon_minutes",
+        "target_time",
+        "glucose_mg_dl",
+        "lower_mg_dl",
+        "upper_mg_dl"
+      ],
+      "title": "ForecastPoint",
+      "type": "object"
+    },
     "GlucoseResponse": {
       "additionalProperties": false,
       "properties": {
@@ -2196,6 +2240,132 @@
         "payload"
       ],
       "title": "StoredRevision",
+      "type": "object"
+    },
+    "SyntheticForecastCapture": {
+      "additionalProperties": false,
+      "properties": {
+        "profile": {
+          "default": "persistence-v1",
+          "enum": [
+            "persistence-v1",
+            "linear-v1",
+            "ridge-v1"
+          ],
+          "title": "Profile",
+          "type": "string"
+        },
+        "version": {
+          "const": "synthetic-forecast-v1",
+          "title": "Version",
+          "type": "string"
+        }
+      },
+      "required": [
+        "version"
+      ],
+      "title": "SyntheticForecastCapture",
+      "type": "object"
+    },
+    "SyntheticForecastResponse": {
+      "additionalProperties": false,
+      "properties": {
+        "artifact_sha256": {
+          "default": "bb37755674b5bf201c7013cc71328bbc92e0b26d28bccc79385d36d8ea67c800",
+          "title": "Artifact Sha256",
+          "type": "string"
+        },
+        "cadence_minutes": {
+          "const": 5,
+          "default": 5,
+          "title": "Cadence Minutes",
+          "type": "integer"
+        },
+        "feature_version": {
+          "const": "cgm12-five-minute-age-aware-v1",
+          "default": "cgm12-five-minute-age-aware-v1",
+          "title": "Feature Version",
+          "type": "string"
+        },
+        "manifest_id": {
+          "anyOf": [
+            {
+              "format": "uuid",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Manifest Id"
+        },
+        "operation": {
+          "enum": [
+            "capture",
+            "replay"
+          ],
+          "title": "Operation",
+          "type": "string"
+        },
+        "points": {
+          "items": {
+            "$ref": "#/$defs/ForecastPoint"
+          },
+          "title": "Points",
+          "type": "array"
+        },
+        "reason": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Reason"
+        },
+        "retention_policy": {
+          "const": "synthetic-forecast-retention-v1",
+          "default": "synthetic-forecast-retention-v1",
+          "title": "Retention Policy",
+          "type": "string"
+        },
+        "scope": {
+          "const": "disposable-synthetic-research",
+          "default": "disposable-synthetic-research",
+          "title": "Scope",
+          "type": "string"
+        },
+        "status": {
+          "enum": [
+            "forecast",
+            "abstained"
+          ],
+          "title": "Status",
+          "type": "string"
+        },
+        "uncertainty_method": {
+          "const": "synthetic-patient-max-split-residual-v1",
+          "default": "synthetic-patient-max-split-residual-v1",
+          "title": "Uncertainty Method",
+          "type": "string"
+        },
+        "version": {
+          "const": "synthetic-forecast-v1",
+          "default": "synthetic-forecast-v1",
+          "title": "Version",
+          "type": "string"
+        }
+      },
+      "required": [
+        "operation",
+        "status",
+        "manifest_id",
+        "points",
+        "reason"
+      ],
+      "title": "SyntheticForecastResponse",
       "type": "object"
     },
     "VisionAvailability": {

@@ -93,6 +93,14 @@ export type FoodInput = {
   readonly review: "provisional" | "approved" | "withdrawn";
 };
 
+export type ForecastPoint = {
+  readonly horizon_minutes: 30 | 60 | 90 | 120;
+  readonly target_time: string;
+  readonly glucose_mg_dl: number;
+  readonly lower_mg_dl: number;
+  readonly upper_mg_dl: number;
+};
+
 export type GlucoseResponse = {
   readonly unit: "mg/dL";
   readonly minimum: number;
@@ -341,6 +349,26 @@ export type StoredRevision = {
   readonly actor_id: string;
   readonly recorded_at: string;
   readonly payload: Record<string, JsonValue>;
+};
+
+export type SyntheticForecastCapture = {
+  readonly version: "synthetic-forecast-v1";
+  readonly profile: "persistence-v1" | "linear-v1" | "ridge-v1";
+};
+
+export type SyntheticForecastResponse = {
+  readonly version: "synthetic-forecast-v1";
+  readonly scope: "disposable-synthetic-research";
+  readonly feature_version: "cgm12-five-minute-age-aware-v1";
+  readonly cadence_minutes: 5;
+  readonly artifact_sha256: string;
+  readonly retention_policy: "synthetic-forecast-retention-v1";
+  readonly uncertainty_method: "synthetic-patient-max-split-residual-v1";
+  readonly operation: "capture" | "replay";
+  readonly status: "forecast" | "abstained";
+  readonly manifest_id: string | null;
+  readonly points: Array<ForecastPoint>;
+  readonly reason: string | null;
 };
 
 export type VisionAvailability = {

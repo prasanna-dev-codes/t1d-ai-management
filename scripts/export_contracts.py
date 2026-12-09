@@ -24,6 +24,7 @@ from t1d_api.milestone_d.contracts import (
     SettingResolution,
     StoredRevision,
 )
+from t1d_api.synthetic_forecast.router import SyntheticForecastCapture, SyntheticForecastResponse
 from t1d_memory.contracts import (
     RebuildRequest,
     RebuildResult,
@@ -103,6 +104,8 @@ def artifacts() -> dict[Path, str]:
         RevisionPage,
         StoredRevision,
         SettingResolution,
+        SyntheticForecastCapture,
+        SyntheticForecastResponse,
     ]
     for model in models:
         schema = model.model_json_schema(mode="serialization")

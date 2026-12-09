@@ -1,7 +1,7 @@
 """Internal, explicitly enabled synthetic forecast capture and audited replay."""
 
 from datetime import timedelta
-from typing import Literal
+from typing import Final, Literal
 from uuid import UUID
 
 from sqlalchemy import select, text
@@ -28,7 +28,7 @@ from t1d_api.synthetic_forecast.input_manifest import (
     reproduce_forecast,
 )
 
-POLICY = "synthetic-forecast-retention-v1"
+POLICY: Final = "synthetic-forecast-retention-v1"
 
 
 class ForecastSource(ForecastContract):
@@ -139,6 +139,19 @@ class ForecastPersistence:
         if not self.enabled:
             raise DataError(404, "FORECAST_UNAVAILABLE")
 
+    def authorize(self, scope: Scope, principal: Principal) -> None:
+        self._gate()
+        with self.database.sessions.begin() as session:
+            _authorize(session, scope, principal)
+
+    def release_abstention(self, scope: Scope, principal: Principal, correlation: UUID) -> None:
+        self._gate()
+        with self.database.sessions.begin() as session:
+            _authorize(session, scope, principal)
+            audit(session, scope, "forecast_abstention", "forecast", None, correlation)
+            session.flush()
+            principal_check(scope, principal)
+
     def capture(
         self,
         scope: Scope,
@@ -147,9 +160,7 @@ class ForecastPersistence:
         *,
         profile: Profile = "persistence-v1",
     ) -> tuple[UUID, list[ForecastPoint]]:
-        self._gate()
-        with self.database.sessions.begin() as session:
-            _authorize(session, scope, principal)
+        self.authorize(scope, principal)
         candidate = capture_metabolic_inputs(self.database, scope, kinds=("cgm",))
         inputs = prepare_manifest(
             scope,

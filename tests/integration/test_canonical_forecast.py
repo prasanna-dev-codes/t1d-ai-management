@@ -9,9 +9,13 @@ from uuid import UUID, uuid4
 import pytest
 from alembic import command
 from alembic.config import Config
+from fastapi.testclient import TestClient
 from sqlalchemy import text
 from sqlalchemy.exc import DBAPIError
 from sqlalchemy.orm import Session
+from t1d_api.app import create_app
+from t1d_api.auth import Principal, get_authenticator
+from t1d_api.config import Settings
 from t1d_api.data.errors import DataError
 from t1d_api.data.schemas import CGMInput
 from t1d_api.data.service import audit as real_audit
@@ -39,6 +43,8 @@ pytestmark = pytest.mark.integration
     ("mode", "expected"),
     [
         ("complete", None),
+        ("transport", None),
+        ("transport-abstains", "IRREGULAR_CGM_GRID"),
         ("consent-after", None),
         ("consent-first", None),
         ("source-first", None),
@@ -54,7 +60,7 @@ def test_canonical_forecast_features(
     rows: list[CGMInput] = []
     for index in range(1 if mode == "insufficient" else 0, 12):
         measured = latest - timedelta(minutes=(11 - index) * 5)
-        if mode == "irregular" and index == 5:
+        if mode in {"irregular", "transport-abstains"} and index == 5:
             measured += timedelta(seconds=1)
         missing = mode == "missing" and index == 5
         unit = "mmol/L" if index % 2 else "mg/dL"
@@ -80,6 +86,9 @@ def test_canonical_forecast_features(
             )
         )
     case.service.ingest(case.scope, case.principal, "cgm", rows, f"forecast-{mode}", uuid4())
+    if mode.startswith("transport"):
+        _check_transport(case, expected)
+        return
     inputs = capture_metabolic_inputs(case.database, case.scope, kinds=("cgm",))
     if expected is not None:
         with pytest.raises(Abstain, match=f"^{expected}$"):
@@ -262,6 +271,70 @@ def test_canonical_forecast_features(
         withdrawal.result(timeout=5)
     with pytest.raises(DataError, match=denial):
         service.replay(case.scope, case.principal, identity, uuid4())
+
+
+def _check_transport(case: Case, abstention: str | None) -> None:
+    path = f"/api/v1/patients/{case.scope.patient_id}/synthetic-forecasts"
+    headers = {"X-Study-ID": str(case.scope.study_id)}
+    request = {"version": "synthetic-forecast-v1"}
+
+    class Auth:
+        async def authenticate(self, request: object) -> Principal:
+            return case.principal
+
+    with TestClient(create_app(Settings(environment="test"), database=case.database)) as disabled:
+        assert disabled.post(path, headers=headers, json=request).status_code == 404
+    app = create_app(
+        Settings(environment="test"),
+        database=case.database,
+        enable_synthetic_forecasts=True,
+    )
+    with TestClient(app) as client:
+        assert client.post(path, headers=headers, json=request).status_code == 401
+        app.dependency_overrides[get_authenticator] = Auth
+        assert (
+            client.post(
+                path, headers={"X-Study-ID": str(case.foreign_study)}, json=request
+            ).status_code
+            == 404
+        )
+        assert (
+            client.post(path, headers=headers, json={**request, "horizon_minutes": 15}).status_code
+            == 422
+        )
+        result = client.post(path, headers=headers, json=request)
+        assert result.status_code == 200
+        assert result.headers["Cache-Control"] == "no-store"
+        body = result.json()
+        assert body["scope"] == "disposable-synthetic-research"
+        if abstention is not None:
+            assert (body["status"], body["reason"], body["points"]) == ("abstained", abstention, [])
+            assert body["manifest_id"] is None
+            return
+
+        assert body["status"] == "forecast"
+        assert body["cadence_minutes"] == 5
+        assert [point["horizon_minutes"] for point in body["points"]] == [30, 60, 90, 120]
+        replay_path = f"{path}/{body['manifest_id']}/replay"
+        replay = client.post(replay_path, headers=headers)
+        assert replay.status_code == 200
+        assert replay.json() == {**body, "operation": "replay"}
+        with case.admin.begin() as connection:
+            connection.execute(
+                text("ALTER TABLE forecast_manifests DISABLE TRIGGER immutable_forecast_manifest")
+            )
+            connection.execute(text("UPDATE forecast_manifests SET digest=repeat('0',64)"))
+        assert client.post(replay_path, headers=headers).status_code == 503
+        with case.admin.begin() as connection:
+            connection.execute(
+                text(
+                    "UPDATE forecast_manifests SET captured_at=now()-interval '25 hours', "
+                    "expires_at=now()-interval '1 hour'"
+                )
+            )
+        expired = client.post(replay_path, headers=headers)
+        assert expired.status_code == 404
+        assert expired.json()["error"]["code"] == "FORECAST_MANIFEST_UNAVAILABLE"
 
 
 @pytest.mark.parametrize("case", ["0006_food_references"], indirect=True)
