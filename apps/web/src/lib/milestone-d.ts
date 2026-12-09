@@ -39,9 +39,17 @@ export function milestoneD(scope: VisionScope, bearer: string, signal: AbortSign
     if (result.version !== "synthetic-forecast-v1" || result.scope !== "disposable-synthetic-research" ||
         !Array.isArray(result.points) || !/^[a-f0-9]{64}$/.test(result.artifact_sha256) ||
         !["forecast", "abstained"].includes(result.status) ||
+        result.operation !== (manifestId ? "replay" : "capture") ||
         (manifestId !== undefined && result.manifest_id !== manifestId) ||
-        result.points.some(point => !Number.isFinite(point.glucose_mg_dl) ||
-          !Number.isFinite(point.lower_mg_dl) || !Number.isFinite(point.upper_mg_dl))) {
+        (result.status === "abstained" && (result.points.length !== 0 ||
+          result.manifest_id !== null || typeof result.reason !== "string" || !result.reason)) ||
+        (result.status === "forecast" && (result.reason !== null ||
+          !result.manifest_id || !validScope({study: result.manifest_id, patient: result.manifest_id}) ||
+          result.points.length !== 4 ||
+          result.points.some((point, i) => !point || point.horizon_minutes !== [30, 60, 90, 120][i] ||
+            !Number.isFinite(point.glucose_mg_dl) || !Number.isFinite(point.lower_mg_dl) ||
+            !Number.isFinite(point.upper_mg_dl) || point.lower_mg_dl <= 0 ||
+            point.lower_mg_dl > point.glucose_mg_dl || point.glucose_mg_dl > point.upper_mg_dl)))) {
       throw new Error("Invalid synthetic forecast response.");
     }
     return result;
