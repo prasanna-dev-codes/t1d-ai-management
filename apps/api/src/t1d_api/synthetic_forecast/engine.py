@@ -36,6 +36,9 @@ class Snapshot:
     sha256: str
 
 
+FORECAST_LOOKBACK = timedelta(minutes=65)
+
+
 def snapshot(readings: list[Reading], cutoff: datetime) -> Snapshot:
     if cutoff.utcoffset() is None:
         raise ValueError("Zoned cutoff required")
@@ -44,7 +47,7 @@ def snapshot(readings: list[Reading], cutoff: datetime) -> Snapshot:
         for r in readings
         if r.event_time <= cutoff
         and r.available_at <= cutoff
-        and r.event_time >= cutoff - timedelta(minutes=65)
+        and r.event_time >= cutoff - FORECAST_LOOKBACK
     ]
     if not visible:
         raise Abstain("NO_CGM_HISTORY")

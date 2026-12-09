@@ -218,7 +218,15 @@ def evaluate_pair(
     if len(input_streams) != 1:
         raise DataError(422, "OUTCOME_STREAM_UNAVAILABLE")
     stream = next(iter(input_streams))
-    events = canonical_events(session, scope, cutoff, include_quarantined=True, kinds=("cgm",))
+    events = canonical_events(
+        session,
+        scope,
+        cutoff,
+        include_quarantined=True,
+        kinds=("cgm",),
+        event_start=base_points[0].target_time - MATCH_WINDOW,
+        event_end=base_points[-1].target_time + MATCH_WINDOW,
+    )
     slots = []
     # Use capture/view membership before checking eligibility; never choose based on prediction.
     for point in base_points:

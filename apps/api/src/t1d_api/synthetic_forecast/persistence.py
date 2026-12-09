@@ -22,6 +22,7 @@ from t1d_api.synthetic_forecast.contracts import (
     ForecastRequest,
     Profile,
 )
+from t1d_api.synthetic_forecast.engine import FORECAST_LOOKBACK
 from t1d_api.synthetic_forecast.input_manifest import (
     ForecastInputManifest,
     prepare_manifest,
@@ -214,7 +215,9 @@ class ForecastPersistence:
         self, scope: Scope, principal: Principal, correlation: UUID, profiles: tuple[Profile, ...]
     ) -> list[tuple[UUID, list[ForecastPoint]]]:
         self.authorize(scope, principal)
-        candidate = capture_metabolic_inputs(self.database, scope, kinds=("cgm",))
+        candidate = capture_metabolic_inputs(
+            self.database, scope, kinds=("cgm",), lookback=FORECAST_LOOKBACK
+        )
         manifests = [
             prepare_manifest(
                 scope,
@@ -245,7 +248,12 @@ class ForecastPersistence:
             ):
                 raise DataError(409, "FORECAST_CAPTURE_CHANGED")
             events = canonical_events(
-                session, scope, candidate.cutoff, include_quarantined=True, kinds=("cgm",)
+                session,
+                scope,
+                candidate.cutoff,
+                include_quarantined=True,
+                kinds=("cgm",),
+                event_start=candidate.cutoff - FORECAST_LOOKBACK,
             )
             if (
                 MetabolicInputs(candidate.cutoff, tuple(events)).digest()

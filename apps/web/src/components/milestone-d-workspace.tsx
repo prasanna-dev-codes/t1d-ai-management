@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import type { CandidateRevision, ImportPreview, MealCalculation, MeasuredMeal, PortionReviewResult, ResearchEvidenceReport, SnapshotRetrievalResult, StoredRevision, SyntheticForecastResponse } from "@t1d/shared-contracts";
-import { milestoneD, type RecordKind } from "@/lib/milestone-d";
+import { milestoneD, MilestoneDRequestError, type RecordKind } from "@/lib/milestone-d";
 import { researchMemory } from "@/lib/research-memory";
 import { VisionTester } from "./vision-tester";
 import { HistoricalGlucoseChart } from "./historical-glucose-chart";
@@ -92,6 +92,23 @@ export function MilestoneDWorkspace({ enableMealVision = false, enableMealMemory
     try {
       await task(session, active.signal);
     } catch (failure) {
+      if (!active.signal.aborted && failure instanceof MilestoneDRequestError && failure.status === 409) {
+        setMeal(undefined); setRecentMeal(undefined); setImportPreview(undefined); setSelected([]);
+        setMemory(undefined); setForecast(undefined); setExportDigest(undefined);
+        setEvidenceReport(undefined); setCandidateHistory([]);
+        try {
+          await refresh(session, active.signal);
+          if (!active.signal.aborted) setError("Conflicting data or stale revision. Latest records loaded. Review before submitting again.");
+        } catch {
+          if (!active.signal.aborted) { reset(); setError("Research scope or feature is unavailable."); }
+        }
+        return;
+      }
+      if (!active.signal.aborted && failure instanceof MilestoneDRequestError && [401, 403].includes(failure.status)) {
+        reset();
+        setError(failure.message);
+        return;
+      }
       if (!active.signal.aborted) {
         setVisionSession(undefined); setMemory(undefined); setForecast(undefined); setExportDigest(undefined); setEvidenceReport(undefined); setCandidateHistory([]);
         setCatalogue(emptyCatalogues); setHistory(undefined); setImports([]);

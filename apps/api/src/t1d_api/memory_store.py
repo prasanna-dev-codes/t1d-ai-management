@@ -35,11 +35,19 @@ def canonical_events(
     *,
     include_quarantined: bool = False,
     kinds: tuple[Kind, ...] = ("meal", "cgm", "insulin", "activity"),
+    event_start: datetime | None = None,
+    event_end: datetime | None = None,
 ) -> list[Event]:
     output = []
     for kind in kinds:
         rows = EventRepository(session, scope).history(
-            kind, cutoff, MAX_EVENTS_PER_KIND, None, include_quarantined=include_quarantined
+            kind,
+            cutoff,
+            MAX_EVENTS_PER_KIND,
+            None,
+            include_quarantined=include_quarantined,
+            event_start=event_start,
+            event_end=event_end,
         )
         if len(rows) > MAX_EVENTS_PER_KIND:
             raise DataError(503, "MEMORY_HISTORY_LIMIT")

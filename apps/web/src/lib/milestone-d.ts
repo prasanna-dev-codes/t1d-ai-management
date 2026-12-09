@@ -6,6 +6,12 @@ import { validScope, type VisionScope } from "./vision";
 export const recordKinds = ["food", "reference", "product", "delivery", "profile", "context"] as const;
 export type RecordKind = typeof recordKinds[number];
 
+export class MilestoneDRequestError extends Error {
+  constructor(readonly status: number, message: string) {
+    super(message);
+  }
+}
+
 export function milestoneD(scope: VisionScope, bearer: string, signal: AbortSignal) {
   if (!validScope(scope) || !/^[A-Za-z0-9._~+/-]{1,4096}={0,2}$/.test(bearer)) {
     throw new Error("Enter valid study, patient and authorization.");
@@ -19,9 +25,9 @@ export function milestoneD(scope: VisionScope, bearer: string, signal: AbortSign
       body: body ? JSON.stringify(body) : undefined,
       signal: AbortSignal.any([signal, AbortSignal.timeout(15000)]),
     });
-    if (response.status === 401) throw new Error("Authorization is required.");
-    if ([403, 404].includes(response.status)) throw new Error("Research scope or feature is unavailable.");
-    if (response.status === 409) throw new Error("Conflicting data or stale revision. Reload and review.");
+    if (response.status === 401) throw new MilestoneDRequestError(response.status, "Authorization is required.");
+    if ([403, 404].includes(response.status)) throw new MilestoneDRequestError(response.status, "Research scope or feature is unavailable.");
+    if (response.status === 409) throw new MilestoneDRequestError(response.status, "Conflicting data or stale revision. Reload and review.");
     if (response.status === 422) throw new Error("The submitted information is invalid or incomplete.");
     if (!response.ok) throw new Error("The authorized service is unavailable.");
     const data: unknown = await response.json();

@@ -5,8 +5,8 @@ import json
 from datetime import datetime
 from uuid import UUID
 
-from sqlalchemy import func, select, tuple_
-from sqlalchemy.orm import Session
+from sqlalchemy import select, tuple_
+from sqlalchemy.orm import Session, aliased
 
 from t1d_api.data.errors import DataError
 from t1d_api.data.schemas import Kind
@@ -27,40 +27,44 @@ class EventRepository:
         cursor: str | None,
         *,
         include_quarantined: bool = False,
+        event_start: datetime | None = None,
+        event_end: datetime | None = None,
     ) -> list[EventRevision]:
         session, scope = self.session, self.scope
         authorize(session, scope, False)
-        # Rank known revisions BEFORE excluding moved/quarantined future events.
-        ranked = (
-            select(
-                EventRevision.id,
-                func.row_number()
-                .over(
-                    partition_by=(
-                        EventRevision.source_ref,
-                        EventRevision.stream_ref,
-                        EventRevision.source_event_ref,
-                    ),
-                    order_by=EventRevision.revision.desc(),
-                )
-                .label("rank"),
-            )
+        end = cutoff if event_end is None else event_end
+        if end > cutoff or (event_start is not None and event_start > end):
+            raise ValueError("Invalid canonical history window")
+        # Resolve the latest known revision across the entire identity before
+        # applying eligibility. The ordered, correlated lookup uses the existing
+        # scoped identity/revision index and avoids ranking an entire patient history.
+        newer = aliased(EventRevision)
+        latest_id = (
+            select(newer.id)
             .where(
-                EventRevision.study_id == scope.study_id,
-                EventRevision.patient_id == scope.patient_id,
-                EventRevision.kind == kind,
-                EventRevision.available_at <= cutoff,
+                newer.study_id == EventRevision.study_id,
+                newer.patient_id == EventRevision.patient_id,
+                newer.kind == EventRevision.kind,
+                newer.source_ref == EventRevision.source_ref,
+                newer.stream_ref == EventRevision.stream_ref,
+                newer.source_event_ref == EventRevision.source_event_ref,
+                newer.available_at <= cutoff,
             )
-            .subquery()
+            .order_by(newer.revision.desc())
+            .limit(1)
+            .correlate(EventRevision)
+            .scalar_subquery()
         )
-        query = (
-            select(EventRevision)
-            .join(ranked, ranked.c.id == EventRevision.id)
-            .where(
-                ranked.c.rank == 1,
-                EventRevision.event_time <= cutoff,
-            )
+        query = select(EventRevision).where(
+            EventRevision.study_id == scope.study_id,
+            EventRevision.patient_id == scope.patient_id,
+            EventRevision.kind == kind,
+            EventRevision.available_at <= cutoff,
+            EventRevision.event_time <= end,
+            EventRevision.id == latest_id,
         )
+        if event_start is not None:
+            query = query.where(EventRevision.event_time >= event_start)
         if not include_quarantined:
             query = query.where(EventRevision.quality_state != "quarantined")
         if cursor:

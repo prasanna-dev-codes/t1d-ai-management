@@ -56,8 +56,11 @@ def capture_contextual_inputs(
         cutoff = committed_cutoff(session)
         MemoryService.authorize_synthetic(session, scope)
         window_start = cutoff - lookback
-        events = canonical_events(session, scope, cutoff, include_quarantined=True)
-        eligible = tuple(event for event in events if window_start <= event.event_time <= cutoff)
+        eligible = tuple(
+            canonical_events(
+                session, scope, cutoff, include_quarantined=True, event_start=window_start
+            )
+        )
         meals = [
             event.id
             for event in eligible

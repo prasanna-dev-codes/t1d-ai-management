@@ -1,7 +1,7 @@
 """Internal canonical inputs for research adapters in a fresh committed database view."""
 
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import datetime, timedelta
 
 from t1d_memory.contracts import Event
 from t1d_memory.episodes import canonical_hash
@@ -32,14 +32,24 @@ def capture_metabolic_inputs(
     scope: Scope,
     *,
     kinds: tuple[Kind, ...] = ("meal", "cgm", "insulin", "activity"),
+    lookback: timedelta | None = None,
 ) -> MetabolicInputs:
     """Read scoped revisions without accepting an arbitrary historical cutoff.
 
     This internal capture is transient. A consumer must persist any replay
     manifest it needs and recheck current consent and source approval before release.
     """
+    if lookback is not None and lookback <= timedelta(0):
+        raise ValueError("Capture lookback must be positive")
     with database.sessions.begin() as session:
         session.connection(execution_options={"isolation_level": "REPEATABLE READ"})
         cutoff = committed_cutoff(session)
-        events = canonical_events(session, scope, cutoff, include_quarantined=True, kinds=kinds)
+        events = canonical_events(
+            session,
+            scope,
+            cutoff,
+            include_quarantined=True,
+            kinds=kinds,
+            event_start=cutoff - lookback if lookback is not None else None,
+        )
     return MetabolicInputs(cutoff, tuple(events))
