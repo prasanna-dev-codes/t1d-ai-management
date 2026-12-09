@@ -7,6 +7,7 @@ import socket
 import subprocess
 import threading
 import time
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from urllib.request import urlopen
 from uuid import uuid4
@@ -25,6 +26,7 @@ from t1d_api.synthetic_forecast.persistence import StoredForecast
 from t1d_api.synthetic_forecast.receipts import ForecastReceipt
 from t1d_vision.candidate import CandidateRuntime
 
+from . import elapsed_lifecycle
 from .conftest import Case
 from .test_memory import seed
 from .test_milestone_d import CSV, seed_catalogue
@@ -37,6 +39,13 @@ def test_milestone_d_browser(case: Case, tmp_path: Path) -> None:
     web = config["web"]
     if not web or not all(config.values()):
         pytest.skip("Requires a local disposable web copy, Chromium and Playwright")
+    elapsed = os.getenv("T1D_ELAPSED_RUN")
+    elapsed_root = Path(elapsed).resolve() if elapsed else None
+    if elapsed_root is not None:
+        assert elapsed_root.is_dir() and elapsed_root.stat().st_mode & 0o077 == 0
+        case.principal = case.principal.model_copy(
+            update={"expires_at": datetime.now(UTC) + timedelta(hours=6)}
+        )
     seed(case, count=1)
     root = Path(web).resolve()
     assert root.is_relative_to(Path("/private/tmp"))
@@ -68,6 +77,14 @@ def test_milestone_d_browser(case: Case, tmp_path: Path) -> None:
         "Bearer milestone-d-evaluator": evaluator_principal,
         "Bearer milestone-d-reviewer": reviewer_principal,
     }
+
+    frozen_digest = (
+        elapsed_lifecycle.freeze(
+            elapsed_root, case, {name: str(actor.subject_id) for name, actor in principals.items()}
+        )
+        if elapsed_root is not None
+        else None
+    )
 
     class Auth:
         async def authenticate(self, request: Request) -> Principal | None:
@@ -264,6 +281,12 @@ def test_milestone_d_browser(case: Case, tmp_path: Path) -> None:
                         "forecast_evidence_export": 3,
                         "research_evidence_report": 2,
                     }
+                observed_lifecycle = None
+                if elapsed_root is not None and frozen_digest is not None:
+                    with TestClient(app) as client:
+                        observed_lifecycle = elapsed_lifecycle.run(
+                            elapsed_root, case, client, lineage, frozen_digest
+                        )
                 with Session(case.admin) as session, session.begin():
                     revocation_id = uuid4()
                     session.add(
@@ -296,15 +319,12 @@ def test_milestone_d_browser(case: Case, tmp_path: Path) -> None:
                     timeout=30,
                 )
                 with case.admin.connect() as connection:
-                    assert (
-                        connection.execute(
-                            text(
-                                "SELECT count(*) FROM audit_events "
-                                "WHERE action='forecast_evidence_export'"
-                            ),
-                        ).scalar_one()
-                        == 3
-                    )
+                    assert connection.execute(
+                        text(
+                            "SELECT count(*) FROM audit_events "
+                            "WHERE action='forecast_evidence_export'"
+                        ),
+                    ).scalar_one() == (5 if observed_lifecycle is not None else 3)
                     assert (
                         connection.execute(
                             text(
@@ -346,6 +366,15 @@ def test_milestone_d_browser(case: Case, tmp_path: Path) -> None:
                     }
                 assert len(set(evidence["actors"].values())) == 4
                 (tmp_path / "scenario-evidence.json").write_text(json.dumps(evidence, indent=2))
+                if elapsed_root is not None and observed_lifecycle is not None:
+                    evidence.update(
+                        version="cycle2-wall-clock-v1",
+                        limitations=[
+                            "Engineered synthetic fixture. Monitoring reproduces without outcomes."
+                        ],
+                        lifecycle=observed_lifecycle,
+                    )
+                    elapsed_lifecycle.write(elapsed_root, "scenario-evidence.json", evidence)
             finally:
                 if process.poll() is None:
                     process.terminate()
