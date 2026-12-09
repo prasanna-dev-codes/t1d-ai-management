@@ -83,7 +83,8 @@ def _storage(admin: Engine) -> dict[str, int]:
         row = (
             conn.execute(
                 text(
-                    "SELECT count(*) AS audit_rows, pg_total_relation_size('audit_events') AS audit_bytes, "
+                    "SELECT count(*) AS audit_rows, "
+                    "pg_total_relation_size('audit_events') AS audit_bytes, "
                     "pg_database_size(current_database()) AS db_bytes FROM audit_events"
                 )
             )
@@ -161,7 +162,10 @@ def pytest_sessionfinish(session: pytest.Session, exitstatus: int) -> None:
             "calls_per_s_of_measured_work": 1000 * len(samples) / sum(latency),
         }
     result = {
-        "scope": "Fixture-backed qualification on disposable services; operation times include application SQL and required audit. First call is not a process cold start. No public system workload.",
+        "scope": (
+            "Disposable synthetic services. Metrics include SQL and required audit. "
+            "First-observed includes fixture initialization effects."
+        ),
         "platform": platform.platform(),
         "python": sys.version.split()[0],
         "sqlalchemy": version("sqlalchemy"),
