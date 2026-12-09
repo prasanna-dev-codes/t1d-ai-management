@@ -64,7 +64,10 @@ try {
     await page.getByText("Historical meal index refreshed.", { exact: true }).waitFor();
     await click("Capture for last confirmed meal");
     await page.getByText(/Captured snapshot ·/).waitFor();
-    await page.getByText("No eligible historical meal evidence.", { exact: true }).waitFor();
+    await page.getByText(/25 measurements/).waitFor();
+    await page.getByText("Evidence and source revisions", { exact: true }).click();
+    await page.getByText(/Retrieval reasons:.*NUTRIENT_SIMILARITY/).waitFor();
+    await page.getByText("Insulin and context details are unavailable in this view.", { exact: true }).waitFor();
     await click("Replay saved evidence");
     await page.getByText(/Replayed snapshot ·/).waitFor();
     await page.getByLabel("Verified product").selectOption(config.product.id);

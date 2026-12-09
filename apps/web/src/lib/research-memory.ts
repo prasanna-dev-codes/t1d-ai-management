@@ -28,7 +28,12 @@ export function researchMemory(scope: VisionScope, bearer: string, signal: Abort
         value.result.review_required !== true || !["evidence", "abstained"].includes(value.result.status) ||
         !Array.isArray(value.result.episodes) || !Array.isArray(value.result.reason_codes) ||
         !value.result.episodes.every(episode => episode?.response?.unit === "mg/dL" &&
-          Number.isFinite(episode.response.first) && Number.isFinite(episode.response.last))) {
+          Number.isFinite(episode.response.first) && Number.isFinite(episode.response.last) &&
+          Array.isArray(episode.source_revision_refs) &&
+          episode.source_revision_refs.every(id => typeof id === "string") &&
+          Array.isArray(episode.evidence_reasons) &&
+          episode.evidence_reasons.every(reason => typeof reason === "string") &&
+          Array.isArray(episode.warnings) && episode.warnings.every(warning => typeof warning === "string"))) {
       throw new Error("Historical meal evidence is unavailable.");
     }
     return value;

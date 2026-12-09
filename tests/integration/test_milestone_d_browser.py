@@ -24,6 +24,7 @@ from t1d_api.db.models import ConsentRecord
 from t1d_vision.candidate import CandidateRuntime
 
 from .conftest import Case
+from .test_memory import seed
 from .test_milestone_d import CSV, seed_catalogue
 
 
@@ -33,6 +34,7 @@ def test_milestone_d_browser(case: Case, tmp_path: Path) -> None:
     web = config["web"]
     if not web or not all(config.values()):
         pytest.skip("Requires a local disposable web copy, Chromium and Playwright")
+    seed(case, count=1)
     root = Path(web).resolve()
     assert root.is_relative_to(Path("/private/tmp"))
     origin = "http://127.0.0.1:3317"
@@ -123,8 +125,8 @@ def test_milestone_d_browser(case: Case, tmp_path: Path) -> None:
                 )
                 with case.admin.connect() as connection:
                     for table, count in (
-                        ("cgm_readings", 1),
-                        ("meals", 2),
+                        ("cgm_readings", 26),
+                        ("meals", 3),
                         ("memory_retrieval_snapshots", 1),
                     ):
                         assert (

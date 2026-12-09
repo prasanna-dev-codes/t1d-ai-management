@@ -149,6 +149,7 @@ export function MilestoneDWorkspace({ enableMealVision = false, enableMealMemory
   const references = latest(catalogue.reference).filter(row => row.payload.review === "approved");
   const products = latest(catalogue.product).filter(row => row.payload.review === "approved");
   const latestMeasured = history?.rows.filter(row => row.kind === "cgm").at(-1);
+  const extensionRecords = new Map([...catalogue.delivery, ...catalogue.context].map(row => [row.id, row]));
   const combined = [
     ...history?.rows.map(row => ({ id: row.id, time: row.measuredAt, label: row.label, revision: row.revision, source: row.source })) ?? [],
     ...[...catalogue.delivery, ...catalogue.context].map(row => ({
@@ -263,7 +264,25 @@ export function MilestoneDWorkspace({ enableMealVision = false, enableMealMemory
           {memory.result.status === "abstained" && <p>No eligible historical meal evidence.</p>}
           <ul>{memory.result.episodes.map(episode => <li key={episode.episode_id}>
             {episode.event_time} · observed {episode.response.first} to {episode.response.last} mg/dL
-            {" "}· source revisions {episode.source_revision_refs.length}
+            {" "}· {episode.response.samples} measurements
+            <details className="mt-1">
+              <summary>Evidence and source revisions</summary>
+              <p>Retrieval reasons: {episode.evidence_reasons.join(", ") || "Unavailable"}</p>
+              {episode.warnings.length > 0 && <p>Evidence limitations: {episode.warnings.join(", ")}</p>}
+              <ul>{episode.source_revision_refs.map(id => {
+                const revision = extensionRecords.get(id);
+                return <li key={id} className="break-all">
+                  {id}
+                  {revision && <> · {String(revision.payload.event_kind ?? revision.payload.context_kind)}
+                    {" "}· {String(revision.payload.source)}
+                    {" "}· source version {String(revision.payload.source_version ?? "unavailable")}
+                    {revision.payload.missing_reason && <> · {String(revision.payload.missing_reason)}</>}
+                  </>}
+                </li>;
+              })}</ul>
+              {!episode.source_revision_refs.some(id => extensionRecords.has(id)) &&
+                <p>Insulin and context details are unavailable in this view.</p>}
+            </details>
           </li>)}</ul>
           <button type="button" className={button} onClick={() => {
             const id = memory.snapshot_id;
