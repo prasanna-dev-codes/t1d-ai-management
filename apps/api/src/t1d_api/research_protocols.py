@@ -50,6 +50,8 @@ def assess_protocols(
         row.id == confirmed_meal_revision
         and row.id in weighed_meals
         and row.kind == "meal"
+        and row.quality != "quarantined"
+        and row.data.get("status") == "confirmed"
         and foods_and_nutrients(row) is not None
         for row in evidence.canonical.events
     )

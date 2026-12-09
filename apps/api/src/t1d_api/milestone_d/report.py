@@ -43,12 +43,7 @@ def evidence_report(
         id=uuid4(),
         from_time=capture.window_start,
         through_time=cutoff,
-        observed_cgm_count=sum(
-            event.kind == "cgm"
-            and event.quality != "quarantined"
-            and event.data.get("sensor_status") == "valid"
-            for event in events
-        ),
+        observed_cgm_count=readiness.valid_cgm_instants,
         confirmed_meal_count=sum(
             event.kind == "meal"
             and event.quality != "quarantined"

@@ -1,5 +1,6 @@
 """Verify the contextual capture against committed Milestone D records."""
 
+from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 from uuid import UUID, uuid4
 
@@ -152,6 +153,16 @@ def test_context_capture_pins_typed_actual_intent_and_weighing(case: Case) -> No
     assert (
         "CONFIRMED_WEIGHED_MEAL_EVIDENCE_UNAVAILABLE" in assess_protocols(captured)[3].reason_codes
     )
+
+    for ineligible_meal in (
+        meal.model_copy(update={"quality": "quarantined"}),
+        meal.model_copy(update={"data": {**meal.data, "status": "draft"}}),
+    ):
+        corrected_capture = replace(
+            captured, canonical=replace(captured.canonical, events=(ineligible_meal,))
+        )
+        combined = assess_protocols(corrected_capture, confirmed_meal_revision=meal.id)[3]
+        assert "CONFIRMED_WEIGHED_MEAL_EVIDENCE_UNAVAILABLE" in combined.reason_codes
 
     with pytest.raises(ValueError, match="unverified_historical_visibility"):
         capture_contextual_inputs(
