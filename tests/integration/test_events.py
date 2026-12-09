@@ -3,6 +3,7 @@
 from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal
+from pathlib import Path
 from typing import Any
 from uuid import UUID, uuid4
 
@@ -594,9 +595,8 @@ def test_runtime_query_timeout_rolls_back_without_patient_mutation(case: Case) -
     assert count(case, EventRevision) == 0
 
 
-def test_synthetic_batch_timing_and_query_plan(case: Case) -> None:
+def test_synthetic_batch_timing_and_query_plan(case: Case, tmp_path: Path) -> None:
     import json
-    from pathlib import Path
     from time import perf_counter
 
     items = [cgm(f"benchmark-{i}") for i in range(20)]
@@ -621,7 +621,7 @@ def test_synthetic_batch_timing_and_query_plan(case: Case) -> None:
             value for child in node.get("Plans", []) for value in nodes(child)
         ]
 
-    Path("/tmp/t1d-phase02-benchmark.json").write_text(
+    (tmp_path / "t1d-phase02-benchmark.json").write_text(
         json.dumps(
             {
                 "synthetic": True,
