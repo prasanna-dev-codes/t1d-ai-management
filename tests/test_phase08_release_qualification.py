@@ -223,7 +223,21 @@ def test_clinical_protocols_withhold_numbers_even_with_fresh_cgm(reason: str) ->
     }
     for item in results:
         assert item.status == "unavailable"
-        assert set(vars(item)) == {"version", "protocol", "status", "reason_codes"}
+        assert set(vars(item)) == {
+            "version",
+            "protocol",
+            "status",
+            "reason_codes",
+            "glucose_revisions",
+            "meal_revision",
+        }
+        assert item.meal_revision is None
+        expected = (
+            ()
+            if item.protocol == "active_insulin"
+            else tuple(event.id for event in evidence.canonical.events)
+        )
+        assert item.glucose_revisions == expected
         assert {
             "INDEPENDENT_PROTOCOL_APPROVAL_REQUIRED",
             "REVIEWED_SETTINGS_UNAVAILABLE",
