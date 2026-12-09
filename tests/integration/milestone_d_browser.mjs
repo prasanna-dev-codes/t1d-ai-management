@@ -98,6 +98,26 @@ try {
     await page.getByLabel("Context kind").selectOption("sleep");
     await click("Record context");
     await page.getByText(/sleep · r1/).waitFor();
+    const latest = Date.now() - 15000;
+    const rows = Array.from({ length: 12 }, (_, index) => {
+      const at = new Date(latest - (11 - index) * 300000).toISOString();
+      return [at, at, 100 + index, "mg/dL"].join(",");
+    });
+    await page.getByLabel("Historical CSV").setInputFiles({
+      name: "recent-synthetic.csv", mimeType: "text/csv",
+      buffer: Buffer.from(["measured_at,recorded_at,value,unit", ...rows].join("\n")),
+    });
+    await click("Preview import");
+    await page.getByText(/Row 12 · accepted/).waitFor();
+    await click("Commit permitted rows");
+    await page.getByText(/Latest available historical measurement: 111 mg\/dL/).waitFor();
+    await click("Capture synthetic forecast");
+    await page.getByText(/30 minutes · predicted 111\.0 mg\/dL/).waitFor();
+    await click("Replay synthetic forecast");
+    await page.getByText(/Experimental prediction · replay/).waitFor();
+    await click("Generate evidence report");
+    await page.getByText("Observed glucose measurements: 12", { exact: true }).waitFor();
+
   }
 } finally {
   await browser.close();

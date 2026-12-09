@@ -140,9 +140,10 @@ def test_milestone_d_browser(case: Case, tmp_path: Path) -> None:
                         == 2
                     )
                     for table, count in (
-                        ("cgm_readings", 26),
+                        ("cgm_readings", 38),
                         ("meals", 3),
                         ("memory_retrieval_snapshots", 1),
+                        ("forecast_manifests", 1),
                     ):
                         assert (
                             connection.execute(text(f"SELECT count(*) FROM {table}")).scalar_one()
@@ -155,8 +156,20 @@ def test_milestone_d_browser(case: Case, tmp_path: Path) -> None:
                                 "WHERE action='milestone_d_append'"
                             )
                         ).scalar_one()
-                        == 13
+                        == 15
                     )
+                    forecast_audit = connection.execute(
+                        text(
+                            "SELECT action,count(*) FROM audit_events WHERE action IN "
+                            "('forecast_capture','forecast_replay','research_evidence_report') "
+                            "GROUP BY action"
+                        )
+                    ).tuples()
+                    assert dict(forecast_audit.all()) == {
+                        "forecast_capture": 1,
+                        "forecast_replay": 1,
+                        "research_evidence_report": 2,
+                    }
                 with Session(case.admin) as session, session.begin():
                     session.add(
                         ConsentRecord(
