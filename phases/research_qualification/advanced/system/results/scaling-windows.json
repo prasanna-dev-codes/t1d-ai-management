@@ -1,0 +1,476 @@
+{
+  "protocol": "authored-system-scaling-v1",
+  "days": [
+    {
+      "days": 1,
+      "target_cgm": 288,
+      "target_meals": 1,
+      "foreign_meals": 1,
+      "eligible_prior_episodes": 0,
+      "canonical_limit_per_kind": 5000,
+      "database_capture_scope": "within fixed row limit",
+      "operations": {
+        "in_memory_revision_selection": {
+          "calls": 4,
+          "first_ms": 0.5865,
+          "warm_latency_ms": {
+            "median": 0.306,
+            "p95": null,
+            "p99": null
+          },
+          "warm_cpu_median_ms": 0.0,
+          "warm_serial_calls_per_second": 3329.6337402885683,
+          "max_process_rss_after_call_bytes": 82096128
+        },
+        "in_memory_episode_rebuild": {
+          "calls": 4,
+          "first_ms": 1.274,
+          "warm_latency_ms": {
+            "median": 0.7475,
+            "p95": null,
+            "p99": null
+          },
+          "warm_cpu_median_ms": 0.0,
+          "warm_serial_calls_per_second": 1146.3945890175398,
+          "max_process_rss_after_call_bytes": 82141184
+        },
+        "structured-v1": {
+          "calls": 21,
+          "first_ms": 0.0068,
+          "warm_latency_ms": {
+            "median": 0.0012,
+            "p95": 0.0017,
+            "p99": null
+          },
+          "warm_cpu_median_ms": 0.0,
+          "warm_serial_calls_per_second": 719424.4604316547,
+          "max_process_rss_after_call_bytes": 82141184
+        },
+        "vector-v1": {
+          "calls": 21,
+          "first_ms": 0.0018,
+          "warm_latency_ms": {
+            "median": 0.0012,
+            "p95": 0.0013,
+            "p99": null
+          },
+          "warm_cpu_median_ms": 0.0,
+          "warm_serial_calls_per_second": 833333.3333333334,
+          "max_process_rss_after_call_bytes": 82141184
+        },
+        "hybrid-v1": {
+          "calls": 21,
+          "first_ms": 0.0017,
+          "warm_latency_ms": {
+            "median": 0.0012,
+            "p95": 0.0015,
+            "p99": null
+          },
+          "warm_cpu_median_ms": 0.0,
+          "warm_serial_calls_per_second": 796812.749003984,
+          "max_process_rss_after_call_bytes": 82141184
+        },
+        "prepare_in_memory_manifest": {
+          "calls": 4,
+          "first_ms": 6.0944,
+          "warm_latency_ms": {
+            "median": 5.8847,
+            "p95": null,
+            "p99": null
+          },
+          "warm_cpu_median_ms": 0.0,
+          "warm_serial_calls_per_second": 163.48773841961852,
+          "max_process_rss_after_call_bytes": 83042304
+        },
+        "reproduce_pinned_artifact": {
+          "calls": 21,
+          "first_ms": 0.9906,
+          "warm_latency_ms": {
+            "median": 0.7905,
+            "p95": 1.151,
+            "p99": null
+          },
+          "warm_cpu_median_ms": 0.0,
+          "warm_serial_calls_per_second": 1164.3070044709389,
+          "max_process_rss_after_call_bytes": 83042304
+        },
+        "preview_parse_100_rows": {
+          "calls": 21,
+          "first_ms": 2.9348,
+          "warm_latency_ms": {
+            "median": 2.9408,
+            "p95": 4.9342,
+            "p99": null
+          },
+          "warm_cpu_median_ms": 0.0,
+          "warm_serial_calls_per_second": 200.08163330638902,
+          "max_process_rss_after_call_bytes": 83124224
+        }
+      }
+    },
+    {
+      "days": 7,
+      "target_cgm": 2016,
+      "target_meals": 7,
+      "foreign_meals": 7,
+      "eligible_prior_episodes": 6,
+      "canonical_limit_per_kind": 5000,
+      "database_capture_scope": "within fixed row limit",
+      "operations": {
+        "in_memory_revision_selection": {
+          "calls": 4,
+          "first_ms": 1.9858,
+          "warm_latency_ms": {
+            "median": 1.8083,
+            "p95": null,
+            "p99": null
+          },
+          "warm_cpu_median_ms": 0.0,
+          "warm_serial_calls_per_second": 534.2165713980447,
+          "max_process_rss_after_call_bytes": 86183936
+        },
+        "in_memory_episode_rebuild": {
+          "calls": 4,
+          "first_ms": 6.4499,
+          "warm_latency_ms": {
+            "median": 7.9714,
+            "p95": null,
+            "p99": null
+          },
+          "warm_cpu_median_ms": 15.625,
+          "warm_serial_calls_per_second": 115.42368186155315,
+          "max_process_rss_after_call_bytes": 86544384
+        },
+        "structured-v1": {
+          "calls": 21,
+          "first_ms": 0.1678,
+          "warm_latency_ms": {
+            "median": 0.0779,
+            "p95": 0.2216,
+            "p99": null
+          },
+          "warm_cpu_median_ms": 0.0,
+          "warm_serial_calls_per_second": 9179.786110983614,
+          "max_process_rss_after_call_bytes": 86552576
+        },
+        "vector-v1": {
+          "calls": 21,
+          "first_ms": 0.1709,
+          "warm_latency_ms": {
+            "median": 0.081,
+            "p95": 0.1961,
+            "p99": null
+          },
+          "warm_cpu_median_ms": 0.0,
+          "warm_serial_calls_per_second": 9705.439899063425,
+          "max_process_rss_after_call_bytes": 86552576
+        },
+        "hybrid-v1": {
+          "calls": 21,
+          "first_ms": 0.1158,
+          "warm_latency_ms": {
+            "median": 0.0934,
+            "p95": 0.1771,
+            "p99": null
+          },
+          "warm_cpu_median_ms": 0.0,
+          "warm_serial_calls_per_second": 9261.831990367695,
+          "max_process_rss_after_call_bytes": 86552576
+        },
+        "prepare_in_memory_manifest": {
+          "calls": 4,
+          "first_ms": 33.6842,
+          "warm_latency_ms": {
+            "median": 33.3049,
+            "p95": null,
+            "p99": null
+          },
+          "warm_cpu_median_ms": 31.25,
+          "warm_serial_calls_per_second": 29.55245758237255,
+          "max_process_rss_after_call_bytes": 91127808
+        },
+        "reproduce_pinned_artifact": {
+          "calls": 21,
+          "first_ms": 1.2547,
+          "warm_latency_ms": {
+            "median": 0.8284,
+            "p95": 1.2775,
+            "p99": null
+          },
+          "warm_cpu_median_ms": 0.0,
+          "warm_serial_calls_per_second": 1118.5744886716368,
+          "max_process_rss_after_call_bytes": 91131904
+        },
+        "preview_parse_100_rows": {
+          "calls": 21,
+          "first_ms": 2.9605,
+          "warm_latency_ms": {
+            "median": 2.8213,
+            "p95": 4.4126,
+            "p99": null
+          },
+          "warm_cpu_median_ms": 0.0,
+          "warm_serial_calls_per_second": 207.3333817111224,
+          "max_process_rss_after_call_bytes": 91136000
+        }
+      }
+    },
+    {
+      "days": 30,
+      "target_cgm": 8640,
+      "target_meals": 30,
+      "foreign_meals": 30,
+      "eligible_prior_episodes": 29,
+      "canonical_limit_per_kind": 5000,
+      "database_capture_scope": "history limit exceeded",
+      "operations": {
+        "in_memory_revision_selection": {
+          "calls": 4,
+          "first_ms": 8.8929,
+          "warm_latency_ms": {
+            "median": 8.1935,
+            "p95": null,
+            "p99": null
+          },
+          "warm_cpu_median_ms": 15.625,
+          "warm_serial_calls_per_second": 39.81229828435536,
+          "max_process_rss_after_call_bytes": 100556800
+        },
+        "in_memory_episode_rebuild": {
+          "calls": 4,
+          "first_ms": 24.3709,
+          "warm_latency_ms": {
+            "median": 29.2255,
+            "p95": null,
+            "p99": null
+          },
+          "warm_cpu_median_ms": 31.25,
+          "warm_serial_calls_per_second": 28.109021777933105,
+          "max_process_rss_after_call_bytes": 100638720
+        },
+        "structured-v1": {
+          "calls": 21,
+          "first_ms": 0.4554,
+          "warm_latency_ms": {
+            "median": 0.529,
+            "p95": 0.8904,
+            "p99": null
+          },
+          "warm_cpu_median_ms": 0.0,
+          "warm_serial_calls_per_second": 1485.3433742545433,
+          "max_process_rss_after_call_bytes": 100638720
+        },
+        "vector-v1": {
+          "calls": 21,
+          "first_ms": 0.4296,
+          "warm_latency_ms": {
+            "median": 0.5348,
+            "p95": 1.0413,
+            "p99": null
+          },
+          "warm_cpu_median_ms": 0.0,
+          "warm_serial_calls_per_second": 1646.3208844035792,
+          "max_process_rss_after_call_bytes": 100638720
+        },
+        "hybrid-v1": {
+          "calls": 21,
+          "first_ms": 0.6886,
+          "warm_latency_ms": {
+            "median": 0.4688,
+            "p95": 0.6388,
+            "p99": null
+          },
+          "warm_cpu_median_ms": 0.0,
+          "warm_serial_calls_per_second": 1977.5547535472388,
+          "max_process_rss_after_call_bytes": 100638720
+        },
+        "preview_parse_100_rows": {
+          "calls": 21,
+          "first_ms": 6.4121,
+          "warm_latency_ms": {
+            "median": 4.8323,
+            "p95": 10.8167,
+            "p99": null
+          },
+          "warm_cpu_median_ms": 0.0,
+          "warm_serial_calls_per_second": 182.23218019846905,
+          "max_process_rss_after_call_bytes": 100638720
+        }
+      }
+    },
+    {
+      "days": 90,
+      "target_cgm": 25920,
+      "target_meals": 90,
+      "foreign_meals": 90,
+      "eligible_prior_episodes": 89,
+      "canonical_limit_per_kind": 5000,
+      "database_capture_scope": "history limit exceeded",
+      "operations": {
+        "in_memory_revision_selection": {
+          "calls": 4,
+          "first_ms": 31.6208,
+          "warm_latency_ms": {
+            "median": 28.0466,
+            "p95": null,
+            "p99": null
+          },
+          "warm_cpu_median_ms": 31.25,
+          "warm_serial_calls_per_second": 34.86102073068699,
+          "max_process_rss_after_call_bytes": 131665920
+        },
+        "in_memory_episode_rebuild": {
+          "calls": 4,
+          "first_ms": 75.2374,
+          "warm_latency_ms": {
+            "median": 76.1729,
+            "p95": null,
+            "p99": null
+          },
+          "warm_cpu_median_ms": 78.125,
+          "warm_serial_calls_per_second": 13.110558719570394,
+          "max_process_rss_after_call_bytes": 133025792
+        },
+        "structured-v1": {
+          "calls": 21,
+          "first_ms": 1.422,
+          "warm_latency_ms": {
+            "median": 0.9854,
+            "p95": 1.1254,
+            "p99": null
+          },
+          "warm_cpu_median_ms": 0.0,
+          "warm_serial_calls_per_second": 982.2844990594625,
+          "max_process_rss_after_call_bytes": 133025792
+        },
+        "vector-v1": {
+          "calls": 21,
+          "first_ms": 1.176,
+          "warm_latency_ms": {
+            "median": 1.1909,
+            "p95": 1.4706,
+            "p99": null
+          },
+          "warm_cpu_median_ms": 0.0,
+          "warm_serial_calls_per_second": 804.8257351077058,
+          "max_process_rss_after_call_bytes": 133025792
+        },
+        "hybrid-v1": {
+          "calls": 21,
+          "first_ms": 1.5885,
+          "warm_latency_ms": {
+            "median": 1.3628,
+            "p95": 1.734,
+            "p99": null
+          },
+          "warm_cpu_median_ms": 0.0,
+          "warm_serial_calls_per_second": 705.0122848390633,
+          "max_process_rss_after_call_bytes": 133025792
+        },
+        "preview_parse_100_rows": {
+          "calls": 21,
+          "first_ms": 2.765,
+          "warm_latency_ms": {
+            "median": 2.6431,
+            "p95": 3.1242,
+            "p99": null
+          },
+          "warm_cpu_median_ms": 0.0,
+          "warm_serial_calls_per_second": 371.42618368881915,
+          "max_process_rss_after_call_bytes": 133025792
+        }
+      }
+    },
+    {
+      "days": 365,
+      "target_cgm": 105120,
+      "target_meals": 365,
+      "foreign_meals": 365,
+      "eligible_prior_episodes": 364,
+      "canonical_limit_per_kind": 5000,
+      "database_capture_scope": "history limit exceeded",
+      "operations": {
+        "in_memory_revision_selection": {
+          "calls": 4,
+          "first_ms": 121.3505,
+          "warm_latency_ms": {
+            "median": 124.1901,
+            "p95": null,
+            "p99": null
+          },
+          "warm_cpu_median_ms": 125.0,
+          "warm_serial_calls_per_second": 8.164231684566744,
+          "max_process_rss_after_call_bytes": 275128320
+        },
+        "in_memory_episode_rebuild": {
+          "calls": 4,
+          "first_ms": 479.8043,
+          "warm_latency_ms": {
+            "median": 314.5555,
+            "p95": null,
+            "p99": null
+          },
+          "warm_cpu_median_ms": 296.875,
+          "warm_serial_calls_per_second": 3.1888182175909248,
+          "max_process_rss_after_call_bytes": 283967488
+        },
+        "structured-v1": {
+          "calls": 21,
+          "first_ms": 5.2658,
+          "warm_latency_ms": {
+            "median": 4.4929,
+            "p95": 4.8417,
+            "p99": null
+          },
+          "warm_cpu_median_ms": 0.0,
+          "warm_serial_calls_per_second": 222.03127532544235,
+          "max_process_rss_after_call_bytes": 283156480
+        },
+        "vector-v1": {
+          "calls": 21,
+          "first_ms": 5.7148,
+          "warm_latency_ms": {
+            "median": 5.1715,
+            "p95": 5.71,
+            "p99": null
+          },
+          "warm_cpu_median_ms": 0.0,
+          "warm_serial_calls_per_second": 189.39304264657838,
+          "max_process_rss_after_call_bytes": 283156480
+        },
+        "hybrid-v1": {
+          "calls": 21,
+          "first_ms": 6.3845,
+          "warm_latency_ms": {
+            "median": 6.0039,
+            "p95": 6.6182,
+            "p99": null
+          },
+          "warm_cpu_median_ms": 0.0,
+          "warm_serial_calls_per_second": 164.49356953513293,
+          "max_process_rss_after_call_bytes": 283156480
+        },
+        "preview_parse_100_rows": {
+          "calls": 21,
+          "first_ms": 2.756,
+          "warm_latency_ms": {
+            "median": 2.6592,
+            "p95": 2.7407,
+            "p99": null
+          },
+          "warm_cpu_median_ms": 0.0,
+          "warm_serial_calls_per_second": 374.9383695055125,
+          "max_process_rss_after_call_bytes": 283156480
+        }
+      }
+    }
+  ],
+  "platform": "Windows-11-10.0.26300-SP0",
+  "cpu": "Intel64 Family 6 Model 197 Stepping 2, GenuineIntel",
+  "logical_cpu": 16,
+  "physical_ram_bytes": 25123950592,
+  "python": "3.12.14",
+  "pydantic": "2.14.2",
+  "psutil": "7.2.2",
+  "scope": "CPU components only, with precomputed graph and vector scores. First call per size is process-warm. RSS at return is a lower bound on peak. Tail estimates require at least 20 or 100 warm calls."
+}
