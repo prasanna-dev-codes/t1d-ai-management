@@ -20,6 +20,7 @@ type Access = Parameters<typeof milestoneD>[0] & { bearer: string };
 type Line = {
   food: string; reference: string; grams: string; measurementSource: string;
   portion?: PortionReviewResult;
+  measuredAt?: string;
 };
 const emptyLine = (): Line => ({ food: "", reference: "", grams: "", measurementSource: "" });
 const emptyCatalogues: Catalogues = { food: [], reference: [], product: [], delivery: [], profile: [], context: [] };
@@ -199,7 +200,7 @@ export function MilestoneDWorkspace({ enableMealVision = false, enableMealMemory
       revision: previous ? previous.request.revision + 1 : 1, predecessor: previous?.id ?? null,
       correction_reason: previous ? "portion-correction" : null, reviewed: false, record_measurement_provenance: true,
       components: lines.map(line => ({ food_revision: line.food, reference_revision: line.reference,
-        grams: line.grams, measured_at: now, source: line.measurementSource.trim() })),
+        grams: line.grams, measured_at: line.measuredAt ?? now, source: line.measurementSource.trim() })),
     };
     void run(async (session, signal) => {
       const result = await milestoneD(session, session.bearer, signal).previewMeal(body);
@@ -216,7 +217,7 @@ export function MilestoneDWorkspace({ enableMealVision = false, enableMealMemory
       correction_reason: null, reviewed: true, components: row.weighing,
     } });
     setLines(row.weighing.map(part => ({ food: part.food_revision, reference: part.reference_revision,
-      grams: part.grams, measurementSource: part.source })));
+      grams: part.grams, measurementSource: part.source, measuredAt: part.measured_at })));
   }
 
   const foods = latest(catalogue.food).filter(row => row.payload.review === "approved");
@@ -388,6 +389,12 @@ export function MilestoneDWorkspace({ enableMealVision = false, enableMealMemory
           <p>Review: {entry.candidate.reviewer ?? "pending"} · monitoring records: {entry.candidate.monitors.length}</p>
           {entry.candidate.rollback_reason && <p>Rollback: {entry.candidate.rollback_reason}</p>}
         </li>)}</ol>}
+        <details className="academic-caption">
+          <summary className="font-semibold">Archived synthetic lifecycle</summary>
+          <p>The historical demonstration recorded 24 scheduled observations and four matched outcomes. Its recorded journal reached evaluation, approval, synthetic activation, reproduction monitoring and rollback.</p>
+          <p>Archived scenario <code>1078a604-826f-448f-b6a3-333a27a9ff86</code> · commit <code>3d35dfc9f4a3a128b0147640f90d2d83b50a629d</code>. The archive scored one authored synthetic scenario. Monitoring verified reproduction, and later independent outcome metrics remain unavailable.</p>
+          <a className="underline" href="https://github.com/prasanna-dev-codes/t1d-ai-management/blob/d5e7d61a9e69fba62e6f0984acd9218b872ab9fe/docs/cycle2-terminal-qualification.md">Read archived qualification and limits</a>
+        </details>
       </section>}
       {enableEvidenceReport && <section id="report" className="academic-panel space-y-3">
         <h2 className="text-xl font-semibold">Synthetic evidence report</h2>
@@ -417,6 +424,11 @@ export function MilestoneDWorkspace({ enableMealVision = false, enableMealMemory
             <li>Insulin intent records: {evidenceReport.insulin_intent_count}</li>
             <li>Bound context records: {evidenceReport.context_count}</li>
           </ul>
+          <p className="academic-caption">Related research evidence
+            {enableMealMemory && <> · <a className="underline" href="#memory">Memory snapshots</a></>}
+            {enableForecastResearch && <> · <a className="underline" href="#forecast">Forecast manifests</a></>}
+            {enablePersonalization && <> · <a className="underline" href="#journal">Journal revisions</a></>}
+          </p>
           <p>Personalization research: {evidenceReport.personalization_readiness === "criteria_pending" ? "readiness criteria pending" : "unavailable"}.</p>
           <details>
             <summary>Protocol availability and provenance</summary>
@@ -529,7 +541,7 @@ export function MilestoneDWorkspace({ enableMealVision = false, enableMealMemory
             const change = (update: Partial<Line>) => { setMeal(undefined); setLines(lines.map((row, id) => index === id ? { ...row, ...update } : row)); };
             return <div className="grid gap-2 sm:grid-cols-3" key={index}>
               <label>Food {index + 1}<select aria-label={`Food ${index + 1}`} className={field} required value={line.food}
-                onChange={event => change({ food: event.target.value, reference: "", grams: "", measurementSource: "", portion: undefined })}><option value="">Select food</option>
+                onChange={event => change({ food: event.target.value, reference: "", grams: "", measurementSource: "", portion: undefined, measuredAt: undefined })}><option value="">Select food</option>
                 {foods.filter(row => row.id === line.food || shownFoods.some(value => value.id === row.id)).map(row => <option key={row.id} value={row.id}>{String(row.payload.name)} · r{row.revision}</option>)}
               </select></label>
               <label>Reference {index + 1}<select aria-label={`Reference ${index + 1}`} className={field} value={line.reference} required
@@ -537,7 +549,7 @@ export function MilestoneDWorkspace({ enableMealVision = false, enableMealMemory
                 {references.filter(row => row.payload.food_revision === line.food).map(row => <option key={row.id} value={row.id}>{String(row.payload.publisher)} · {String(row.payload.item)} · r{row.revision}</option>)}
               </select></label>
               <label>Grams {index + 1}<input aria-label={`Grams ${index + 1}`} className={field} required type="number" min="0.001" step="any" value={line.grams}
-                onChange={event => change({ grams: event.target.value })} /></label>
+                onChange={event => change({ grams: event.target.value, measuredAt: undefined })} /></label>
               <label>Weighing source {index + 1}<input className={field} required maxLength={128}
                 pattern="[A-Za-z0-9_.:\/\-]+" value={line.measurementSource}
                 onChange={event => change({ measurementSource: event.target.value })} /></label>
@@ -647,6 +659,7 @@ export function MilestoneDWorkspace({ enableMealVision = false, enableMealMemory
             <p className="academic-caption">Similarity {episode.score.toFixed(2)} · range {episode.response.minimum}–{episode.response.maximum} mg/dL · largest gap {episode.response.maximum_gap_minutes} minutes</p>
             <details className="mt-1">
               <summary>Evidence and source revisions</summary>
+              <p>Historical meal · {history.rows.find(row => row.id === episode.anchor_meal_id)?.components?.join(", ") || episode.anchor_meal_id}</p>
               <p>Retrieval reasons: {episode.evidence_reasons.join(", ") || "Unavailable"}</p>
               {episode.warnings.length > 0 && <p>Evidence limitations: {episode.warnings.join(", ")}</p>}
               <ul>{episode.source_revision_refs.map(id => {
