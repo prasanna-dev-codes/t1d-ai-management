@@ -40,8 +40,8 @@ export function researchMemory(scope: VisionScope, bearer: string, signal: Abort
   }
   return {
     rebuild: () => post("/rebuild", { definition_version: "research-response120-context120-v1" }),
-    capture: (anchor: string) => snapshot("/snapshots", "capture", {
-      anchor_meal_id: anchor, limit: 5, retrieval_profile_version: "structured-v1",
+    capture: (anchor: string, profile: SnapshotCaptureRequest["retrieval_profile_version"] = "structured-v1") => snapshot("/snapshots", "capture", {
+      anchor_meal_id: anchor, limit: 5, retrieval_profile_version: profile,
     }),
     replay: (id: string) => {
       if (!validScope({ study: id, patient: id })) throw new Error("Historical meal evidence is unavailable.");

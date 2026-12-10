@@ -29,3 +29,7 @@ the research claims and original evidence references.
 
 See the [engineering closure qualification](final-engineering-closure.md) for the
 latest evidence scope and open acceptance gates.
+
+The [academic demonstration runbook](final-demo-runbook.md) records the
+interactive V2 functional coverage, the new local startup path and the
+dependencies that remain outside the synthetic application.

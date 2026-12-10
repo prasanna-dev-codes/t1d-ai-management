@@ -1,12 +1,14 @@
 "use client";
 
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import type { CandidateRevision, ImportPreview, MealCalculation, MeasuredMeal, PortionReviewResult, ResearchEvidenceReport, SnapshotRetrievalResult, StoredRevision, SyntheticForecastResponse } from "@t1d/shared-contracts";
+import type { CandidateRevision, ForecastEvidenceExport, SnapshotCaptureRequest, SyntheticForecastPair, ImportPreview, MealCalculation, MeasuredMeal, PortionReviewResult, ResearchEvidenceReport, SnapshotRetrievalResult, StoredRevision, SyntheticForecastResponse } from "@t1d/shared-contracts";
 import { milestoneD, MilestoneDRequestError, type RecordKind } from "@/lib/milestone-d";
 import { researchMemory } from "@/lib/research-memory";
 import { VisionTester } from "./vision-tester";
-import { HistoricalGlucoseChart } from "./historical-glucose-chart";
-import { loadScopedHistory, type ScopedHistory } from "@/lib/research-history";
+import { ContextRecords, DeliveryRecords, latest } from "./academic-records";
+import { JournalActions } from "./academic-journal";
+import { AcademicDashboard } from "./academic-dashboard";
+import { loadScopedHistory, type HistoryWindow, type HistoryRow, type ScopedHistory } from "@/lib/research-history";
 
 const field = "block w-full rounded border border-slate-400 p-2";
 const button = "rounded bg-teal-800 px-3 py-2 text-white disabled:opacity-40";
@@ -22,10 +24,6 @@ type Line = {
 const emptyLine = (): Line => ({ food: "", reference: "", grams: "", measurementSource: "" });
 const emptyCatalogues: Catalogues = { food: [], reference: [], product: [], delivery: [], profile: [], context: [] };
 
-function latest(rows: StoredRevision[]) {
-  return rows.filter(row => !rows.some(other => other.identity === row.identity && other.revision > row.revision));
-}
-
 export function MilestoneDWorkspace({ enableMealVision = false, enableMealMemory = false, enableForecastResearch = false, enableEvidenceReport = false, enablePersonalization = false }: {
   enableMealVision?: boolean;
   enableMealMemory?: boolean;
@@ -35,6 +33,8 @@ export function MilestoneDWorkspace({ enableMealVision = false, enableMealMemory
 }) {
   const access = useRef<Access | null>(null);
   const operation = useRef<AbortController | null>(null);
+  const historyWindow = useRef<HistoryWindow | undefined>(undefined);
+  const [scopeLabel, setScopeLabel] = useState<{ study: string; patient: string; checkedAt: string }>();
   const [catalogue, setCatalogue] = useState<Catalogues>(emptyCatalogues);
   const [visionSession, setVisionSession] = useState<Access>();
   const [history, setHistory] = useState<ScopedHistory>();
@@ -45,13 +45,16 @@ export function MilestoneDWorkspace({ enableMealVision = false, enableMealMemory
   const [lines, setLines] = useState<Line[]>([emptyLine()]);
   const [search, setSearch] = useState("");
   const [meal, setMeal] = useState<{ request: MeasuredMeal; totals: MealCalculation; key: string }>();
+  const [correcting, setCorrecting] = useState<{ request: MeasuredMeal; id: string }>();
   const [recentMeal, setRecentMeal] = useState<{ request: MeasuredMeal; id: string }>();
   const [evidenceReport, setEvidenceReport] = useState<ResearchEvidenceReport>();
+  const [paired, setPaired] = useState<SyntheticForecastPair>();
   const [candidateHistory, setCandidateHistory] = useState<CandidateRevision[]>([]);
   const [forecastProfile, setForecastProfile] = useState("persistence-v1");
   const [forecast, setForecast] = useState<SyntheticForecastResponse>();
-  const [exportDigest, setExportDigest] = useState<string>();
+  const [forecastEvidence, setForecastEvidence] = useState<ForecastEvidenceExport>();
   const [memory, setMemory] = useState<SnapshotRetrievalResult>();
+  const [memoryProfile, setMemoryProfile] = useState<SnapshotCaptureRequest["retrieval_profile_version"]>("structured-v1");
   const [error, setError] = useState("");
   const [status, setStatus] = useState("");
   const [busy, setBusy] = useState(false);
@@ -65,7 +68,7 @@ export function MilestoneDWorkspace({ enableMealVision = false, enableMealMemory
     const expiry = Date.parse(first.target_time) + (24 * 60 - first.horizon_minutes) * 60_000;
     const timer = window.setTimeout(() => {
       setForecast(current => current === forecast ? undefined : current);
-      setExportDigest(undefined);
+      setForecastEvidence(undefined);
     }, Math.max(0, expiry - Date.now()));
     return () => window.clearTimeout(timer);
   }, [forecast]);
@@ -83,9 +86,11 @@ export function MilestoneDWorkspace({ enableMealVision = false, enableMealMemory
     operation.current?.abort();
     operation.current = null;
     access.current = null;
-    setVisionSession(undefined); setMemory(undefined); setForecast(undefined); setExportDigest(undefined); setEvidenceReport(undefined); setCandidateHistory([]);
+    historyWindow.current = undefined;
+    setScopeLabel(undefined);
+    setVisionSession(undefined); setMemory(undefined); setForecast(undefined); setForecastEvidence(undefined); setEvidenceReport(undefined); setPaired(undefined); setCandidateHistory([]);
     setCatalogue(emptyCatalogues); setHistory(undefined); setImports([]); setImportPreview(undefined);
-    setMeal(undefined); setRecentMeal(undefined); setLines([emptyLine()]); setSearch(""); setSelected([]);
+    setMeal(undefined); setRecentMeal(undefined); setCorrecting(undefined); setLines([emptyLine()]); setSearch(""); setSelected([]);
     setStatus(""); setError(""); setBusy(false);
   }
 
@@ -94,7 +99,7 @@ export function MilestoneDWorkspace({ enableMealVision = false, enableMealMemory
     const all = await Promise.all([
       api.records("food"), api.records("reference"), api.records("product"),
       api.records("delivery"), api.records("profile"), api.records("context"),
-      api.imports(), loadScopedHistory(session, session.bearer, new Date(), signal),
+      api.imports(), loadScopedHistory(session, session.bearer, new Date(), signal, historyWindow.current),
     ] as const);
     if (signal.aborted) return;
     const [food, reference, product, delivery, profile, context, importHistory, canonical] = all;
@@ -102,6 +107,7 @@ export function MilestoneDWorkspace({ enableMealVision = false, enableMealMemory
       delivery: delivery.records, profile: profile.records, context: context.records });
     setImports(importHistory.records);
     setHistory(canonical);
+    setScopeLabel({ study: session.study, patient: session.patient, checkedAt: new Date().toISOString() });
     if (enableMealVision) setVisionSession(session);
   }
 
@@ -114,10 +120,14 @@ export function MilestoneDWorkspace({ enableMealVision = false, enableMealMemory
     try {
       await task(session, active.signal);
     } catch (failure) {
+      if (!active.signal.aborted && failure instanceof Error && failure.message === "The committed outcome window is still open.") {
+        setStatus(failure.message);
+        return;
+      }
       if (!active.signal.aborted && failure instanceof MilestoneDRequestError && failure.status === 409) {
-        setMeal(undefined); setRecentMeal(undefined); setImportPreview(undefined); setSelected([]);
-        setMemory(undefined); setForecast(undefined); setExportDigest(undefined);
-        setEvidenceReport(undefined); setCandidateHistory([]);
+        setMeal(undefined); setRecentMeal(undefined); setCorrecting(undefined); setImportPreview(undefined); setSelected([]);
+        setMemory(undefined); setForecast(undefined); setForecastEvidence(undefined);
+        setEvidenceReport(undefined); setPaired(undefined); setCandidateHistory([]);
         try {
           await refresh(session, active.signal);
           if (!active.signal.aborted) setError("Conflicting data or stale revision. Latest records loaded. Review before submitting again.");
@@ -126,15 +136,16 @@ export function MilestoneDWorkspace({ enableMealVision = false, enableMealMemory
         }
         return;
       }
-      if (!active.signal.aborted && failure instanceof MilestoneDRequestError && [401, 403].includes(failure.status)) {
+      if (!active.signal.aborted && ((failure instanceof MilestoneDRequestError && [401, 403, 404].includes(failure.status)) ||
+          (failure instanceof Error && ["Authorization is required for this scope.", "The requested scope is unavailable."].includes(failure.message)))) {
         reset();
         setError(failure.message);
         return;
       }
       if (!active.signal.aborted) {
-        setVisionSession(undefined); setMemory(undefined); setForecast(undefined); setExportDigest(undefined); setEvidenceReport(undefined); setCandidateHistory([]);
+        setVisionSession(undefined); setMemory(undefined); setForecast(undefined); setForecastEvidence(undefined); setEvidenceReport(undefined); setPaired(undefined); setCandidateHistory([]);
         setCatalogue(emptyCatalogues); setHistory(undefined); setImports([]);
-        setImportPreview(undefined); setMeal(undefined); setRecentMeal(undefined);
+        setImportPreview(undefined); setMeal(undefined); setRecentMeal(undefined); setCorrecting(undefined);
         setError(failure instanceof Error && [
           "Authorization is required.", "Research scope or feature is unavailable.",
           "Historical meal evidence is unavailable.",
@@ -179,7 +190,7 @@ export function MilestoneDWorkspace({ enableMealVision = false, enableMealMemory
 
   function previewMeal(form: HTMLFormElement, correction = false) {
     const data = new FormData(form);
-    const previous = correction ? recentMeal : undefined;
+    const previous = correction ? recentMeal : correcting;
     const now = new Date().toISOString();
     const intake = get(data, "intake");
     const body: MeasuredMeal = {
@@ -196,13 +207,54 @@ export function MilestoneDWorkspace({ enableMealVision = false, enableMealMemory
     });
   }
 
+  function selectMealCorrection(row: HistoryRow) {
+    if (!row.mealIdentity || !row.weighing) return;
+    setMeal(undefined);
+    setCorrecting({ id: row.id, request: {
+      identity: row.mealIdentity, revision: row.revision, predecessor: null,
+      event_time: row.measuredAt, recorded_at: row.recordedAt,
+      correction_reason: null, reviewed: true, components: row.weighing,
+    } });
+    setLines(row.weighing.map(part => ({ food: part.food_revision, reference: part.reference_revision,
+      grams: part.grams, measurementSource: part.source })));
+  }
+
   const foods = latest(catalogue.food).filter(row => row.payload.review === "approved");
   const shownFoods = foods.filter(row =>
     [row.payload.name, ...(Array.isArray(row.payload.aliases) ? row.payload.aliases : [])]
       .some(label => String(label).toLowerCase().includes(search.trim().toLowerCase())));
   const references = latest(catalogue.reference).filter(row => row.payload.review === "approved");
-  const products = latest(catalogue.product).filter(row => row.payload.review === "approved");
-  const latestMeasured = history?.rows.filter(row => row.kind === "cgm").at(-1);
+  const nav = [
+    { href: "overview", name: "Overview" },
+    { href: "glucose", name: "Glucose & import" },
+    { href: "meals", name: "Food & meals" },
+    { href: "delivery", name: "Insulin history" },
+    { href: "context", name: "Context & settings" },
+    ...(enableMealMemory ? [{ href: "memory", name: "Metabolic memory" }] : []),
+    ...(enableForecastResearch ? [{ href: "forecast", name: "Forecast research" }] : []),
+    ...(enablePersonalization ? [{ href: "journal", name: "Personalization" }] : []),
+    ...(enableEvidenceReport ? [{ href: "report", name: "Research report" }] : []),
+    { href: "timeline", name: "Canonical timeline" },
+    { href: "session", name: "Study & privacy" },
+  ];
+
+  function filterHistory(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const form = new FormData(event.currentTarget);
+    void run(async (session, signal) => {
+      const cutoff = new Date();
+      const start = new Date(get(form, "from") + "T00:00");
+      const through = new Date(get(form, "through") + "T23:59:59.999");
+      if (through.getTime() - start.getTime() > (7 * 24 + 1) * 3_600_000)
+        throw new Error("Choose a valid historical date range.");
+      const window = { start, end: new Date(Math.min(through.getTime(), cutoff.getTime())) };
+      const loaded = await loadScopedHistory(session, session.bearer, cutoff, signal, window);
+      if (!signal.aborted) {
+        historyWindow.current = window;
+        setHistory(loaded);
+      }
+    });
+  }
   const extensionRecords = new Map([...catalogue.delivery, ...catalogue.context].map(row => [row.id, row]));
   const combined = [
     ...history?.rows.map(row => ({ id: row.id, time: row.measuredAt, label: row.label, revision: row.revision, source: row.source })) ?? [],
@@ -212,24 +264,59 @@ export function MilestoneDWorkspace({ enableMealVision = false, enableMealMemory
     })),
   ].sort((a, b) => Date.parse(a.time) - Date.parse(b.time) || a.id.localeCompare(b.id));
 
-  return <div className="mt-6 space-y-6">
-    <form onSubmit={connect} className="grid gap-3 sm:grid-cols-3">
-      <label>Study UUID<input className={field} name="study" required /></label>
-      <label>Patient UUID<input className={field} name="patient" required /></label>
-      <label>Session credential<input className={field} name="bearer" type="password" autoComplete="off" required /></label>
-      <button className={button}>Open authorized workspace</button>
-      <button type="button" onClick={reset} className="text-left text-teal-800 underline">Disconnect and clear</button>
-    </form>
-    {error && <p role="alert" className="text-red-800">{error}</p>}
-    {busy && <p role="status">Working with the authorized API…</p>}
-    {status && <p role="status">{status}</p>}
-    {history && <fieldset disabled={busy} className="grid gap-6">
-      <section>
-        <h2 className="text-xl font-semibold">Historical dashboard</h2>
-        {latestMeasured ? <p>Latest available historical measurement: {latestMeasured.label} at {latestMeasured.measuredAt}</p> : <p>No eligible historical glucose readings.</p>}
-        <HistoricalGlucoseChart rows={history.rows} />
-      </section>
-      <section className="space-y-3">
+  return <div className="space-y-4">
+    <section id="session" className="academic-panel space-y-3">
+      <div>
+        <h2>Study access</h2>
+        <p className="academic-caption">Use an issued local synthetic-study credential. Changing scope clears the previous records from this view.</p>
+      </div>
+      <form onSubmit={connect} className="academic-form grid items-end gap-3 sm:grid-cols-3">
+        <label>Study UUID<input className={field} name="study" required /></label>
+        <label>Patient UUID<input className={field} name="patient" required /></label>
+        <label>Session credential<input className={field} name="bearer" type="password" autoComplete="off" required /></label>
+        <button className={button}>Open authorized workspace</button>
+        <button type="button" onClick={reset} className="text-left text-teal-800 underline">Disconnect and clear</button>
+      </form>
+      {history && scopeLabel && <details>
+        <summary className="text-sm font-semibold">Current scope and consent</summary>
+        <p className="academic-caption break-all">Study {scopeLabel.study} · patient {scopeLabel.patient}</p>
+        <p className="academic-caption">Access and consent verified at {scopeLabel.checkedAt}. Each protected request rechecks access. Consent changes use the study’s provisioning process.</p>
+        <button type="button" className="mt-1 text-sm underline" disabled={busy} onClick={() => void run(refresh)}>Recheck access</button>
+      </details>}
+    </section>
+    {error && <p role="alert" className="academic-alert">{error}</p>}
+    {busy && <p role="status" className="academic-status">Working with the authorized API…</p>}
+    {status && <p role="status" className="academic-status">{status}</p>}
+    {history && <div className="academic-grid">
+      <nav className="academic-nav academic-panel" aria-label="Research sections">
+        <span className="academic-nav-label">Workspace</span>
+        {nav.map(section => <a href={`#${section.href}`} key={section.href}>{section.name}</a>)}
+      </nav>
+      <fieldset disabled={busy} className="academic-form grid min-w-0 gap-4">
+      <AcademicDashboard history={history} deliveries={latest(catalogue.delivery)} context={latest(catalogue.context)}
+        forecast={enableForecastResearch ? (forecast?.status === "forecast" ? "Experimental result loaded" :
+          forecast?.status === "abstained" ? "Abstained" : "Awaiting capture") : "Disabled"}
+        candidate={enablePersonalization ? candidateHistory.at(-1)?.candidate.state.replaceAll("_", " ") ?? "No journal selected" : "Disabled"} />
+      <section id="glucose" className="academic-panel space-y-3">
+        <h2>Glucose history and import</h2>
+        <form onSubmit={filterHistory} className="flex flex-wrap items-end gap-3">
+          <label>From date<input type="date" name="from" className={field} required /></label>
+          <label>Through date<input type="date" name="through" className={field} required /></label>
+          <button className={button}>Load date range</button>
+          <button type="button" className="text-sm underline" onClick={() => {
+            historyWindow.current = undefined;
+            void run(refresh);
+          }}>Clear date filter</button>
+        </form>
+        <p className="academic-caption">Date ranges use your local calendar and are limited to seven days. Each view is bounded by the page limit.</p>
+        {history.truncated && <p className="academic-caption">History is incomplete at the current page limit. Choose a narrower date range.</p>}
+        <details>
+          <summary className="text-sm font-semibold">Measurement details</summary>
+          <ul className="academic-list">{history.rows.filter(row => row.kind === "cgm").slice(-30).reverse().map(row => <li key={row.id}>
+            {row.measuredAt} · {row.label} · {row.quality} · {row.sourceRef ?? row.source}{row.sourceVersion ? ` v${row.sourceVersion}` : ""} · recorded {row.recordedAt}
+          </li>)}</ul>
+        </details>
+        <p className="academic-caption">These formats support authored synthetic files. Actual Abbott export compatibility is still being evaluated.</p>
         <h2 className="text-xl font-semibold">Synthetic CGM import</h2>
         <form onSubmit={loadFile} className="flex flex-wrap items-end gap-3">
           <label>Device reference<input className={field} name="device" defaultValue="synthetic-meter" required /></label>
@@ -242,7 +329,9 @@ export function MilestoneDWorkspace({ enableMealVision = false, enableMealMemory
           <button className={button}>Preview import</button>
         </form>
         {importPreview && <>
-          <ul>{importPreview.rows.map(row => <li key={row.row}>
+          <p aria-live="polite" className="academic-caption">{(["accepted", "duplicate", "conflict", "quarantined"] as const).map(state =>
+            `${importPreview.rows.filter(row => row.status === state).length} ${state}`).join(" · ")} · {selected.length} selected</p>
+          <ul className="academic-list">{importPreview.rows.map(row => <li key={row.row}>
             {row.status === "accepted" && <input type="checkbox" aria-label={`Accept row ${row.row}`}
               checked={selected.includes(row.row)} onChange={event => setSelected(event.target.checked
                 ? [...selected, row.row] : selected.filter(value => value !== row.row))} />}
@@ -257,7 +346,7 @@ export function MilestoneDWorkspace({ enableMealVision = false, enableMealMemory
         </>}
         <p>{imports.length} committed imports in the current history page.</p>
       </section>
-      {enablePersonalization && <section className="space-y-3">
+      {enablePersonalization && <section id="journal" className="academic-panel space-y-3">
         <h2 className="text-xl font-semibold">Synthetic personalization journal</h2>
         <p>Registration records a research candidate. Eligibility and independent review are required before fixture activation.</p>
         <form className="space-y-2" onSubmit={event => {
@@ -270,8 +359,8 @@ export function MilestoneDWorkspace({ enableMealVision = false, enableMealMemory
             if (!signal.aborted) setCandidateHistory([revision]);
           });
         }}>
-          <label>Frozen baseline manifest<input className={field} name="baseline" required /></label>
-          <label>Candidate manifest<input className={field} name="candidate" required /></label>
+          <label>Frozen baseline manifest<input className={field} name="baseline" required key={paired?.baseline_manifest} defaultValue={paired?.baseline_manifest} /></label>
+          <label>Candidate manifest<input className={field} name="candidate" required key={paired?.candidate_manifest} defaultValue={paired?.candidate_manifest} /></label>
           <button className={button}>Register synthetic candidate</button>
         </form>
         <form className="space-y-2" onSubmit={event => {
@@ -282,9 +371,11 @@ export function MilestoneDWorkspace({ enableMealVision = false, enableMealMemory
             if (!signal.aborted) setCandidateHistory(history);
           });
         }}>
-          <label>Candidate identity<input className={field} name="candidate-id" required /></label>
+          <label>Candidate identity<input className={field} name="candidate-id" required key={candidateHistory.at(-1)?.candidate.identity} defaultValue={candidateHistory.at(-1)?.candidate.identity} /></label>
           <button className={button}>Read candidate history</button>
         </form>
+        <JournalActions run={run} current={candidateHistory.at(-1)} onPair={setPaired}
+          onRevision={revision => setCandidateHistory(rows => [...rows, revision])} />
         {candidateHistory.length > 0 && <ol className="space-y-2">{candidateHistory.map(entry => <li key={entry.revision}>
           <p className="break-all">Candidate {entry.candidate.identity} · revision {entry.revision} · {entry.candidate.state}</p>
           <p>Baseline {entry.candidate.baseline.profile} · candidate profile {entry.candidate.candidate.profile}</p>
@@ -298,7 +389,7 @@ export function MilestoneDWorkspace({ enableMealVision = false, enableMealMemory
           {entry.candidate.rollback_reason && <p>Rollback: {entry.candidate.rollback_reason}</p>}
         </li>)}</ol>}
       </section>}
-      {enableEvidenceReport && <section className="space-y-3">
+      {enableEvidenceReport && <section id="report" className="academic-panel space-y-3">
         <h2 className="text-xl font-semibold">Synthetic evidence report</h2>
         <button type="button" className={button} onClick={() => {
           setEvidenceReport(undefined);
@@ -309,6 +400,15 @@ export function MilestoneDWorkspace({ enableMealVision = false, enableMealMemory
         }}>Generate evidence report</button>
         {evidenceReport && <>
           <p>Evidence window: {evidenceReport.from_time} to {evidenceReport.through_time}</p>
+          <button className={button} type="button" onClick={() => void run(async (session, signal) => {
+            const authorized = await milestoneD(session, session.bearer, signal).evidenceReport();
+            if (signal.aborted) return;
+            setEvidenceReport(authorized);
+            const url = URL.createObjectURL(new Blob([JSON.stringify(authorized, null, 2)], { type: "application/json" }));
+            const link = document.createElement("a");
+            link.href = url; link.download = `synthetic-research-${authorized.id}.json`; link.click();
+            window.setTimeout(() => URL.revokeObjectURL(url), 0);
+          })}>Download current authorized report</button>
           <ul>
             <li>Observed glucose measurements: {evidenceReport.observed_cgm_count}</li>
             <li>Confirmed meals: {evidenceReport.confirmed_meal_count}</li>
@@ -328,11 +428,16 @@ export function MilestoneDWorkspace({ enableMealVision = false, enableMealMemory
             <p className="break-all">Canonical capture SHA-256: {evidenceReport.canonical_sha256}</p>
             {Object.entries(evidenceReport.protocol_unavailable).map(([protocol, reasons]) =>
               <p key={protocol}>{protocol.replaceAll("_", " ")} · unavailable · {reasons.join(", ")}</p>)}
-            {evidenceReport.limitations.map(reason => <p key={reason}>{reason}</p>)}
+            {evidenceReport.limitations.map(reason => <p key={reason}>{reason.replaceAll("_", " ")}</p>)}
+            {evidenceReport.feature_eligibility && <ul className="academic-list">{evidenceReport.feature_eligibility.items
+              .filter(item => item.status !== "eligible").map((item, index) => <li key={`${item.feature}-${index}`}>
+                {item.feature.replaceAll("_", " ")} · {item.status.replaceAll("_", " ")}
+                {item.reason && <> · {item.reason.replaceAll("_", " ")}</>}
+              </li>)}</ul>}
           </details>
         </>}
       </section>}
-      {enableForecastResearch && <section className="space-y-3">
+      {enableForecastResearch && <section id="forecast" className="academic-panel space-y-3">
         <h2 className="text-xl font-semibold">Synthetic forecast research</h2>
         <p>Experimental predictions for disposable synthetic records.</p>
         <label>Forecast profile<select value={forecastProfile} onChange={event => setForecastProfile(event.target.value)}>
@@ -341,26 +446,39 @@ export function MilestoneDWorkspace({ enableMealVision = false, enableMealMemory
           <option value="ridge-v1">Synthetic ridge fixture</option>
         </select></label>
         <button type="button" className={button} onClick={() => {
-          setForecast(undefined); setExportDigest(undefined);
+          setForecast(undefined); setForecastEvidence(undefined);
           void run(async (session, signal) => {
             const result = await milestoneD(session, session.bearer, signal).forecast(undefined, forecastProfile);
             if (!signal.aborted) setForecast(result);
           });
         }}>Capture synthetic forecast</button>
+        <form className="flex flex-wrap items-end gap-2" onSubmit={event => {
+          event.preventDefault();
+          const id = get(new FormData(event.currentTarget), "forecast-id").trim();
+          void run(async (session, signal) => {
+            const result = await milestoneD(session, session.bearer, signal).forecast(id);
+            if (!signal.aborted) { setForecastEvidence(undefined); setForecast(result); }
+          });
+        }}>
+          <label>Saved forecast manifest<input name="forecast-id" className={field} required /></label>
+          <button className={button}>Open saved forecast</button>
+        </form>
         {forecast?.status === "abstained" && <p role="status">Forecast unavailable · {forecast.reason}</p>}
         {forecast?.status === "forecast" && <div className="space-y-2">
           <p>Experimental prediction · {forecast.operation} · {forecast.cadence_minutes}-minute input cadence</p>
           <p className="break-all">Artifact {forecast.artifact_sha256}</p>
           <p className="break-all">Manifest {forecast.manifest_id}</p>
           <p>Interval method: {forecast.uncertainty_method}</p>
-          <ul>{forecast.points.map(point => <li key={point.horizon_minutes}>
+          <ul className="academic-list">{forecast.points.map(point => <li key={point.horizon_minutes}>
             {point.horizon_minutes} minutes · predicted {point.glucose_mg_dl.toFixed(1)} mg/dL
             {" "}· interval {point.lower_mg_dl.toFixed(1)}–{point.upper_mg_dl.toFixed(1)} mg/dL
+            <p>Target {point.target_time} · {history.rows.find(row => row.kind === "cgm" && row.glucose &&
+              Date.parse(row.measuredAt) === Date.parse(point.target_time))?.label ?? "No exact observed reading loaded"}</p>
           </li>)}</ul>
           <button type="button" className={button} onClick={() => {
             const identity = forecast.manifest_id;
             if (!identity) return;
-            setForecast(undefined); setExportDigest(undefined);
+            setForecast(undefined); setForecastEvidence(undefined);
             void run(async (session, signal) => {
               const result = await milestoneD(session, session.bearer, signal).forecast(identity);
               if (!signal.aborted) setForecast(result);
@@ -369,23 +487,44 @@ export function MilestoneDWorkspace({ enableMealVision = false, enableMealMemory
           <button type="button" className={button} onClick={() => {
             const identity = forecast.manifest_id;
             if (!identity) return;
-            setExportDigest(undefined);
+            setForecastEvidence(undefined);
             void run(async (session, signal) => {
-              const digest = await milestoneD(session, session.bearer, signal).exportForecast(identity);
-              if (!signal.aborted) setExportDigest(digest);
+              const evidence = await milestoneD(session, session.bearer, signal).exportEvidence(identity);
+              if (!signal.aborted) setForecastEvidence(evidence);
             });
           }}>Export synthetic forecast evidence</button>
-          {exportDigest && <p className="break-all">Evidence exported · artifact reproduction verified · {exportDigest}</p>}
+          {forecastEvidence && <div className="academic-caption">
+            <p className="break-all">Evidence exported · artifact reproduction verified · {forecastEvidence.stored_manifest_sha256}</p>
+            <p>Profile {forecastEvidence.forecast.inputs.model_profile} · input cutoff {forecastEvidence.forecast.inputs.cutoff}</p>
+            <p>Latest input measured at {forecastEvidence.forecast.inputs.readings.at(-1)?.event_time ?? "unavailable"}</p>
+            <p>Expires {forecastEvidence.forecast.inputs.expires_at} · independent observed outcomes pending</p>
+            <details><summary>Exact input revisions</summary>
+              <ul className="academic-list">{forecastEvidence.forecast.sources.map(source => <li key={source.revision_id}>
+                {source.source_ref} v{source.source_version} · {source.revision_id}
+              </li>)}</ul>
+            </details>
+          </div>}
         </div>}
       </section>}
-      <section className="space-y-3">
+      <section id="meals" className="academic-panel space-y-3">
         <h2 className="text-xl font-semibold">Measured meal</h2>
+        {!enableMealVision && <p className="academic-caption">Food recognition is unavailable in this session. Select an approved food manually.</p>}
         {visionSession && <VisionTester candidate session={visionSession} onMealReview={query => {
           setSearch(query);
         }} />}
+        <details>
+          <summary className="font-semibold">Confirmed meal history</summary>
+          <ul className="academic-list">{history.rows.filter(row => row.kind === "meal").slice(-10).reverse().map(row => <li key={row.id}>
+            {row.measuredAt} · r{row.revision} · {row.components?.join(", ") || row.label}
+            {row.carbohydrates != null && <> · {row.carbohydrates} g carbohydrate</>}
+            {row.weighing && row.mealIdentity && <button type="button" className="ml-2 underline" onClick={() => selectMealCorrection(row)}>Load measured correction</button>}
+          </li>)}</ul>
+        </details>
+        {correcting && <p className="academic-caption">Correcting meal revision {correcting.request.revision}. Intake time remains {correcting.request.event_time}.
+          {" "}<button type="button" className="underline" onClick={() => { setCorrecting(undefined); setMeal(undefined); setLines([emptyLine()]); }}>Discard meal correction</button></p>}
         <label>Search food identities<input className={field} value={search} onChange={event => setSearch(event.target.value)} /></label>
         <form onSubmit={event => { event.preventDefault(); previewMeal(event.currentTarget); }} className="space-y-3">
-          <label>Intake time<input type="datetime-local" name="intake" className={field} /></label>
+          <label>Intake time<input type="datetime-local" name="intake" className={field} disabled={!!correcting} /></label>
           {lines.map((line, index) => {
             const change = (update: Partial<Line>) => { setMeal(undefined); setLines(lines.map((row, id) => index === id ? { ...row, ...update } : row)); };
             return <div className="grid gap-2 sm:grid-cols-3" key={index}>
@@ -426,22 +565,31 @@ export function MilestoneDWorkspace({ enableMealVision = false, enableMealMemory
             </div>;
           })}
           <button type="button" className="mr-3 underline" disabled={lines.length >= 50} onClick={() => { setMeal(undefined); setLines([...lines, emptyLine()]); }}>Add food</button>
-          <button className={button}>Review nutrition</button>
+          <button className={button}>{correcting ? "Review meal correction" : "Review nutrition"}</button>
           {recentMeal && <button type="button" className="ml-3 underline" onClick={event => {
             const form = event.currentTarget.form;
             if (form?.reportValidity()) previewMeal(form, true);
           }}>Review correction to last meal</button>}
         </form>
         {meal && <div className="space-y-2">
-          <ul>{meal.totals.totals.map(total => <li key={String(total.nutrient)}>{String(total.nutrient)}: {String(total.value ?? total.reason ?? "unavailable")}</li>)}</ul>
+          <h3>Reviewed meal totals</h3>
+          <ul className="academic-list">{meal.totals.totals.map(total => <li key={String(total.nutrient)}>
+            {String(total.nutrient).replaceAll("_", " ")} · {String(total.value ?? total.reason ?? "unavailable")}
+          </li>)}</ul>
+          <details><summary>Component nutrition and source</summary>
+            <ul className="academic-list">{meal.totals.components.map((part, index) => <li key={index}>
+              {meal.request.components[index]?.grams} g measured · {part.map(item =>
+                `${String(item.nutrient).replaceAll("_", " ")} ${String(item.value ?? item.reason ?? "unavailable")}`).join(" · ")}
+            </li>)}</ul>
+          </details>
           <button className={button} disabled={!meal.totals.complete} onClick={() => void run(async (session, signal) => {
             const receipt = await milestoneD(session, session.bearer, signal).confirmMeal({ ...meal.request, reviewed: true }, meal.key);
             await refresh(session, signal);
-            if (!signal.aborted) { setRecentMeal({ request: meal.request, id: receipt.meal_ids[0] }); setMeal(undefined); setStatus("Measured meal revision confirmed."); }
+            if (!signal.aborted) { setRecentMeal({ request: meal.request, id: receipt.meal_ids[0] }); setMeal(undefined); setCorrecting(undefined); setStatus("Measured meal revision confirmed."); }
           })}>Confirm reviewed meal</button>
         </div>}
       </section>
-      {enableMealMemory && <section className="space-y-3">
+      {enableMealMemory && <section id="memory" className="academic-panel space-y-3">
         <h2 className="text-xl font-semibold">Historical meal evidence</h2>
         <p>Observed responses from similar past meals are research evidence. They do not predict the response to this meal.</p>
         <button type="button" className={button} onClick={() => void run(async (session, signal) => {
@@ -453,17 +601,50 @@ export function MilestoneDWorkspace({ enableMealVision = false, enableMealMemory
           const anchor = recentMeal.id;
           setMemory(undefined);
           void run(async (session, signal) => {
-            const result = await researchMemory(session, session.bearer, signal).capture(anchor);
+            const result = await researchMemory(session, session.bearer, signal).capture(anchor, memoryProfile);
             if (!signal.aborted) setMemory(result);
           });
         }}>Capture for last confirmed meal</button>
+        <label>Retrieval profile<select className={field} value={memoryProfile}
+          onChange={event => setMemoryProfile(event.target.value as SnapshotCaptureRequest["retrieval_profile_version"])}>
+          <option value="structured-v1">Structured</option><option value="vector-v1">Vector</option><option value="hybrid-v1">Hybrid graph and vector</option>
+        </select></label>
+        <form className="flex flex-wrap items-end gap-2" onSubmit={event => {
+          event.preventDefault();
+          const anchor = get(new FormData(event.currentTarget), "memory-anchor");
+          void run(async (session, signal) => {
+            const result = await researchMemory(session, session.bearer, signal).capture(anchor, memoryProfile);
+            if (!signal.aborted) setMemory(result);
+          });
+        }}>
+          <label>Confirmed meal anchor<select name="memory-anchor" className={field} required defaultValue="">
+            <option value="">Select from loaded meals</option>
+            {history.rows.filter(row => row.kind === "meal").slice().reverse().map(row =>
+              <option value={row.id} key={row.id}>{row.measuredAt} · {row.components?.join(", ") || row.label}</option>
+            )}
+          </select></label>
+          <button className={button}>Retrieve similar meals</button>
+        </form>
+        <form className="flex flex-wrap items-end gap-2" onSubmit={event => {
+          event.preventDefault();
+          const identity = get(new FormData(event.currentTarget), "memory-snapshot").trim();
+          void run(async (session, signal) => {
+            const result = await researchMemory(session, session.bearer, signal).replay(identity);
+            if (!signal.aborted) setMemory(result);
+          });
+        }}>
+          <label>Saved memory snapshot<input name="memory-snapshot" className={field} required /></label>
+          <button className={button}>Open saved memory evidence</button>
+        </form>
+        <p className="academic-caption">Results use bounded historical response windows and up to five matched episodes.</p>
         {memory && <div className="space-y-2">
           <p>{memory.operation === "capture" ? "Captured snapshot" : "Replayed snapshot"} · {memory.snapshot_id}</p>
           <p>Capture time {memory.captured_at} · expires {memory.expires_at}</p>
-          {memory.result.status === "abstained" && <p>No eligible historical meal evidence.</p>}
+          {memory.result.status === "abstained" && <p>No eligible historical meal evidence. {memory.result.reason_codes.map(code => code.replaceAll("_", " ")).join(" · ")}</p>}
           <ul>{memory.result.episodes.map(episode => <li key={episode.episode_id}>
             {episode.event_time} · observed {episode.response.first} to {episode.response.last} mg/dL
             {" "}· {episode.response.samples} measurements
+            <p className="academic-caption">Similarity {episode.score.toFixed(2)} · range {episode.response.minimum}–{episode.response.maximum} mg/dL · largest gap {episode.response.maximum_gap_minutes} minutes</p>
             <details className="mt-1">
               <summary>Evidence and source revisions</summary>
               <p>Retrieval reasons: {episode.evidence_reasons.join(", ") || "Unavailable"}</p>
@@ -493,64 +674,26 @@ export function MilestoneDWorkspace({ enableMealVision = false, enableMealMemory
           }}>Replay saved evidence</button>
         </div>}
       </section>}
-      <section className="space-y-3">
-        <h2 className="text-xl font-semibold">Insulin event history</h2>
-        <form className="grid gap-3 sm:grid-cols-3" onSubmit={event => {
-          event.preventDefault(); const data = new FormData(event.currentTarget);
-          const type = get(data, "kind"), value = get(data, "quantity");
-          void run(async (session, signal) => {
-            const api = milestoneD(session, session.bearer, signal);
-            await api.save("delivery", { identity: crypto.randomUUID(), event_kind: type,
-              product_revision: get(data, "product"), event_time: when(get(data, "when")),
-              quantity: value || null, unit: value ? "U" : null, missing_reason: value ? null : "not_reported",
-              source: "synthetic:self-report" }, crypto.randomUUID());
-            await refresh(session, signal);
-          });
-        }}>
-          <label>Verified product<select aria-label="Verified product" required name="product" className={field}><option value="">Select product</option>
-            {products.map(row => <option key={row.id} value={row.id}>{String(row.payload.brand)} · r{row.revision}</option>)}
-          </select></label>
-          <label>Event kind<select aria-label="Event kind" name="kind" className={field}><option value="reported_actual">Actual reported</option><option value="planned">Planned</option></select></label>
-          <label>Event time<input type="datetime-local" name="when" className={field} /></label>
-          <label>Quantity, U (optional)<input type="number" name="quantity" min="0" step="any" className={field} /></label>
-          <button className={button}>Record event</button>
-        </form>
-        {latest(catalogue.delivery).filter(row => row.payload.event_kind === "planned" &&
-          !catalogue.delivery.some(other => other.payload.plan_revision === row.id)).map(row =>
-          <button key={row.id} className="block underline" onClick={() => void run(async (session, signal) => {
-            await milestoneD(session, session.bearer, signal).save("delivery", {
-              identity: crypto.randomUUID(), event_kind: "cancelled", product_revision: row.payload.product_revision,
-              event_time: new Date().toISOString(), plan_revision: row.id, missing_reason: "not_reported",
-              source: "synthetic:self-report",
-            }, crypto.randomUUID());
-            await refresh(session, signal);
-          })}>Cancel plan · {String(row.payload.event_time)}</button>)}
-      </section>
-      <section className="space-y-3">
-        <h2 className="text-xl font-semibold">Profile and context</h2>
-        {catalogue.profile.length ? <ul>{catalogue.profile.map(row => <li key={row.id}>
-          Revision {row.revision} · {String(row.payload.status)} · {String(row.payload.evidence)}
-        </li>)}</ul> : <p>No clinical profile is available.</p>}
-        <form className="grid gap-3 sm:grid-cols-3" onSubmit={event => {
-          event.preventDefault(); const data = new FormData(event.currentTarget); const end = get(data, "end");
-          void run(async (session, signal) => {
-            await milestoneD(session, session.bearer, signal).save("context", {
-              identity: crypto.randomUUID(), context_kind: get(data, "kind"), started_at: when(get(data, "start")),
-              ended_at: end ? when(end) : null, completion: end ? "complete" : "partial", source: "synthetic:self-report",
-            }, crypto.randomUUID());
-            await refresh(session, signal);
-          });
-        }}>
-          <label>Context kind<select aria-label="Context kind" name="kind" className={field}><option value="activity">Activity</option><option value="sleep">Sleep</option></select></label>
-          <label>Started<input type="datetime-local" name="start" required className={field} /></label>
-          <label>Ended (optional)<input type="datetime-local" name="end" className={field} /></label>
-          <button className={button}>Record context</button>
-        </form>
-      </section>
-      <section>
+      <DeliveryRecords rows={catalogue.delivery} products={catalogue.product}
+        onSave={(body, done) => void run(async (session, signal) => {
+          await milestoneD(session, session.bearer, signal).save("delivery", body, crypto.randomUUID());
+          await refresh(session, signal);
+          if (!signal.aborted) { done(); setStatus("Insulin history revision recorded."); }
+        })} />
+      <ContextRecords rows={catalogue.context} profiles={catalogue.profile}
+        onResolve={(name, done) => void run(async (session, signal) => {
+          const setting = await milestoneD(session, session.bearer, signal).resolveSetting(name, new Date().toISOString());
+          if (!signal.aborted) done(setting);
+        })}
+        onSave={(body, done) => void run(async (session, signal) => {
+          await milestoneD(session, session.bearer, signal).save("context", body, crypto.randomUUID());
+          await refresh(session, signal);
+          if (!signal.aborted) { done(); setStatus("Context revision recorded."); }
+        })} />
+      <section id="timeline" className="academic-panel">
         <h2 className="text-xl font-semibold">Canonical timeline</h2>
         <ol className="divide-y">{combined.map(row => <li key={row.id} className="py-2">{row.time} · {row.label} · r{row.revision} · {row.source}</li>)}</ol>
       </section>
-    </fieldset>}
+    </fieldset></div>}
   </div>;
 }

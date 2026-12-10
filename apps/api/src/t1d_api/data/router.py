@@ -172,6 +172,8 @@ for path, kind in history_paths:
             cutoff: Annotated[ExplicitTime, Query()],
             limit: Annotated[int, Query(ge=1, le=200)] = 100,
             cursor: Annotated[str | None, Query(max_length=512)] = None,
+            event_start: Annotated[ExplicitTime | None, Query()] = None,
+            event_end: Annotated[ExplicitTime | None, Query()] = None,
         ) -> dict[str, Any]:
             return DataService(database(request)).history(
                 Scope(principal.subject_id, study, patient_id),
@@ -180,6 +182,8 @@ for path, kind in history_paths:
                 limit,
                 cursor,
                 request.state.correlation_id,
+                event_start=event_start,
+                event_end=event_end,
             )
 
         return history
@@ -189,6 +193,7 @@ for path, kind in history_paths:
         history_handler(kind),
         methods=["GET"],
         response_model=HistoryPage,
+        response_model_exclude_unset=True,
         name="history_" + kind,
     )
 

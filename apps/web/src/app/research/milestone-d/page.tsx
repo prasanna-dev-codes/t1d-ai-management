@@ -6,10 +6,18 @@ export const dynamic = "force-dynamic";
 
 export default function MilestoneDPage() {
   if (process.env.T1D_ENABLE_MILESTONE_D_UI !== "1") notFound();
-  return <main className="mx-auto max-w-5xl px-6 py-10">
-    <Link href="/research/authorized" className="text-sm text-teal-800 underline">V1 authorized history</Link>
-    <h1 className="mt-5 text-3xl font-semibold">Milestone D research workspace</h1>
-    <p className="mt-3 text-slate-600">Connected synthetic research workflow. Use authorized synthetic study records only.</p>
+  return <div className="academic-app">
+    <header className="academic-top">
+      <div className="academic-wrap flex items-center justify-between gap-3 py-5">
+        <Link href="/" className="text-xl font-bold tracking-tight">T1D AI</Link>
+        <small>Synthetic academic research</small>
+      </div>
+    </header>
+    <main className="academic-wrap pb-10">
+      <div className="academic-intro">
+        <h1>Authorized research workspace</h1>
+        <p className="academic-caption mt-2">Use an enrolled synthetic study. Experimental results require human review.</p>
+      </div>
     <MilestoneDWorkspace
       enableMealVision={process.env.T1D_ENABLE_VISION_CANDIDATE_UI === "1"}
       enablePersonalization={process.env.T1D_ENABLE_PERSONALIZATION_UI === "1"}
@@ -17,5 +25,5 @@ export default function MilestoneDPage() {
       enableForecastResearch={process.env.T1D_ENABLE_FORECAST_UI === "1"}
       enableMealMemory={process.env.T1D_ENABLE_MEAL_MEMORY_UI === "1"}
     />
-  </main>;
+  </main></div>;
 }

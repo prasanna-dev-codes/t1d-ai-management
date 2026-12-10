@@ -236,6 +236,7 @@ def glucose(value: Decimal, source: str, target: Literal["mg/dL", "mmol/L"]) -> 
 
 class HistoryRecord(Input):
     id: UUID
+    source_event_ref: Opaque | None = Field(default=None, json_schema_extra={"x-omittable": True})
     kind: Kind
     event_time: ExplicitTime
     recorded_at: ExplicitTime

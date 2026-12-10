@@ -1,5 +1,5 @@
-import type { CandidateRegistration, CandidateRevision, CGMReceipt, ForecastEvidenceExport, ImportCommit, ImportInput, ImportPreview, MealCalculation, MealReceipt,
-  MeasuredMeal, PortionReviewResult, ResearchEvidenceReport, RevisionPage, StoredRevision, SyntheticForecastResponse } from "@t1d/shared-contracts";
+import type { CandidateRegistration, CandidateRevision, CandidateTransition, CGMReceipt, ForecastEvidenceExport, ForecastReceipt, ImportCommit, ImportInput, ImportPreview, MealCalculation, MealReceipt,
+  MeasuredMeal, OutcomeEvaluationRequest, PortionReviewResult, ResearchEvidenceReport, RevisionPage, SettingResolution, StoredRevision, SyntheticForecastPair, SyntheticForecastResponse } from "@t1d/shared-contracts";
 import { apiBaseUrl } from "./api";
 import { validScope, type VisionScope } from "./vision";
 
@@ -27,7 +27,11 @@ export function milestoneD(scope: VisionScope, bearer: string, signal: AbortSign
     });
     if (response.status === 401) throw new MilestoneDRequestError(response.status, "Authorization is required.");
     if ([403, 404].includes(response.status)) throw new MilestoneDRequestError(response.status, "Research scope or feature is unavailable.");
-    if (response.status === 409) throw new MilestoneDRequestError(response.status, "Conflicting data or stale revision. Reload and review.");
+    if (response.status === 409) {
+      const failure = await response.json().catch(() => undefined) as { error?: { code?: string } } | undefined;
+      if (failure?.error?.code === "OUTCOME_REVIEW_WINDOW_OPEN") throw new Error("The committed outcome window is still open.");
+      throw new MilestoneDRequestError(response.status, "Conflicting data or stale revision. Reload and review.");
+    }
     if (response.status === 422) throw new Error("The submitted information is invalid or incomplete.");
     if (!response.ok) throw new Error("The authorized service is unavailable.");
     const data: unknown = await response.json();
@@ -60,25 +64,49 @@ export function milestoneD(scope: VisionScope, bearer: string, signal: AbortSign
     }
     return result;
   }
+  const forecasts = `/api/v1/patients/${scope.patient}/synthetic-forecasts`;
+  const journal = `/api/v2/patients/${scope.patient}/synthetic-personalization`;
+  function id(value: string) {
+    if (!validScope({ study: value, patient: value })) throw new Error("Enter a valid evidence identity.");
+    return value;
+  }
+  async function exportEvidence(manifest: string) {
+    const evidence = await request<ForecastEvidenceExport>(`${forecasts}/${id(manifest)}/evidence`, undefined, undefined, true);
+    if (evidence.version !== "synthetic-forecast-evidence-export-v1" ||
+        evidence.forecast?.inputs?.id !== manifest ||
+        evidence.forecast.inputs.study_id !== scope.study || evidence.forecast.inputs.patient_id !== scope.patient ||
+        evidence.artifact_reproduced !== true || !/^[a-f0-9]{64}$/.test(evidence.stored_manifest_sha256)) {
+      throw new Error("Invalid synthetic export response.");
+    }
+    return evidence;
+  }
   return {
     forecast,
-    exportForecast: async (manifest: string) => {
-      if (!validScope({ study: manifest, patient: manifest })) throw new Error("Invalid forecast manifest reference.");
-      const evidence = await request<ForecastEvidenceExport>(
-        `/api/v1/patients/${scope.patient}/synthetic-forecasts/${manifest}/evidence`,
-        undefined, undefined, true,
-      );
-      if (evidence.version !== "synthetic-forecast-evidence-export-v1" ||
-          evidence.forecast?.inputs?.id !== manifest ||
-          evidence.forecast.inputs.study_id !== scope.study ||
-          evidence.forecast.inputs.patient_id !== scope.patient ||
-          evidence.committed_visibility !== "verified-fresh-capture" ||
-          evidence.artifact_reproduced !== true ||
-          !/^[a-f0-9]{64}$/.test(evidence.stored_manifest_sha256)) {
-        throw new Error("Invalid synthetic export response.");
+    pair: (profile: "linear-v1" | "ridge-v1") => request<SyntheticForecastPair>(
+      `${forecasts}/paired`, { version: "synthetic-forecast-v1", profile },
+    ),
+    exportForecast: async (manifest: string) => (await exportEvidence(manifest)).stored_manifest_sha256,
+    exportEvidence,
+    acknowledge: async (manifest: string, opportunity: string) => {
+      const proof = await exportEvidence(manifest);
+      if (proof.committed_visibility !== "verified-fresh-capture") throw new Error("Verified fresh capture is required.");
+      const receipt = await request<ForecastReceipt>(`${forecasts}/${id(manifest)}/receipt`, {
+        opportunity_id: id(opportunity), scheduled_at: proof.forecast.inputs.cutoff,
+        export_audit_id: proof.export_audit_id, observed_manifest_sha256: proof.stored_manifest_sha256,
+      });
+      if (receipt.study_id !== scope.study || receipt.patient_id !== scope.patient ||
+          receipt.manifest_id !== manifest || receipt.opportunity_id !== opportunity) {
+        throw new Error("Invalid forecast receipt response.");
       }
-      return evidence.stored_manifest_sha256;
+      return receipt;
     },
+    evaluate: (candidate: string, body: OutcomeEvaluationRequest) =>
+      request<CandidateRevision>(`${journal}/${id(candidate)}/outcome-evaluation`, body),
+    transition: (candidate: string, body: CandidateTransition) =>
+      request<CandidateRevision>(`${journal}/${id(candidate)}/transitions`, body),
+    resolveSetting: (name: string, effectiveAt: string) => request<SettingResolution>(
+      "/settings/resolution?" + new URLSearchParams({ name, effective_at: effectiveAt }),
+    ),
     registerCandidate: (body: CandidateRegistration) =>
       request<CandidateRevision>(`/api/v2/patients/${scope.patient}/synthetic-personalization`, body),
     candidateHistory: async (id: string) => {

@@ -36,3 +36,27 @@ it("rejects invalid scope without fetch and exposes no server payload on denial"
   expect(request).not.toHaveBeenCalled();
   await expect(loadScopedHistory(scope, "test-token", cutoff, signal)).rejects.toThrow("scope is unavailable");
 });
+
+it("sends one occurrence window across bounded history pages and reports a remaining cursor", async () => {
+  const start = new Date("2026-12-07T00:00:00Z");
+  const end = new Date("2026-12-07T23:59:00Z");
+  const request = vi.fn().mockImplementation((url: string) => {
+    const current = new URL(url).searchParams;
+    return Promise.resolve(Response.json({
+      input_cutoff: cutoff.toISOString(),
+      next_cursor: url.includes("cgm-readings") ? (String(Number(current.get("cursor") ?? "0") + 1)) : null,
+      records: [],
+    }));
+  });
+  vi.stubGlobal("fetch", request);
+  const page = await loadScopedHistory(scope, "synthetic-test-token", cutoff, signal, { start, end });
+  expect(page.glucoseTruncated).toBe(true);
+  expect(page.mealsTruncated).toBe(false);
+  expect(request.mock.calls.filter(([url]) => url.includes("cgm-readings"))).toHaveLength(3);
+  for (const [url] of request.mock.calls) {
+    const query = new URL(url).searchParams;
+    expect(query.get("event_start")).toBe(start.toISOString());
+    expect(query.get("event_end")).toBe(end.toISOString());
+    expect(query.get("cutoff")).toBe(cutoff.toISOString());
+  }
+});

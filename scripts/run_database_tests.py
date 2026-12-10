@@ -103,8 +103,14 @@ def main() -> int:
                 "volumes attached",
                 flush=True,
             )
+            demo = sys.argv[1:] == ["--academic-demo"]
+            command = (
+                [sys.executable, "scripts/academic_demo.py", "--serve"]
+                if demo
+                else [sys.executable, "-m", "pytest", "tests/integration", "-q", *sys.argv[1:]]
+            )
             process = subprocess.Popen(
-                [sys.executable, "-m", "pytest", "tests/integration", "-q", *sys.argv[1:]],
+                command,
                 env=environment,
                 stdout=subprocess.PIPE,
                 stderr=subprocess.STDOUT,

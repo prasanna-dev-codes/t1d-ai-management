@@ -497,13 +497,26 @@ class DataService:
         limit: int,
         cursor: str | None,
         correlation: UUID,
+        *,
+        event_start: datetime | None = None,
+        event_end: datetime | None = None,
     ) -> dict[str, Any]:
         try:
             self.db.check()
             if cutoff.tzinfo is None or cutoff > datetime.now(UTC) or not 1 <= limit <= 200:
                 raise DataError(422, "INVALID_TIMESTAMP")
+            end = cutoff if event_end is None else event_end
+            if (
+                end.tzinfo is None
+                or end > cutoff
+                or event_start is not None
+                and (event_start.tzinfo is None or event_start > end)
+            ):
+                raise DataError(422, "INVALID_TIMESTAMP")
             with self.db.sessions.begin() as session:
-                rows = EventRepository(session, scope).history(kind, cutoff, limit, cursor)
+                rows = EventRepository(session, scope).history(
+                    kind, cutoff, limit, cursor, event_start=event_start, event_end=event_end
+                )
                 result = []
                 for row in rows[:limit]:
                     model = {
@@ -544,6 +557,13 @@ class DataService:
                     result.append(
                         {
                             "id": row.id,
+                            **(
+                                {"source_event_ref": row.source_event_ref}
+                                if kind == "meal"
+                                and row.provenance.get("source_type") == "synthetic"
+                                and row.provenance.get("weighing_evidence")
+                                else {}
+                            ),
                             "kind": kind,
                             "event_time": row.event_time,
                             "recorded_at": row.recorded_at,

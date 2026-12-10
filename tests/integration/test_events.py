@@ -546,6 +546,23 @@ def test_api_history_audit_and_exact_decimal_wire_value(case: Case) -> None:
         )
         assert result.status_code == 200, result.text
         assert result.json()["records"][0]["data"]["glucose_value"] == "110.123456789012"
+        assert "source_event_ref" not in result.json()["records"][0]
+        bounds = {
+            "cutoff": datetime.now(UTC).isoformat(),
+            "event_start": "2019-12-31T18:30:00Z",
+            "event_end": "2019-12-31T18:30:00Z",
+        }
+        selected = client.get(base + "/cgm-readings", params=bounds, headers=headers)
+        assert selected.status_code == 200
+        assert selected.json()["records"] == result.json()["records"]
+        outside = client.get(
+            base + "/cgm-readings",
+            params=bounds
+            | {"event_start": "2020-01-01T00:00:00Z", "event_end": "2020-01-01T23:00:00Z"},
+            headers=headers,
+        )
+        assert outside.status_code == 200
+        assert outside.json()["records"] == []
         assert client.get(base + "/audit-events", headers=headers).status_code == 200
         foreign = client.get(
             f"/api/v1/patients/{case.foreign_patient}/audit-events", headers=headers
@@ -575,6 +592,7 @@ def test_api_history_audit_and_exact_decimal_wire_value(case: Case) -> None:
         invalid_parameters: list[dict[str, str | int]] = [
             {"limit": 201},
             {"cursor": "malformed' OR 1=1"},
+            {"event_start": "2020-01-02T00:00:00Z", "event_end": "2020-01-01T00:00:00Z"},
         ]
         for extra in invalid_parameters:
             assert (
