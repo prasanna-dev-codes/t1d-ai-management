@@ -10,8 +10,9 @@ treatment rules, model changes, retention policy or new model-serving path.
 Fresh rebuild and retrieval collect canonical meal anchors and only the
 source windows that can affect eligible episodes. Window predicates apply
 to the latest known revision, including successors moved outside the window.
-Overlapping windows are merged. Queries are bounded by 32 ranges, seven days
-of combined span, and 5,000 rows per kind. A snapshot caps sourced records
+Overlapping windows are merged. Disjoint ranges use separate index scans
+within each history query. Queries are bounded by 32 ranges, seven days of
+combined span, and 5,000 rows per kind. A snapshot caps sourced records
 at 50,000 and meal anchors at 1,000. Overflow fails explicitly.
 
 The rebuild serializes same-patient publication before taking its database

@@ -3,9 +3,10 @@
 import base64
 import json
 from datetime import datetime
+from itertools import pairwise
 from uuid import UUID
 
-from sqlalchemy import or_, select, tuple_
+from sqlalchemy import select, tuple_, union_all
 from sqlalchemy.orm import Session, aliased
 
 from t1d_api.data.errors import DataError
@@ -66,19 +67,6 @@ class EventRepository:
         )
         if event_start is not None:
             query = query.where(EventRevision.event_time >= event_start)
-        if event_windows:
-            if len(event_windows) > 32 or any(
-                start > stop or stop > cutoff for start, stop in event_windows
-            ):
-                raise ValueError("Invalid episode source windows")
-            query = query.where(
-                or_(
-                    *(
-                        EventRevision.event_time.between(start, stop)
-                        for start, stop in event_windows
-                    )
-                )
-            )
         if not include_quarantined:
             query = query.where(EventRevision.quality_state != "quarantined")
         if cursor:
@@ -94,9 +82,23 @@ class EventRepository:
                 )
             except (ValueError, KeyError, TypeError) as exc:
                 raise DataError(422, "INVALID_INPUT") from exc
-        rows = list(
-            session.scalars(
-                query.order_by(EventRevision.event_time, EventRevision.id).limit(limit + 1)
-            )
-        )
-        return rows
+        if event_windows:
+            if (
+                len(event_windows) > 32
+                or any(start > stop or stop > cutoff for start, stop in event_windows)
+                or any(left[1] >= right[0] for left, right in pairwise(event_windows))
+            ):
+                raise ValueError("Invalid episode source windows")
+            # Independent range scans avoid walking the patient timeline across
+            # the gaps between windows. Disjoint ranges preserve membership.
+            ranges = union_all(
+                *(
+                    query.where(EventRevision.event_time.between(start, stop))
+                    for start, stop in event_windows
+                )
+            ).subquery()
+            revision = aliased(EventRevision, ranges)
+            query = select(revision).order_by(revision.event_time, revision.id)
+        else:
+            query = query.order_by(EventRevision.event_time, EventRevision.id)
+        return list(session.scalars(query.limit(limit + 1)))
