@@ -5,7 +5,7 @@ import json
 from datetime import datetime
 from uuid import UUID
 
-from sqlalchemy import select, tuple_
+from sqlalchemy import or_, select, tuple_
 from sqlalchemy.orm import Session, aliased
 
 from t1d_api.data.errors import DataError
@@ -29,6 +29,7 @@ class EventRepository:
         include_quarantined: bool = False,
         event_start: datetime | None = None,
         event_end: datetime | None = None,
+        event_windows: tuple[tuple[datetime, datetime], ...] = (),
     ) -> list[EventRevision]:
         session, scope = self.session, self.scope
         authorize(session, scope, False)
@@ -65,6 +66,19 @@ class EventRepository:
         )
         if event_start is not None:
             query = query.where(EventRevision.event_time >= event_start)
+        if event_windows:
+            if len(event_windows) > 32 or any(
+                start > stop or stop > cutoff for start, stop in event_windows
+            ):
+                raise ValueError("Invalid episode source windows")
+            query = query.where(
+                or_(
+                    *(
+                        EventRevision.event_time.between(start, stop)
+                        for start, stop in event_windows
+                    )
+                )
+            )
         if not include_quarantined:
             query = query.where(EventRevision.quality_state != "quarantined")
         if cursor:

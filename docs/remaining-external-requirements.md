@@ -20,3 +20,6 @@ frontend and real-service test commands in the
 [installation guide](final-installation-guide.md). Review the omitted
 terminal evidence and distinguish later reproduction from independent
 outcomes. No new model experiment is needed for that review.
+
+See the [engineering closure qualification](final-engineering-closure.md) for the
+latest evidence scope and open acceptance gates.

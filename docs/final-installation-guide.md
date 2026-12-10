@@ -24,3 +24,6 @@ ordinary application startup. See [Windows steps](final-delivery/windows.md),
 using a strict descendant of the platform's native temporary directory
 for the browser checkout. The current path guard no longer requires a
 POSIX-only path. Actual Windows browser qualification is still open.
+
+See the [engineering closure qualification](final-engineering-closure.md) for the
+latest evidence scope and open acceptance gates.

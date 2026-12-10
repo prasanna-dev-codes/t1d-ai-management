@@ -37,10 +37,10 @@ resurrect a predecessor. Exact saved replay and expiry are unchanged.
 New forecast canonical-input digests bind the bounded committed view.
 Existing persisted digests are preserved.
 
-Full-history memory rebuild and fresh retrieval retain their explicit
-resource cap. This candidate does not claim a year of full rebuild
-capacity. Incremental episode rebuilding with a verified projection
-watermark is still needed. The public timeline retains its existing
+The original full-history cap was addressed for meal-window rebuilding by the
+[engineering closure candidate](final-engineering-closure.md). Dense history
+still has explicit caps. An outbox-driven incremental consumer is open.
+The public timeline retains its existing
 keyset pagination and scope semantics.
 
 The frontend discards stale previews and evidence on a conflict, reloads
@@ -81,3 +81,6 @@ the previous elapsed result does not qualify a new integrated execution.
 The expanded Gate H exporter is exercised in the fast browser path.
 Its complete elapsed terminal path and independent later outcome
 monitoring remain unqualified.
+
+See the [engineering closure qualification](final-engineering-closure.md) for the
+latest evidence scope and open acceptance gates.

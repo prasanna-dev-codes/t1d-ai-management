@@ -26,3 +26,6 @@ the research claims and original evidence references.
 - **V2-07 — Non-numerical engineering only.** Protocol evidence and
   deterministic unavailable states persist. Qualified clinical prerequisites,
   numerical models and clinical release require independent approval.
+
+See the [engineering closure qualification](final-engineering-closure.md) for the
+latest evidence scope and open acceptance gates.

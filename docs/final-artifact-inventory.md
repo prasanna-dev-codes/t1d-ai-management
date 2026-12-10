@@ -16,3 +16,6 @@
 - Tracked application dependencies are fixed by `uv.lock` and
   `package-lock.json`. Python optional offline tools follow the pinned
   CI command in `.github/workflows/independent-research.yml`.
+
+See the [engineering closure qualification](final-engineering-closure.md) for the
+latest evidence scope and open acceptance gates.

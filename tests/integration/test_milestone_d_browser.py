@@ -29,6 +29,7 @@ from t1d_vision.candidate import CandidateRuntime
 from . import elapsed_lifecycle
 from .browser_workspace import isolated_browser_workspace
 from .conftest import Case
+from .terminal_recovery import snapshot_and_verify
 from .test_memory import seed
 from .test_milestone_d import CSV, seed_catalogue
 from .test_personalization_journal import delegate
@@ -55,10 +56,12 @@ def test_milestone_d_browser(case: Case, tmp_path: Path) -> None:
     bundle = os.getenv("T1D_CANDIDATE_TEST_BUNDLE")
     photo = os.getenv("T1D_CANDIDATE_RESEARCH_JPEG")
     candidate = None
+    artifact_pin = None
     if bundle and photo:
         root_bundle = Path(bundle)
         pin = hashlib.sha256((root_bundle / "candidate.json").read_bytes()).hexdigest()
         candidate = CandidateRuntime(root_bundle, pin)
+        artifact_pin = pin
     app = create_app(
         Settings(environment="test", enable_milestone_d=True, cors_origins=[origin]),
         database=case.database,
@@ -80,11 +83,15 @@ def test_milestone_d_browser(case: Case, tmp_path: Path) -> None:
         "Bearer milestone-d-reviewer": reviewer_principal,
     }
 
+    recovery = elapsed_root is not None or os.getenv("T1D_TERMINAL_RECOVERY") == "1"
+    specification_root = elapsed_root or (tmp_path if recovery else None)
     frozen_digest = (
         elapsed_lifecycle.freeze(
-            elapsed_root, case, {name: str(actor.subject_id) for name, actor in principals.items()}
+            specification_root,
+            case,
+            {name: str(actor.subject_id) for name, actor in principals.items()},
         )
-        if elapsed_root is not None
+        if specification_root is not None
         else None
     )
 
@@ -415,6 +422,12 @@ def test_milestone_d_browser(case: Case, tmp_path: Path) -> None:
                         "scoped_audits": audit_rows,
                         "denied_requests": denial_receipts,
                     }
+                    evidence["withdrawal_provenance"] = {
+                        "mode": "synthetic fixture insert",
+                        "dedicated_application_withdrawal_audit": None,
+                        "denial_proof": "HTTP correlation and absence of successful audit",
+                    }
+                    evidence["food_artifact_manifest_sha256"] = artifact_pin
                     if observed_lifecycle and observed_lifecycle.get("research_report"):
                         assert any(
                             row["action"] == "research_evidence_report"
@@ -423,6 +436,14 @@ def test_milestone_d_browser(case: Case, tmp_path: Path) -> None:
                             for row in audit_rows
                         )
                 assert len(set(evidence["actors"].values())) == 4
+                if recovery:
+                    directory = (elapsed_root or tmp_path) / "terminal-recovery"
+                    evidence["database_recovery"] = snapshot_and_verify(case, directory)
+                    assert specification_root is not None and frozen_digest is not None
+                    specification = (specification_root / "frozen.json").read_bytes()
+                    assert hashlib.sha256(specification).hexdigest() == frozen_digest
+                    evidence["scenario"] = json.loads(specification)["scenario"]
+                    evidence["frozen_sha256"] = frozen_digest
                 (tmp_path / "scenario-evidence.json").write_text(
                     json.dumps(evidence, indent=2, default=str)
                 )

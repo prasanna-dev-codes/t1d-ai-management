@@ -57,8 +57,31 @@ export function MilestoneDWorkspace({ enableMealVision = false, enableMealMemory
   const [busy, setBusy] = useState(false);
   useEffect(() => () => operation.current?.abort(), []);
 
+  useEffect(() => {
+    if (forecast?.status !== "forecast" || forecast.retention_policy !== "synthetic-forecast-retention-v1") return;
+    // Targets are issued at cutoff plus the declared horizon under this version.
+    const first = forecast.points[0];
+    if (!first) return;
+    const expiry = Date.parse(first.target_time) + (24 * 60 - first.horizon_minutes) * 60_000;
+    const timer = window.setTimeout(() => {
+      setForecast(current => current === forecast ? undefined : current);
+      setExportDigest(undefined);
+    }, Math.max(0, expiry - Date.now()));
+    return () => window.clearTimeout(timer);
+  }, [forecast]);
+
+  useEffect(() => {
+    if (!memory) return;
+    const timer = window.setTimeout(
+      () => setMemory(current => current === memory ? undefined : current),
+      Math.max(0, Date.parse(memory.expires_at) - Date.now()),
+    );
+    return () => window.clearTimeout(timer);
+  }, [memory]);
+
   function reset() {
     operation.current?.abort();
+    operation.current = null;
     access.current = null;
     setVisionSession(undefined); setMemory(undefined); setForecast(undefined); setExportDigest(undefined); setEvidenceReport(undefined); setCandidateHistory([]);
     setCatalogue(emptyCatalogues); setHistory(undefined); setImports([]); setImportPreview(undefined);
@@ -84,8 +107,7 @@ export function MilestoneDWorkspace({ enableMealVision = false, enableMealMemory
 
   async function run(task: (session: Access, signal: AbortSignal) => Promise<void>) {
     const session = access.current;
-    if (!session) return;
-    operation.current?.abort();
+    if (!session || operation.current) return;
     const active = new AbortController();
     operation.current = active;
     setBusy(true); setError(""); setStatus("");
@@ -122,7 +144,10 @@ export function MilestoneDWorkspace({ enableMealVision = false, enableMealMemory
         ].includes(failure.message) ? failure.message : "The authorized workflow is unavailable.");
       }
     } finally {
-      if (!active.signal.aborted) setBusy(false);
+      if (operation.current === active) {
+        operation.current = null;
+        setBusy(false);
+      }
     }
   }
 

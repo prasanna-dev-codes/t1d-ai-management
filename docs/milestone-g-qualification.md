@@ -12,7 +12,7 @@ established. [Historical verification](cycle2-terminal-qualification.md)
 - **B — PASS for the regression scope.** One migration head and the
   existing PostgreSQL/RLS regression suite.
 - **C — PARTIAL.** Bounded consumers exercised against 105,120 readings.
-  End-to-end memory rebuild at that volume remains open.
+  The closure candidate exercises sparse meal-window rebuild at that volume.
 - **D, E, F — PASS for the local synthetic regression scope.** Food and
   measured meal workflow, contextual records, and memory replay.
 - **G — PASS for exercised synthetic portions.** Forecast replay and
@@ -22,7 +22,7 @@ established. [Historical verification](cycle2-terminal-qualification.md)
 - **I, J — PASS for exercised deterministic and authorization checks.**
   Numerical clinical calculations remain unavailable.
 - **K — PARTIAL.** Conflict refresh and authorization clearing are
-  implemented. Combined stale-browser concurrency remains unqualified.
+  implemented. Focused Chrome races are exercised. Whole-workspace race coverage remains open.
 - **L, M — PARTIAL.** Existing recovery and resource bounds retain their
   measured scope. A full integrated operational characterization is open.
 - **N — Exact candidate regression.** Review the local qualification record
@@ -36,3 +36,6 @@ established. [Historical verification](cycle2-terminal-qualification.md)
 Milestones A–D retain their earlier documented scope. E and F retain
 qualified synthetic slices with evidence limitations. G and H are not
 closed. Clinical use and production deployment are unapproved.
+
+See the [engineering closure qualification](final-engineering-closure.md) for the
+latest evidence scope and open acceptance gates.

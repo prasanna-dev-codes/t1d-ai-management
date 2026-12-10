@@ -44,7 +44,7 @@ from t1d_api.memory_snapshots import (
     with_extensions,
 )
 from t1d_api.memory_store import (
-    canonical_events,
+    episode_canonical_events,
     load_episodes,
     replace_episodes,
     vector_scores,
@@ -99,15 +99,17 @@ class MemoryService:
             db = self.database()
             run_id = uuid4()
             with db.sessions.begin() as session:
+                session.connection(execution_options={"isolation_level": "REPEATABLE READ"})
+                cutoff = committed_cutoff(session)
                 authorize(session, scope, True)
                 # Serialize before snapshot selection, not only before insertion.
                 session.execute(
                     text("SELECT pg_advisory_xact_lock(hashtextextended(:key,0))"),
                     {"key": f"memory:{scope.study_id}:{scope.patient_id}"},
                 )
-                cutoff = datetime.now(UTC)
-                events = canonical_events(session, scope, cutoff)
+                events = episode_canonical_events(session, scope, cutoff)
                 episodes, skipped = build_episodes(events, cutoff, scope.study_id, scope.patient_id)
+                lock_memory_evidence(session, scope, [event.id for event in events], fresh=True)
                 inserted, retained, tombstoned, watermark = replace_episodes(
                     session, scope, episodes
                 )
@@ -176,13 +178,13 @@ class MemoryService:
             result_id = uuid4()
             with db.sessions.begin() as session:
                 authorize(session, scope, False)
-                events = canonical_events(session, scope, query.input_cutoff)
+                events = episode_canonical_events(session, scope, query.input_cutoff)
                 inputs = self.ranking_inputs(session, scope, query, events)
                 result = self.rank_result(inputs, result_id, correlation)
                 lock_memory_evidence(session, scope, [event.id for event in events], fresh=True)
                 # Late arrivals/corrections known by cutoff and revocation are checked
                 # again after derived search; no cached graph result grants access.
-                final_events = canonical_events(session, scope, query.input_cutoff)
+                final_events = episode_canonical_events(session, scope, query.input_cutoff)
                 if final_events != events:
                     raise DataError(503, "MEMORY_SNAPSHOT_CHANGED")
                 principal_check(scope, principal)
@@ -330,7 +332,7 @@ class MemoryService:
                 cutoff = committed_cutoff(session)
                 self.authorize_synthetic(session, scope)
                 query = RetrievalRequest(input_cutoff=cutoff, **request.model_dump())
-                events = canonical_events(session, scope, cutoff)
+                events = episode_canonical_events(session, scope, cutoff)
                 inputs = self.ranking_inputs(session, scope, query, events)
                 extensions = read_extensions(session, scope, cutoff)
             self.verify_scores(inputs)
@@ -362,7 +364,7 @@ class MemoryService:
             with db.sessions.begin() as session:
                 self.authorize_synthetic(session, scope)
                 lock_memory_evidence(session, scope, core.source_revision_ids, refs, fresh=True)
-                if canonical_events(session, scope, cutoff) != events:
+                if episode_canonical_events(session, scope, cutoff) != events:
                     raise DataError(503, "MEMORY_SNAPSHOT_CHANGED")
                 stored, watermark = load_episodes(session, scope, cutoff)
                 indexed = {episode.id: episode for episode in stored}

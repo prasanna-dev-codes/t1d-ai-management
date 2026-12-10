@@ -94,6 +94,7 @@ def main() -> int:
                 )
             stage = "pytest execution"
             environment = os.environ.copy()
+            environment["T1D_TEST_POSTGRES_CONTAINER"] = name
             environment["T1D_TEST_ADMIN_URL"] = admin_url
             environment["T1D_TEST_RUNTIME_PASSWORD"] = runtime
             environment.pop("T1D_DATABASE_URL", None)

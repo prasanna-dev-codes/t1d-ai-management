@@ -23,3 +23,6 @@ Use the archived elapsed run if demonstrating completed outcome evaluation,
 approval, reproduction monitoring and rollback. Label it as historical
 evidence from its exact tested commit. The fast browser demonstration
 denies review before the committed outcome window closes.
+
+See the [engineering closure qualification](final-engineering-closure.md) for the
+latest evidence scope and open acceptance gates.
