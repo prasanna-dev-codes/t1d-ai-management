@@ -15,6 +15,17 @@ const button = "rounded bg-teal-800 px-3 py-2 text-white disabled:opacity-40";
 const get = (data: FormData, name: string) => String(data.get(name) ?? "");
 const when = (value: string) => value ? new Date(value).toISOString() : new Date().toISOString();
 
+const nutrientLabels: Record<string, readonly [string, string]> = {
+  carbohydrate_g: ["Carbohydrate", "g"], protein_g: ["Protein", "g"], fat_g: ["Fat", "g"],
+  energy_kcal: ["Energy", "kcal"], sodium_mg: ["Sodium", "mg"],
+};
+function nutrientSummary(item: { nutrient?: unknown; value?: unknown; reason?: unknown }) {
+  const key = String(item.nutrient);
+  const [title, unit] = nutrientLabels[key] ?? [key, ""];
+  return item.value == null ? `${title} · ${String(item.reason ?? "unavailable").replaceAll("_", " ")}`
+    : `${title} · ${String(item.value)} ${unit}`.trim();
+}
+
 type Catalogues = Record<RecordKind, StoredRevision[]>;
 type Access = Parameters<typeof milestoneD>[0] & { bearer: string };
 type Line = {
@@ -140,7 +151,8 @@ export function MilestoneDWorkspace({ enableMealVision = false, enableMealMemory
       if (!active.signal.aborted && ((failure instanceof MilestoneDRequestError && [401, 403, 404].includes(failure.status)) ||
           (failure instanceof Error && ["Authorization is required for this scope.", "The requested scope is unavailable."].includes(failure.message)))) {
         reset();
-        setError(failure.message);
+        setError(failure.message.startsWith("Authorization") ? "Authorization is required." :
+          "Research scope or feature is unavailable.");
         return;
       }
       if (!active.signal.aborted) {
@@ -586,12 +598,11 @@ export function MilestoneDWorkspace({ enableMealVision = false, enableMealMemory
         {meal && <div className="space-y-2">
           <h3>Reviewed meal totals</h3>
           <ul className="academic-list">{meal.totals.totals.map(total => <li key={String(total.nutrient)}>
-            {String(total.nutrient).replaceAll("_", " ")} · {String(total.value ?? total.reason ?? "unavailable")}
+            {nutrientSummary(total)}
           </li>)}</ul>
           <details><summary>Component nutrition and source</summary>
             <ul className="academic-list">{meal.totals.components.map((part, index) => <li key={index}>
-              {meal.request.components[index]?.grams} g measured · {part.map(item =>
-                `${String(item.nutrient).replaceAll("_", " ")} ${String(item.value ?? item.reason ?? "unavailable")}`).join(" · ")}
+              {meal.request.components[index]?.grams} g measured · {part.map(nutrientSummary).join(" · ")}
             </li>)}</ul>
           </details>
           <button className={button} disabled={!meal.totals.complete} onClick={() => void run(async (session, signal) => {

@@ -78,12 +78,12 @@ try {
       await page.getByLabel(`Weighing source ${index + 1}`).fill("synthetic:bench-scale");
     }
     await click("Review nutrition");
-    await page.getByText("carbohydrate_g: 50.000", { exact: true }).waitFor();
+    await page.getByText("Carbohydrate · 50.000 g", { exact: true }).waitFor();
     await click("Confirm reviewed meal");
     await page.getByText("Measured meal revision confirmed.", { exact: true }).waitFor();
     await page.getByLabel("Grams 1", {exact: true}).fill("100");
     await click("Review correction to last meal");
-    await page.getByText("carbohydrate_g: 45.000", { exact: true }).waitFor();
+    await page.getByText("Carbohydrate · 45.000 g", { exact: true }).waitFor();
     await click("Confirm reviewed meal");
     await page.getByText(/Confirmed meal · r2/).waitFor();
     await click("Refresh evidence index");
