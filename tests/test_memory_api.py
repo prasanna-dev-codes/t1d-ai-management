@@ -90,7 +90,7 @@ def test_retrieval_withholds_changed_query_meal_or_history(
     auth = MagicMock()
     lock_evidence = MagicMock()
     monkeypatch.setattr(memory_service, "lock_memory_evidence", lock_evidence)
-    monkeypatch.setattr(memory_service, "canonical_events", reads)
+    monkeypatch.setattr(memory_service, "episode_canonical_events", reads)
     monkeypatch.setattr(memory_service, "build_episodes", builds)
     monkeypatch.setattr(memory_service, "authorize", auth)
     monkeypatch.setattr(memory_service, "load_episodes", MagicMock(return_value=(stored, None)))

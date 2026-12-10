@@ -44,7 +44,7 @@ def test_confirmed_meal_retrieval_feeds_phase07_features(
     monkeypatch.setattr(memory_service, "audit", lambda *args, **kwargs: audits.append(args[2]))
     monkeypatch.setattr(
         memory_service,
-        "canonical_events",
+        "episode_canonical_events",
         lambda session, scope, at: known_events(events, at, scope.study_id, scope.patient_id),
     )
     monkeypatch.setattr(

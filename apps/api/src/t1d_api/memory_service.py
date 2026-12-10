@@ -99,17 +99,28 @@ class MemoryService:
             db = self.database()
             run_id = uuid4()
             with db.sessions.begin() as session:
-                session.connection(execution_options={"isolation_level": "REPEATABLE READ"})
-                cutoff = committed_cutoff(session)
                 authorize(session, scope, True)
                 # Serialize before snapshot selection, not only before insertion.
                 session.execute(
                     text("SELECT pg_advisory_xact_lock(hashtextextended(:key,0))"),
                     {"key": f"memory:{scope.study_id}:{scope.patient_id}"},
                 )
+                cutoff = committed_cutoff(session)
                 events = episode_canonical_events(session, scope, cutoff)
                 episodes, skipped = build_episodes(events, cutoff, scope.study_id, scope.patient_id)
-                lock_memory_evidence(session, scope, [event.id for event in events], fresh=True)
+                migration = session.execute(
+                    text("SELECT version_num FROM alembic_version")
+                ).scalar_one()
+                if migration not in {
+                    "0003_memory",
+                    "0004_memory_snapshots",
+                    "0005_patient_extensions",
+                    "0006_food_references",
+                    "0007_forecast_manifests",
+                }:
+                    lock_memory_evidence(session, scope, [event.id for event in events], fresh=True)
+                if episode_canonical_events(session, scope, cutoff) != events:
+                    raise DataError(503, "MEMORY_SNAPSHOT_CHANGED")
                 inserted, retained, tombstoned, watermark = replace_episodes(
                     session, scope, episodes
                 )

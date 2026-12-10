@@ -83,13 +83,24 @@ def test_milestone_d_browser(case: Case, tmp_path: Path) -> None:
         "Bearer milestone-d-reviewer": reviewer_principal,
     }
 
+    actors = {
+        "submitter": str(case.scope.actor_id),
+        "custodian": str(custodian.actor_id),
+        "evaluator": str(evaluator.actor_id),
+        "reviewer": str(reviewer.actor_id),
+    }
+    source = {
+        key: subprocess.check_output(["git", "rev-parse", ref], cwd=root, text=True).strip()
+        for key, ref in (("commit", "HEAD"), ("tree", "HEAD^{tree}"))
+    }
     recovery = elapsed_root is not None or os.getenv("T1D_TERMINAL_RECOVERY") == "1"
     specification_root = elapsed_root or (tmp_path if recovery else None)
     frozen_digest = (
         elapsed_lifecycle.freeze(
             specification_root,
             case,
-            {name: str(actor.subject_id) for name, actor in principals.items()},
+            actors,
+            source,
         )
         if specification_root is not None
         else None
@@ -192,9 +203,12 @@ def test_milestone_d_browser(case: Case, tmp_path: Path) -> None:
                         }
                         stored = connection.execute(
                             text(
-                                "SELECT manifest,digest FROM forecast_manifests WHERE id=:manifest"
+                                "SELECT manifest,digest,captured_at,expires_at "
+                                "FROM forecast_manifests "
+                                "WHERE id=:manifest AND study_id=:study AND patient_id=:patient"
                             ),
-                            proof,
+                            proof
+                            | {"study": case.scope.study_id, "patient": case.scope.patient_id},
                         ).one()
                         assert (
                             StoredForecast.model_validate(stored.manifest).digest() == stored.digest
@@ -203,9 +217,13 @@ def test_milestone_d_browser(case: Case, tmp_path: Path) -> None:
                         receipt_row = connection.execute(
                             text(
                                 "SELECT payload,digest FROM synthetic_forecast_receipts "
-                                "WHERE id=:id"
+                                "WHERE id=:id AND study_id=:study AND patient_id=:patient"
                             ),
-                            {"id": proof["receipt"]},
+                            {
+                                "id": proof["receipt"],
+                                "study": case.scope.study_id,
+                                "patient": case.scope.patient_id,
+                            },
                         ).one()
                         receipt = ForecastReceipt.model_validate(receipt_row.payload)
                         assert receipt.digest() == receipt_row.digest
@@ -217,6 +235,8 @@ def test_milestone_d_browser(case: Case, tmp_path: Path) -> None:
                         assert str(receipt.opportunity_id) == lineage["opportunity"]
                         assert receipt.export_audit_at <= receipt.committed_release_observed_at
                         assert receipt.committed_release_observed_at <= receipt.received_at
+                        assert stored.captured_at <= receipt.export_audit_at
+                        assert receipt.received_at < stored.expires_at
                         assert (
                             connection.execute(
                                 text(
@@ -355,23 +375,13 @@ def test_milestone_d_browser(case: Case, tmp_path: Path) -> None:
                         "evidence_mode": "disposable-online-synthetic",
                         "study": str(case.scope.study_id),
                         "patient": str(case.scope.patient_id),
-                        "actors": {
-                            "submitter": str(case.scope.actor_id),
-                            "custodian": str(custodian.actor_id),
-                            "evaluator": str(evaluator.actor_id),
-                            "reviewer": str(reviewer.actor_id),
-                        },
+                        "actors": actors,
                         "lineage": lineage,
                         "consent_revocation": str(revocation_id),
                         "migration": connection.execute(
                             text("SELECT version_num FROM alembic_version")
                         ).scalar_one(),
-                        "commit": subprocess.check_output(
-                            ["git", "rev-parse", "HEAD"], cwd=root, text=True
-                        ).strip(),
-                        "tree": subprocess.check_output(
-                            ["git", "rev-parse", "HEAD^{tree}"], cwd=root, text=True
-                        ).strip(),
+                        **source,
                         "limitations": ["Outcome window open; no evaluation or activation claimed"],
                     }
                     scope_args = {"study": case.scope.study_id, "patient": case.scope.patient_id}
@@ -442,7 +452,12 @@ def test_milestone_d_browser(case: Case, tmp_path: Path) -> None:
                     assert specification_root is not None and frozen_digest is not None
                     specification = (specification_root / "frozen.json").read_bytes()
                     assert hashlib.sha256(specification).hexdigest() == frozen_digest
-                    evidence["scenario"] = json.loads(specification)["scenario"]
+                    frozen = json.loads(specification)
+                    assert all(
+                        frozen[key] == evidence[key]
+                        for key in ("study", "patient", "actors", "commit", "tree")
+                    )
+                    evidence["scenario"] = frozen["scenario"]
                     evidence["frozen_sha256"] = frozen_digest
                 (tmp_path / "scenario-evidence.json").write_text(
                     json.dumps(evidence, indent=2, default=str)

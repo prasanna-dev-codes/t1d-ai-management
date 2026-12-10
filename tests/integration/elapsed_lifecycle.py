@@ -28,7 +28,7 @@ def write(directory: Path, name: str, payload: object) -> str:
     return hashlib.sha256(raw).hexdigest()
 
 
-def freeze(directory: Path, case: Case, actors: dict[str, str]) -> str:
+def freeze(directory: Path, case: Case, actors: dict[str, str], source: dict[str, str]) -> str:
     assert directory.is_dir() and not (directory / "frozen.json").exists()
     return write(
         directory,
@@ -39,6 +39,7 @@ def freeze(directory: Path, case: Case, actors: dict[str, str]) -> str:
             "study": case.scope.study_id,
             "patient": case.scope.patient_id,
             "actors": actors,
+            **source,
             "profiles": ["persistence-v1", "linear-v1"],
             "artifact": ARTIFACT_SHA256,
             "features": "cgm12-five-minute-age-aware-v1",

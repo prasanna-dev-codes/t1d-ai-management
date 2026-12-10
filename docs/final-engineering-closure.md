@@ -14,8 +14,11 @@ Overlapping windows are merged. Queries are bounded by 32 ranges, seven days
 of combined span, and 5,000 rows per kind. A snapshot caps sourced records
 at 50,000 and meal anchors at 1,000. Overflow fails explicitly.
 
-The rebuild takes one committed PostgreSQL view and holds scoped source locks
-before publication. PostgreSQL remains the canonical authority. Existing
+The rebuild serializes same-patient publication before taking its database
+cutoff, rechecks exact inputs at that cutoff and holds scoped source locks
+on migration 0008 and later. The migration compatibility test also rebuilds
+at 0003 before the source lock function exists. PostgreSQL remains the
+canonical authority. Existing
 vector and graph publication and watermark handling remain in place.
 Repeated rebuild still reconstructs the eligible set. There is no outbox-driven
 incremental projection consumer. The real test seeds 7, 30, 90 and 365 days of
