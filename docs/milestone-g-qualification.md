@@ -39,3 +39,9 @@ closed. Clinical use and production deployment are unapproved.
 
 See the [engineering closure qualification](final-engineering-closure.md) for the
 latest evidence scope and open acceptance gates.
+
+The [Gate H follow-up](integrated-terminal-qualification.md) records the
+withdrawal audit mapping, independent terminal recovery and the pending
+outcome-window preflight. Formal H acceptance still requires the integrated
+elapsed lifecycle on a pinned candidate. Owner launch approval and stable
+host power remain prerequisites.

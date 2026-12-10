@@ -9,6 +9,7 @@ from sqlalchemy.exc import SQLAlchemyError
 from t1d_api.auth import Principal, require_principal
 from t1d_api.data.errors import DataError
 from t1d_api.data.router import BoundedExactRoute
+from t1d_api.data.service import audit_protected_rejection
 from t1d_api.db.session import Scope
 from t1d_api.synthetic_forecast.contracts import (
     FEATURE_VERSION,
@@ -126,13 +127,12 @@ def export_evidence(
     request: Request, patient_id: UUID, study: Study, principal: PrincipalDep, manifest_id: UUID
 ) -> ForecastEvidenceExport:
     service: ForecastPersistence = request.app.state.synthetic_forecasts
+    correlation = request.state.correlation_id
     try:
-        return service.export_evidence(
-            Scope(principal.subject_id, study, patient_id),
-            principal,
-            manifest_id,
-            request.state.correlation_id,
-        )
+        with audit_protected_rejection(service.database, principal.subject_id, correlation):
+            return service.export_evidence(
+                Scope(principal.subject_id, study, patient_id), principal, manifest_id, correlation
+            )
     except (OSError, ValueError, SQLAlchemyError):
         raise DataError(503, "FORECAST_UNAVAILABLE") from None
 

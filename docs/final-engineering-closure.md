@@ -67,3 +67,14 @@ request. Every mutation has not been independently raced in Chrome.
 
 [Terminal fixture and proposed elapsed run](integrated-terminal-qualification.md)
 · [Independent review scope](independent-review-resolution.md)
+
+## Gate H preflight follow-up
+
+The withdrawal decision retains the existing consent-control and
+scope-free rejection audit requirements. The targeted follow-up persists
+both protected denial audits through the standard application path and
+independently reconciles the terminal scenario inventory on database
+restore. The fast fixture proves the pending-window preflight. The complete
+positive lifecycle remains an elapsed verification item. Stable host power
+and separate owner launch authorization are required. See the
+[Gate H preflight](integrated-terminal-qualification.md).

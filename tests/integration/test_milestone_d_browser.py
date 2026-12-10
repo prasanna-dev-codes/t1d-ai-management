@@ -7,6 +7,7 @@ import socket
 import subprocess
 import threading
 import time
+from copy import deepcopy
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from urllib.request import urlopen
@@ -24,11 +25,13 @@ from t1d_api.config import Settings
 from t1d_api.db.models import ConsentRecord
 from t1d_api.synthetic_forecast.persistence import StoredForecast
 from t1d_api.synthetic_forecast.receipts import ForecastReceipt
+from t1d_memory.episodes import canonical_hash
 from t1d_vision.candidate import CandidateRuntime
 
 from . import elapsed_lifecycle
 from .browser_workspace import isolated_browser_workspace
 from .conftest import Case
+from .gate_h import verify_terminal
 from .terminal_recovery import snapshot_and_verify
 from .test_memory import seed
 from .test_milestone_d import CSV, seed_catalogue
@@ -93,6 +96,25 @@ def test_milestone_d_browser(case: Case, tmp_path: Path) -> None:
         key: subprocess.check_output(["git", "rev-parse", ref], cwd=root, text=True).strip()
         for key, ref in (("commit", "HEAD"), ("tree", "HEAD^{tree}"))
     }
+    if elapsed_root is not None:
+        backend_root = Path(__file__).resolve().parents[2]
+        for workspace in {root, backend_root}:
+            assert subprocess.check_output(
+                ["git", "rev-parse", "HEAD", "HEAD^{tree}"], cwd=workspace, text=True
+            ).splitlines() == [source["commit"], source["tree"]]
+            subprocess.run(
+                [
+                    "git",
+                    "diff",
+                    "--exit-code",
+                    "HEAD",
+                    "--",
+                    ".",
+                    ":(exclude)apps/web/next-env.d.ts",
+                ],
+                cwd=workspace,
+                check=True,
+            )
     recovery = elapsed_root is not None or os.getenv("T1D_TERMINAL_RECOVERY") == "1"
     specification_root = elapsed_root or (tmp_path if recovery else None)
     frozen_digest = (
@@ -332,6 +354,7 @@ def test_milestone_d_browser(case: Case, tmp_path: Path) -> None:
                             synthetic=True,
                         )
                     )
+                denial_started = elapsed_lifecycle.database_time(case)
                 denied = subprocess.run(
                     ["node", "tests/integration/milestone_d_browser.mjs"],
                     stdout=subprocess.PIPE,
@@ -348,6 +371,7 @@ def test_milestone_d_browser(case: Case, tmp_path: Path) -> None:
                     check=True,
                     timeout=30,
                 )
+                denial_completed = elapsed_lifecycle.database_time(case)
                 with case.admin.connect() as connection:
                     assert connection.execute(
                         text(
@@ -369,111 +393,72 @@ def test_milestone_d_browser(case: Case, tmp_path: Path) -> None:
                         ).scalar_one()
                         == "revoked"
                     )
-                    evidence = {
-                        "version": "cycle2-online-pending-scenario-v1",
-                        "scenario": str(uuid4()),
-                        "evidence_mode": "disposable-online-synthetic",
-                        "study": str(case.scope.study_id),
-                        "patient": str(case.scope.patient_id),
-                        "actors": actors,
-                        "lineage": lineage,
-                        "consent_revocation": str(revocation_id),
-                        "migration": connection.execute(
-                            text("SELECT version_num FROM alembic_version")
-                        ).scalar_one(),
-                        **source,
-                        "limitations": ["Outcome window open; no evaluation or activation claimed"],
-                    }
-                    scope_args = {"study": case.scope.study_id, "patient": case.scope.patient_id}
-
-                    def scoped_rows(query: str) -> list[dict[str, object]]:
-                        return [
-                            dict(row)
-                            for row in connection.execute(
-                                text(query + " WHERE study_id=:study AND patient_id=:patient"),
-                                scope_args,
-                            ).mappings()
-                        ]
-
-                    denial_receipts = json.loads(denied.stdout)
-                    assert all(
-                        row["status"] == 404 and row["correlation"]
-                        for row in denial_receipts.values()
-                    )
-                    audit_rows = scoped_rows(
-                        "SELECT id,actor_ref,action,resource_id,resource_revision,outcome,"
-                        "reason_code,correlation_id,created_at FROM audit_events"
-                    )
-                    successful = {
-                        str(row["correlation_id"])
-                        for row in audit_rows
-                        if row["outcome"] == "recorded"
-                    }
-                    assert not any(
-                        row["correlation"] in successful for row in denial_receipts.values()
-                    )
-                    evidence["database_assertions"] = {
-                        "event_revisions": scoped_rows(
-                            "SELECT id,kind,source_ref,source_version,revision,supersedes_id,"
-                            "event_time,recorded_at,available_at FROM event_revisions"
-                        ),
-                        "food_and_nutrient_revisions": scoped_rows(
-                            "SELECT id,kind,identity,revision,supersedes_id FROM food_references"
-                        ),
-                        "patient_extension_revisions": scoped_rows(
-                            "SELECT id,kind,identity,revision,supersedes_id FROM patient_extensions"
-                        ),
-                        "memory_snapshots": scoped_rows(
-                            "SELECT id,digest,captured_at FROM memory_retrieval_snapshots"
-                        ),
-                        "consent_revisions": scoped_rows(
-                            "SELECT id,version,status,effective_at,actor_id FROM consent_records"
-                        ),
-                        "scoped_audits": audit_rows,
-                        "denied_requests": denial_receipts,
-                    }
-                    evidence["withdrawal_provenance"] = {
-                        "mode": "synthetic fixture insert",
-                        "dedicated_application_withdrawal_audit": None,
-                        "denial_proof": "HTTP correlation and absence of successful audit",
-                    }
-                    evidence["food_artifact_manifest_sha256"] = artifact_pin
-                    if observed_lifecycle and observed_lifecycle.get("research_report"):
-                        assert any(
-                            row["action"] == "research_evidence_report"
-                            and str(row["resource_id"]) == observed_lifecycle["research_report"]
-                            and row["outcome"] == "recorded"
-                            for row in audit_rows
-                        )
-                assert len(set(evidence["actors"].values())) == 4
+                completed = observed_lifecycle is not None
+                report = (
+                    observed_lifecycle.get("research_report_body", lineage["researchReport"])
+                    if observed_lifecycle is not None
+                    else lineage["researchReport"]
+                )
+                report_audit = (
+                    observed_lifecycle.get("research_report_audit", lineage["reportAudit"])
+                    if observed_lifecycle is not None
+                    else lineage["reportAudit"]
+                )
+                deny_receipts = json.loads(denied.stdout)
+                evidence = {
+                    "version": "cycle2-gate-h-terminal-v1",
+                    "evidence_mode": "elapsed" if completed else "fast-pending-outcomes",
+                    "study": str(case.scope.study_id),
+                    "patient": str(case.scope.patient_id),
+                    "actors": actors,
+                    "lineage": lineage,
+                    "consent_revocation": str(revocation_id),
+                    **source,
+                    "food_artifact_manifest_sha256": artifact_pin,
+                    "research_report": report,
+                    "report_sha256": canonical_hash(report),
+                    "report_audit": report_audit,
+                    "denial_started_at": denial_started.isoformat(),
+                    "denial_completed_at": denial_completed.isoformat(),
+                    "denials": deny_receipts,
+                    "lifecycle": observed_lifecycle,
+                }
                 if recovery:
-                    directory = (elapsed_root or tmp_path) / "terminal-recovery"
-                    evidence["database_recovery"] = snapshot_and_verify(case, directory)
                     assert specification_root is not None and frozen_digest is not None
                     specification = (specification_root / "frozen.json").read_bytes()
-                    assert hashlib.sha256(specification).hexdigest() == frozen_digest
-                    frozen = json.loads(specification)
-                    assert all(
-                        frozen[key] == evidence[key]
-                        for key in ("study", "patient", "actors", "commit", "tree")
-                    )
-                    evidence["scenario"] = frozen["scenario"]
+                    evidence["scenario"] = json.loads(specification)["scenario"]
                     evidence["frozen_sha256"] = frozen_digest
-                (tmp_path / "scenario-evidence.json").write_text(
-                    json.dumps(evidence, indent=2, default=str)
-                )
-                if elapsed_root is not None and observed_lifecycle is not None:
-                    evidence.update(
-                        version="cycle2-wall-clock-v2",
-                        scenario=json.loads((elapsed_root / "frozen.json").read_bytes())[
-                            "scenario"
-                        ],
-                        limitations=[
-                            "Engineered synthetic fixture. Monitoring reproduces without outcomes."
-                        ],
-                        lifecycle=observed_lifecycle,
+                    directory = specification_root / "terminal-recovery"
+                    evidence["database_recovery"] = snapshot_and_verify(
+                        case, directory, tuple(row["correlation"] for row in deny_receipts.values())
                     )
-                    elapsed_lifecycle.write(elapsed_root, "scenario-evidence.json", evidence)
+                    elapsed_lifecycle.write(specification_root, "scenario-evidence.json", evidence)
+                    verify_terminal(specification, evidence, complete=completed)
+                    if not completed:
+                        with pytest.raises(ValueError, match="Journal completeness"):
+                            verify_terminal(specification, evidence, complete=True)
+                        for mutation in ("missing", "duplicate", "altered", "mismatch", "foreign"):
+                            damaged = deepcopy(evidence)
+                            inventory = damaged["database_recovery"]["inventory"]
+                            if mutation == "missing":
+                                inventory["audit_events"] = [
+                                    row
+                                    for row in inventory["audit_events"]
+                                    if row["correlation_id"]
+                                    != deny_receipts["export"]["correlation"]
+                                ]
+                            elif mutation == "duplicate":
+                                inventory["synthetic_forecast_receipts"].append(
+                                    inventory["synthetic_forecast_receipts"][0]
+                                )
+                            elif mutation == "altered":
+                                damaged["research_report"]["observed_cgm_count"] += 1
+                            elif mutation == "mismatch":
+                                damaged["tree"] = "0" * 40
+                            else:
+                                inventory["event_revisions"][0]["patient_id"] = str(uuid4())
+                            with pytest.raises(ValueError):
+                                verify_terminal(specification, damaged, complete=False)
             finally:
                 if process.poll() is None:
                     process.terminate()

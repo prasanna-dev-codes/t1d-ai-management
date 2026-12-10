@@ -131,7 +131,12 @@ try {
     await page.getByText(/30 minutes · predicted 111\.0 mg\/dL/).waitFor();
     await click("Replay synthetic forecast");
     await page.getByText(/Experimental prediction · replay/).waitFor();
+    const reporting = page.waitForResponse(response => response.url().endsWith("/research-evidence"));
     await click("Generate evidence report");
+    const reportResponse = await reporting;
+    assert.equal(reportResponse.status(), 200);
+    const researchReport = await reportResponse.json();
+    const reportAudit = reportResponse.headers()["x-request-id"];
     await page.getByText("Observed glucose measurements: 12", { exact: true }).waitFor();
     await click("Export synthetic forecast evidence");
     await page.getByText(/Evidence exported · artifact reproduction verified/).waitFor();
@@ -186,7 +191,7 @@ try {
     const premature = await post(`${journal}/${candidateId}/transitions`,
       "milestone-d-reviewer", {expected_revision: 1, action: "activate_outcomes"});
     assert.equal(premature.status(), 409);
-    console.log(JSON.stringify({proofs, candidateId, evaluation, opportunity}));
+    console.log(JSON.stringify({proofs, candidateId, evaluation, opportunity, researchReport, reportAudit}));
 
   }
 } finally {

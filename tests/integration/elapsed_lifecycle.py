@@ -23,7 +23,8 @@ def write(directory: Path, name: str, payload: object) -> str:
     """Write atomically so an interrupted runner leaves the last complete record."""
     raw = (json.dumps(payload, indent=2, sort_keys=True, default=str) + "\n").encode()
     temp = directory / (name + ".writing")
-    temp.write_bytes(raw)
+    with os.fdopen(os.open(temp, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600), "wb") as output:
+        output.write(raw)
     temp.replace(directory / name)
     return hashlib.sha256(raw).hexdigest()
 
@@ -279,6 +280,8 @@ def run(
     )
     assert final.status_code == 200
     progress["research_report"] = final.json()["id"]
+    progress["research_report_body"] = final.json()
+    progress["research_report_audit"] = final.headers["X-Request-ID"]
     with case.admin.connect() as connection:
         records = connection.execute(
             text(

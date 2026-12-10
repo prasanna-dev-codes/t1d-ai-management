@@ -5,6 +5,7 @@ from uuid import UUID
 from fastapi import APIRouter, Request
 
 from t1d_api.data.router import BoundedExactRoute, PrincipalDep, StudyHeader, database
+from t1d_api.data.service import audit_protected_rejection
 from t1d_api.db.session import Scope
 from t1d_api.milestone_d.router import faults
 from t1d_api.personalization_store import (
@@ -86,11 +87,9 @@ def evaluate_outcomes(
     identity: UUID,
     body: OutcomeEvaluationRequest,
 ) -> CandidateRevision:
-    with faults():
-        return PersonalizationJournal(database(request)).evaluate_outcomes(
-            Scope(principal.subject_id, study, patient_id),
-            principal,
-            identity,
-            body,
-            request.state.correlation_id,
+    db = database(request)
+    correlation = request.state.correlation_id
+    with faults(), audit_protected_rejection(db, principal.subject_id, correlation):
+        return PersonalizationJournal(db).evaluate_outcomes(
+            Scope(principal.subject_id, study, patient_id), principal, identity, body, correlation
         )

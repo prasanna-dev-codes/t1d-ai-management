@@ -6,7 +6,7 @@ import os
 import re
 import subprocess
 from pathlib import Path
-from uuid import uuid4
+from uuid import UUID, uuid4
 
 from .conftest import Case
 
@@ -20,7 +20,10 @@ TABLES = (
     "data_sources",
     "event_revisions",
     "outbox_events",
+    "ingestion_batches",
     "cgm_readings",
+    "insulin_events",
+    "activity_events",
     "meals",
     "meal_components",
     "nutrition_records",
@@ -41,7 +44,9 @@ def verify_fingerprints(expected: dict[str, str], restored: dict[str, str]) -> N
         raise ValueError("Terminal snapshot is missing or differs from the captured inventory")
 
 
-def snapshot_and_verify(case: Case, out: Path) -> dict[str, object]:
+def snapshot_and_verify(
+    case: Case, out: Path, denial_correlations: tuple[str, ...]
+) -> dict[str, object]:
     container = os.environ["T1D_TEST_POSTGRES_CONTAINER"]
     name = case.admin.url.database or ""
     if not re.fullmatch(r"t1d-p2-tests-[a-f0-9]{12}", container) or not re.fullmatch(
@@ -83,9 +88,48 @@ def snapshot_and_verify(case: Case, out: Path) -> dict[str, object]:
         result: dict[str, str] = json.loads(sql(database, statement))
         return result
 
+    def inventory(database: str) -> dict[str, object]:
+        study, patient = case.scope.study_id, case.scope.patient_id
+        scope = f"study_id='{study}' AND patient_id='{patient}'"
+        correlations = ",".join(f"'{UUID(value)}'" for value in denial_correlations)
+        predicates = {
+            **dict.fromkeys(
+                (
+                    "consent_records",
+                    "access_grants",
+                    "event_revisions",
+                    "cgm_readings",
+                    "meal_components",
+                    "nutrition_records",
+                    "food_references",
+                    "patient_extensions",
+                    "outbox_events",
+                    "memory_episodes",
+                    "memory_retrieval_snapshots",
+                    "forecast_manifests",
+                    "synthetic_forecast_receipts",
+                    "personalization_journal",
+                ),
+                scope,
+            ),
+            "research_studies": f"id='{study}'",
+            "patients": f"study_id='{study}' AND id='{patient}'",
+            "data_sources": f"study_id='{study}'",
+            "audit_events": f"({scope}) OR correlation_id IN ({correlations})",
+        }
+        parts = [
+            f"SELECT '{table}' AS name, coalesce(jsonb_agg(to_jsonb(r) ORDER BY to_jsonb(r)), "
+            f"'[]'::jsonb) AS rows FROM public.{table} r WHERE {predicate}"
+            for table, predicate in predicates.items()
+        ]
+        statement = "SELECT jsonb_object_agg(name,rows) FROM (" + " UNION ALL ".join(parts) + ") r"
+        result: dict[str, object] = json.loads(sql(database, statement))
+        return result
+
     if sql(name, "SELECT count(*) FROM research_studies WHERE NOT synthetic") != "0":
         raise ValueError("Terminal backup is limited to entirely synthetic databases")
     before = fingerprints(name)
+    evidence = inventory(name)
     dump = out / "terminal-synthetic.dump"
     with os.fdopen(os.open(dump, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600), "wb") as output:
         subprocess.run(
@@ -118,6 +162,8 @@ def snapshot_and_verify(case: Case, out: Path) -> dict[str, object]:
         sql(restored, "SELECT timescaledb_post_restore()")
         verify_fingerprints(before, fingerprints(restored))
         verify_fingerprints(before, fingerprints(name))
+        if evidence != inventory(restored) or evidence != inventory(name):
+            raise ValueError("Restored database evidence inventory differs from captured rows")
     finally:
         subprocess.run(
             [*docker, "dropdb", "-U", "postgres", "--force", restored], check=True, timeout=30
@@ -129,4 +175,5 @@ def snapshot_and_verify(case: Case, out: Path) -> dict[str, object]:
         "file": dump.name,
         "table_fingerprints": before,
         "restore_verified": True,
+        "inventory": evidence,
     }

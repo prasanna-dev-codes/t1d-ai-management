@@ -65,3 +65,22 @@ retention and real-patient activation.
 Prasanna owns `0007_forecast_manifests`, directly after
 `0006_food_references`. Keep Phase 05 payloads and their digests intact.
 See [the retention decision and coordination details](../forecast-manifest-retention-proposal.md).
+
+## Gate H synthetic withdrawal and denial evidence — 2026-12-10
+
+The owner proposes accepting a verified persisted revocation, authoritative
+scope and source linkage, a restorable terminal snapshot and correlated
+HTTP denials for the disposable synthetic scenario. This interpretation is
+consistent with the governing contract when the existing persisted audits
+are proved as well. It changes neither the consent rule nor the audit
+requirement.
+
+The required withdrawal audit is `control_change` on `consent_records`,
+inserted by the database trigger in the control transaction. The required
+denial audit is a scope-free `rejected` record with
+`RESOURCE_UNAVAILABLE` and the HTTP correlation for each protected denial.
+Forecast export and outcome evaluation must produce those records through
+the application failure-audit path. The verifier checks the exact actors,
+order, scope and absence of success. See [governance](../data-governance.md)
+and the [preflight record](../integrated-terminal-qualification.md).
+The elapsed experiment still requires explicit owner launch authorization.

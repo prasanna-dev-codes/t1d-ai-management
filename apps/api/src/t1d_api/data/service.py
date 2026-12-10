@@ -4,7 +4,8 @@ import base64
 import hashlib
 import json
 import logging
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Iterator, Sequence
+from contextlib import contextmanager
 from datetime import UTC, datetime
 from decimal import Decimal, Inexact, localcontext
 from typing import Any
@@ -80,6 +81,17 @@ def failure_audit(
             )
     except SQLAlchemyError:
         logging.getLogger("t1d_api.requests").warning("audit_unavailable")
+
+
+@contextmanager
+def audit_protected_rejection(db: Database, actor: UUID, correlation: UUID) -> Iterator[None]:
+    """Audit unavailable evidence after its scoped transaction has rolled back."""
+    try:
+        yield
+    except DataError as error:
+        if error.status == 404:
+            failure_audit(db, actor, "history", "RESOURCE_UNAVAILABLE", correlation)
+        raise
 
 
 def audit(
