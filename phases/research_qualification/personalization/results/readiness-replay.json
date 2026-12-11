@@ -1,0 +1,212 @@
+{
+  "protocol": "phase07-uom-readiness-v1",
+  "availability": "retrospective-event-time-replay",
+  "horizons_minutes": [
+    30,
+    60,
+    90,
+    120
+  ],
+  "archive_sha256": "f9725405a0761e4e6f51be7a0ea0a221e58afe8eda96ecedb213998cf382526c",
+  "profile_sha256": "7be5941ba20bb02ff671493b738d44d1ab031e37535fbc32c4dec61b6b46c2c2",
+  "frozen_model_sha256": {
+    "analogue-huber": "285753022b5ba6ef334bb0f23f1daa6dffb687ea355d98ec1e972eab4b44b6df",
+    "v4": "0447f5e2b14bdeeba6d00154272df90af6e636122311f95a09b9bf3a2c829b8a"
+  },
+  "periods_days": {
+    "3": {
+      "source_participants_with_cgm": 17,
+      "participants_with_matured_windows": 8,
+      "total_matured_windows": 950,
+      "participants_with_recorded_carbs": 12,
+      "participants_with_recorded_bolus": 11,
+      "median_5min_slot_occupancy": 0.9270833333333334,
+      "median_longest_empty_run_minutes": 20.0,
+      "common_scored_windows": 26069,
+      "fixed_offset": {
+        "participants": 9,
+        "frozen_mae": [
+          14.822313662806984,
+          24.091759915713578,
+          29.330159255437497,
+          32.61416557417595
+        ],
+        "candidate_mae": [
+          14.82279409330215,
+          24.073535029930472,
+          29.22127403145222,
+          32.291494058927796
+        ],
+        "candidate_minus_frozen_mae": [
+          0.00048043049516582274,
+          -0.018224885783101996,
+          -0.10888522398528384,
+          -0.3226715152481591
+        ],
+        "paired_bootstrap_95_percentile": [
+          [
+            -0.04068700234899309,
+            -0.20832169534361863,
+            -0.43405247899413235,
+            -0.693546955655144
+          ],
+          [
+            0.05442714863437591,
+            0.19023660389377278,
+            0.23107265691153442,
+            -0.006182263707673431
+          ]
+        ],
+        "participants_improved": [
+          5,
+          4,
+          5,
+          6
+        ]
+      }
+    },
+    "7": {
+      "source_participants_with_cgm": 17,
+      "participants_with_matured_windows": 8,
+      "total_matured_windows": 2292,
+      "participants_with_recorded_carbs": 13,
+      "participants_with_recorded_bolus": 11,
+      "median_5min_slot_occupancy": 0.9533730158730159,
+      "median_longest_empty_run_minutes": 80.0,
+      "common_scored_windows": 26069,
+      "fixed_offset": {
+        "participants": 9,
+        "frozen_mae": [
+          14.822313662806984,
+          24.091759915713578,
+          29.330159255437497,
+          32.61416557417595
+        ],
+        "candidate_mae": [
+          14.807582347018805,
+          23.998252053996797,
+          29.099998528557656,
+          32.237233029859745
+        ],
+        "candidate_minus_frozen_mae": [
+          -0.014731315788178791,
+          -0.09350786171677525,
+          -0.23016072687984965,
+          -0.3769325443162093
+        ],
+        "paired_bootstrap_95_percentile": [
+          [
+            -0.04631330981551369,
+            -0.23728948567468186,
+            -0.49146340496549273,
+            -0.7493919170171178
+          ],
+          [
+            0.014369820947027951,
+            0.021088033807560386,
+            -0.007717903342883923,
+            -0.0619743399305423
+          ]
+        ],
+        "participants_improved": [
+          5,
+          5,
+          5,
+          6
+        ]
+      }
+    },
+    "14": {
+      "source_participants_with_cgm": 17,
+      "participants_with_matured_windows": 9,
+      "total_matured_windows": 4593,
+      "participants_with_recorded_carbs": 13,
+      "participants_with_recorded_bolus": 12,
+      "median_5min_slot_occupancy": 0.9332837301587301,
+      "median_longest_empty_run_minutes": 140.0,
+      "common_scored_windows": 26069,
+      "fixed_offset": {
+        "participants": 9,
+        "frozen_mae": [
+          14.822313662806984,
+          24.091759915713578,
+          29.330159255437497,
+          32.61416557417595
+        ],
+        "candidate_mae": [
+          14.800172666871699,
+          23.99184053508857,
+          29.07746026645263,
+          32.196133558639936
+        ],
+        "candidate_minus_frozen_mae": [
+          -0.022140995935284933,
+          -0.09991938062500141,
+          -0.25269898898487064,
+          -0.41803201553602576
+        ],
+        "paired_bootstrap_95_percentile": [
+          [
+            -0.05824534429383316,
+            -0.24587571424903445,
+            -0.5144216673073716,
+            -0.7736988082471932
+          ],
+          [
+            0.013426594514355397,
+            0.02533560932927053,
+            -0.03424804445583036,
+            -0.12842512901284156
+          ]
+        ],
+        "participants_improved": [
+          5,
+          6,
+          7,
+          8
+        ]
+      }
+    }
+  },
+  "locked_rolling_profile_on_common_windows": {
+    "participants": 9,
+    "frozen_mae": [
+      14.822313662806984,
+      24.091759915713578,
+      29.330159255437497,
+      32.61416557417595
+    ],
+    "candidate_mae": [
+      14.822313662806984,
+      24.091759915713578,
+      28.91476257479878,
+      32.029433431861506
+    ],
+    "candidate_minus_frozen_mae": [
+      0.0,
+      0.0,
+      -0.4153966806387264,
+      -0.5847321423144527
+    ],
+    "paired_bootstrap_95_percentile": [
+      [
+        0.0,
+        0.0,
+        -0.697902932638281,
+        -0.9992123809984407
+      ],
+      [
+        0.0,
+        0.0,
+        -0.12964370246738216,
+        -0.18467781383116763
+      ]
+    ],
+    "participants_improved": [
+      0,
+      0,
+      8,
+      8
+    ]
+  }
+}

@@ -1,7 +1,7 @@
 """Actual persisted expanded application records using one disposable patient scope."""
 
-from datetime import UTC, datetime
-from typing import Any
+from datetime import UTC, datetime, timedelta
+from typing import Any, Never
 from uuid import uuid4
 
 import pytest
@@ -284,6 +284,373 @@ def test_milestone_d_persisted_workflow(case: Case) -> None:
                 )
             )
         assert client.get(f"{base}/records/food", headers=headers).status_code == 404
+
+
+def test_milestone_d_confirmed_meal_and_import_feed_memory_snapshot(
+    case: Case,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    class Auth:
+        async def authenticate(self, request: object) -> Principal:
+            return case.principal
+
+    app = create_app(
+        Settings(environment="test", enable_milestone_d=True),
+        enable_synthetic_memory=True,
+        database=case.database,
+    )
+    app.dependency_overrides[get_authenticator] = Auth
+    base = f"/api/v2/patients/{case.scope.patient_id}/milestone-d"
+    memory = f"/api/v1/patients/{case.scope.patient_id}/memory"
+    headers = {"X-Study-ID": str(case.scope.study_id)}
+    start = datetime.fromisoformat(NOW)
+    with TestClient(app) as client:
+        catalogue = seed_catalogue(client, base, headers)
+        food, reference = catalogue["foods"][0]
+        meal_ids = []
+        for offset in (0, 4, 8):
+            when = (start + timedelta(hours=offset)).isoformat()
+            confirmation = client.post(
+                f"{base}/meals/confirm",
+                headers=headers | {"Idempotency-Key": f"memory-meal-{offset}"},
+                json={
+                    "identity": f"memory-meal-{offset}",
+                    "event_time": when,
+                    "recorded_at": when,
+                    "reviewed": True,
+                    "components": [
+                        {
+                            "food_revision": food["id"],
+                            "reference_revision": reference["id"],
+                            "grams": "100",
+                            "measured_at": when,
+                            "source": "synthetic:scale",
+                        }
+                    ],
+                },
+            )
+            assert confirmation.status_code == 201, confirmation.text
+            meal_ids.append(confirmation.json()["meal_ids"][0])
+
+        csv_rows = ["measured_at,recorded_at,value,unit"]
+        for offset, minutes in ((0, range(0, 121, 5)), (4, range(0, 16, 15))):
+            for minute in minutes:
+                at = (start + timedelta(hours=offset, minutes=minute)).isoformat()
+                csv_rows.append(f"{at},{at},{100 + minute // 5},mg/dL")
+        preview_response = client.post(
+            f"{base}/imports/preview",
+            headers=headers | {"Idempotency-Key": "memory-preview"},
+            json={"device": "synthetic-meter", "csv": "\n".join(csv_rows)},
+        )
+        assert preview_response.status_code == 201, preview_response.text
+        preview = preview_response.json()
+        assert [row["status"] for row in preview["rows"]] == ["accepted"] * 27
+        receipt = client.post(
+            f"{base}/imports/commit",
+            headers=headers | {"Idempotency-Key": "memory-commit"},
+            json={
+                "preview_id": preview["id"],
+                "sha256": preview["sha256"],
+                "accepted_rows": list(range(1, 28)),
+            },
+        )
+        assert receipt.status_code == 201, receipt.text
+        assert receipt.json()["accepted"] == 27
+        assert client.post(f"{memory}/rebuild", headers=headers, json={}).status_code == 200
+        captured = client.post(
+            f"{memory}/snapshots", headers=headers, json={"anchor_meal_id": meal_ids[-1]}
+        )
+        assert captured.status_code == 200, captured.text
+        snapshot = captured.json()
+        assert snapshot["anchor_meal_revision_id"] == meal_ids[-1]
+        assert snapshot["result"]["status"] == "evidence"
+        [episode] = snapshot["result"]["episodes"]
+        assert episode["anchor_meal_id"] == meal_ids[0]
+        assert meal_ids[0] in episode["source_revision_refs"]
+        assert len(episode["source_revision_refs"]) == 26
+        assert episode["response"]["samples"] == 25
+        assert episode["response"]["observed_span_fraction"] == 1.0
+        assert episode["response"]["maximum_gap_minutes"] == 5.0
+        verify_bound_extension_replay(
+            case,
+            client,
+            base,
+            memory,
+            headers,
+            catalogue["product"]["id"],
+            snapshot,
+            start,
+            monkeypatch,
+        )
+
+
+def verify_bound_extension_replay(
+    case: Case,
+    client: TestClient,
+    base: str,
+    memory: str,
+    headers: dict[str, str],
+    product: str,
+    legacy: dict[str, Any],
+    start: datetime,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    with case.admin.begin() as connection:
+        connection.execute(
+            text(
+                "INSERT INTO data_sources (study_id,source_ref,source_version,source_type,"
+                "approved,license_reference) VALUES (:study,'synthetic:fixture','2','synthetic',"
+                "true,'synthetic-qualification')"
+            ),
+            {"study": case.scope.study_id},
+        )
+    snapshot_route = f"{memory}/snapshots"
+    query = {"anchor_meal_id": legacy["anchor_meal_revision_id"]}
+    event_time = (start + timedelta(minutes=30)).isoformat()
+    insulin = {
+        "identity": "phase05-delivery",
+        "event_kind": "reported_actual",
+        "product_revision": product,
+        "event_time": event_time,
+        "source": "synthetic:fixture",
+        "source_version": "2",
+        "missing_reason": "unknown",
+    }
+    unavailable = client.post(
+        f"{base}/records/delivery",
+        headers=headers | {"Idempotency-Key": "unregistered-version"},
+        json=insulin | {"source_version": "not-registered"},
+    )
+    assert unavailable.status_code == 422
+    delivered = client.post(
+        f"{base}/records/delivery", headers=headers | {"Idempotency-Key": "known"}, json=insulin
+    )
+    assert delivered.status_code == 201, delivered.text
+    unlinked = client.post(
+        f"{base}/records/delivery",
+        headers=headers | {"Idempotency-Key": "unlinked"},
+        json=insulin | {"identity": "unlinked-delivery", "source_version": None},
+    )
+    assert unlinked.status_code == 201, unlinked.text
+    sleep = {
+        "identity": "phase05-sleep",
+        "context_kind": "sleep",
+        "started_at": event_time,
+        "completion": "partial",
+        "source": "synthetic:fixture",
+        "source_version": "2",
+    }
+    context = client.post(
+        f"{base}/records/context",
+        headers=headers | {"Idempotency-Key": "sleep"},
+        json=sleep,
+    )
+    assert context.status_code == 201, context.text
+    delivery_id = delivered.json()["id"]
+    context_id = context.json()["id"]
+
+    capture = client.post(snapshot_route, headers=headers, json=query)
+    assert capture.status_code == 200, capture.text
+    saved = capture.json()
+    added = {delivery_id, context_id}
+    assert added <= set(saved["result"]["episodes"][0]["source_revision_refs"])
+    assert unlinked.json()["id"] not in saved["result"]["episodes"][0]["source_revision_refs"]
+    with case.admin.connect() as connection:
+        manifest = connection.execute(
+            text("SELECT manifest FROM memory_retrieval_snapshots WHERE id=:id"),
+            {"id": saved["snapshot_id"]},
+        ).scalar_one()
+    assert manifest["version"] == "memory-snapshot-v2"
+    assert {entry["revision_id"] for entry in manifest["extension_refs"]} == added
+    assert {entry["source_version"] for entry in manifest["extension_refs"]} == {"2"}
+    assert {entry["classification"] for entry in manifest["extension_refs"]} == {
+        "delivered",
+        "patient_context",
+    }
+
+    from concurrent.futures import ThreadPoolExecutor
+    from queue import Queue
+    from threading import Event
+    from time import sleep as wait_poll
+
+    from t1d_api import memory_service
+    from t1d_api.data.service import audit as original_audit
+
+    reached, finish = Event(), Event()
+    writer_pids: Queue[int] = Queue()
+
+    def pause_audit(*args: Any, **kwargs: Any) -> None:
+        reached.set()
+        assert finish.wait(5)
+        original_audit(*args, **kwargs)
+
+    def approval(approved: bool, source_version: str) -> None:
+        with case.admin.begin() as connection:
+            if not approved:
+                writer_pids.put(connection.execute(text("SELECT pg_backend_pid()")).scalar_one())
+            connection.execute(
+                text(
+                    "UPDATE data_sources SET approved=:approved WHERE study_id=:study "
+                    "AND source_ref='synthetic:fixture' AND source_version=:version"
+                ),
+                {"approved": approved, "study": case.scope.study_id, "version": source_version},
+            )
+
+    for current, version in ((legacy, "1"), (saved, "2")):
+        target = f"{snapshot_route}/{current['snapshot_id']}/replay"
+        reached.clear()
+        finish.clear()
+        # Withdrawal committed first denies the frozen evidence.
+        approval(False, version)
+        assert client.post(target, headers=headers).status_code == 503
+        approval(True, version)
+        writer_pids.get_nowait()
+
+        with monkeypatch.context() as probe:
+            probe.setattr(memory_service, "audit", pause_audit)
+            with ThreadPoolExecutor(max_workers=2) as workers:
+                replay_probe = workers.submit(client.post, target, headers=headers)
+                try:
+                    assert reached.wait(5)
+                    writer = workers.submit(approval, False, version)
+                    writer_pid = writer_pids.get(timeout=5)
+                    with case.admin.connect() as connection:
+                        for _ in range(100):
+                            if connection.execute(
+                                text("SELECT cardinality(pg_blocking_pids(:pid))"),
+                                {"pid": writer_pid},
+                            ).scalar_one():
+                                break
+                            wait_poll(0.02)
+                        else:
+                            pytest.fail("Source withdrawal did not block on the protected release")
+                finally:
+                    finish.set()
+                assert replay_probe.result(timeout=5).status_code == 200
+                writer.result(timeout=5)
+        assert client.post(target, headers=headers).status_code == 503
+        approval(True, version)
+
+    corrected = client.post(
+        f"{base}/records/context",
+        headers=headers | {"Idempotency-Key": "unlinked-correction"},
+        json=sleep | {"predecessor": context_id, "source_version": None},
+    )
+    assert corrected.status_code == 201, corrected.text
+    legacy_replay = client.post(f"{snapshot_route}/{legacy['snapshot_id']}/replay", headers=headers)
+    assert legacy_replay.status_code == 200, legacy_replay.text
+    assert legacy_replay.json()["snapshot_sha256"] == legacy["snapshot_sha256"]
+    assert legacy_replay.json()["result"]["episodes"] == legacy["result"]["episodes"]
+    replay_url = f"{snapshot_route}/{saved['snapshot_id']}/replay"
+    replay = client.post(replay_url, headers=headers)
+    assert replay.status_code == 200, replay.text
+    assert replay.json()["snapshot_sha256"] == saved["snapshot_sha256"]
+    assert replay.json()["result"]["episodes"] == saved["result"]["episodes"]
+    fresh = client.post(snapshot_route, headers=headers, json=query)
+    assert fresh.status_code == 200, fresh.text
+    fresh_refs = set(fresh.json()["result"]["episodes"][0]["source_revision_refs"])
+    assert delivery_id in fresh_refs
+    assert {context_id, corrected.json()["id"]}.isdisjoint(fresh_refs)
+    foreign_replay = replay_url.replace(str(case.scope.patient_id), str(case.foreign_patient))
+    assert client.post(foreign_replay, headers=headers).status_code == 404
+
+    with case.admin.begin() as connection:
+        connection.execute(text("REVOKE INSERT ON audit_events FROM t1d_runtime"))
+    try:
+        assert client.post(replay_url, headers=headers).status_code == 503
+    finally:
+        with case.admin.begin() as connection:
+            connection.execute(text("GRANT INSERT ON audit_events TO t1d_runtime"))
+
+    fresh_id = fresh.json()["snapshot_id"]
+    with case.admin.begin() as connection:
+        connection.execute(
+            text("ALTER TABLE memory_retrieval_snapshots DISABLE TRIGGER immutable_memory_snapshot")
+        )
+        connection.execute(
+            text(
+                "UPDATE memory_retrieval_snapshots "
+                "SET manifest=jsonb_set(manifest,'{extension_refs,0,source_version}',"
+                "to_jsonb(CAST('1' AS text))) WHERE id=:snapshot"
+            ),
+            {"snapshot": fresh_id},
+        )
+        connection.execute(
+            text("ALTER TABLE memory_retrieval_snapshots ENABLE TRIGGER immutable_memory_snapshot")
+        )
+    assert client.post(f"{snapshot_route}/{fresh_id}/replay", headers=headers).status_code == 503
+
+    with case.admin.begin() as connection:
+        connection.execute(
+            text(
+                "UPDATE data_sources SET approved=false WHERE study_id=:study "
+                "AND source_ref='synthetic:fixture' AND source_version='2'"
+            ),
+            {"study": case.scope.study_id},
+        )
+    assert client.post(replay_url, headers=headers).status_code == 503
+    assert (
+        client.post(f"{snapshot_route}/{legacy['snapshot_id']}/replay", headers=headers).status_code
+        == 200
+    )
+
+    from concurrent.futures import TimeoutError
+
+    from sqlalchemy.orm import Session
+    from t1d_api.db.models import ConsentRecord
+
+    approval(True, "2")
+    consent_version = 1
+
+    def set_consent(version: int, status: str) -> None:
+        with Session(case.admin) as session, session.begin():
+            session.add(
+                ConsentRecord(
+                    study_id=case.scope.study_id,
+                    patient_id=case.scope.patient_id,
+                    version=version,
+                    status=status,
+                    effective_at=datetime.now(UTC),
+                    actor_id=case.scope.actor_id,
+                    synthetic=True,
+                )
+            )
+
+    writer_started = Event()
+
+    def revoke(version: int) -> None:
+        writer_started.set()
+        set_consent(version, "revoked")
+
+    for current in (legacy, saved):
+        target = f"{snapshot_route}/{current['snapshot_id']}/replay"
+        consent_version += 1
+        set_consent(consent_version, "revoked")
+        assert client.post(target, headers=headers).status_code == 404
+        consent_version += 1
+        set_consent(consent_version, "granted")
+        reached.clear()
+        finish.clear()
+        writer_started.clear()
+
+        consent_version += 1
+        with monkeypatch.context() as probe:
+            probe.setattr(memory_service, "audit", pause_audit)
+            with ThreadPoolExecutor(max_workers=2) as workers:
+                replay_probe = workers.submit(client.post, target, headers=headers)
+                try:
+                    assert reached.wait(5)
+                    writer = workers.submit(revoke, consent_version)
+                    assert writer_started.wait(5)
+                    with pytest.raises(TimeoutError):
+                        writer.result(timeout=0.2)
+                finally:
+                    finish.set()
+                assert replay_probe.result(timeout=5).status_code == 200
+                writer.result(timeout=5)
+        assert client.post(target, headers=headers).status_code == 404
+        consent_version += 1
+        set_consent(consent_version, "granted")
 
 
 def test_profile_independent_clinician_and_reference_withdrawal(case: Case) -> None:
@@ -629,7 +996,7 @@ def test_optional_context_evidence_preserves_legacy_record_retry(case: Case) -> 
     }
     legacy = ContextInput.model_validate(body).model_dump(
         mode="json",
-        exclude={"source_recorded_at", "missing_reason"},
+        exclude={"source_recorded_at", "missing_reason", "source_version"},
     )
     with case.database.sessions.begin() as session:
         check_scope(session, case.scope, case.principal, write=True)
@@ -651,3 +1018,62 @@ def test_optional_context_evidence_preserves_legacy_record_retry(case: Case) -> 
         )
         assert retry.status_code == 201, retry.text
         assert retry.json()["id"] == str(saved.id)
+
+
+@pytest.mark.parametrize("enabled", [False, True])
+def test_portion_review_fixture_respects_scope_and_food_review(
+    case: Case,
+    enabled: bool,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from t1d_api.milestone_d import router as portion_routes
+
+    class Auth:
+        async def authenticate(self, request: object) -> Principal:
+            return case.principal
+
+    app = create_app(
+        Settings(environment="test", enable_milestone_d=True),
+        database=case.database,
+        enable_synthetic_portions=enabled,
+    )
+    app.dependency_overrides[get_authenticator] = Auth
+    base = f"/api/v2/patients/{case.scope.patient_id}/milestone-d"
+    headers = {"X-Study-ID": str(case.scope.study_id)}
+    with TestClient(app) as client:
+        catalogue = seed_catalogue(client, base, headers)
+        food = catalogue["foods"][0][0]
+        url = f"{base}/portions/review"
+        body = {"food_revision": food["id"]}
+        response = client.post(url, headers=headers, json=body)
+        assert response.status_code == 200
+        assert response.json()["status"] == ("proposed" if enabled else "disabled")
+        if not enabled:
+            assert response.json()["estimated_grams"] is None
+            return
+        assert response.json()["estimated_grams"] == "100"
+        assert response.json()["uncertainty_grams"] is None
+        assert response.json()["food_revision"] == food["id"]
+        assert (
+            client.post(
+                url, headers=headers | {"X-Study-ID": str(case.foreign_study)}, json=body
+            ).status_code
+            == 404
+        )
+
+        def fail_fixture(image: bytes, provenance: str) -> Never:
+            raise ValueError("fixture failure")
+
+        monkeypatch.setattr(portion_routes, "_fixture_portion", fail_fixture)
+        failed = client.post(url, headers=headers, json=body)
+        assert failed.status_code == 200 and failed.json()["status"] == "failed"
+        draft = client.post(
+            f"{base}/records/food",
+            headers=headers | {"Idempotency-Key": "portion-unreviewed"},
+            json=food["payload"] | {"identity": "portion-draft", "review": "provisional"},
+        )
+        assert draft.status_code == 201
+        unavailable = client.post(url, headers=headers, json={"food_revision": draft.json()["id"]})
+        assert unavailable.status_code == 200 and unavailable.json()["status"] == "unavailable"
+    with case.admin.connect() as connection:
+        assert connection.execute(text("SELECT count(*) FROM meals")).scalar_one() == 0

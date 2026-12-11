@@ -83,7 +83,7 @@ uv run --cache-dir .uv-cache --frozen --all-packages --no-sync python scripts/ex
 
 The Python response models are authoritative. Generated JSON Schema and TypeScript live in `packages/shared-contracts`; do not hand-edit the generated files. The focused generator fails on unsupported schema constructs. Full OpenAPI generation is deferred until expanding API scope justifies it. See [shared contract README](../packages/shared-contracts/README.md).
 
-CI is defined in `.github/workflows/ci.yml` with read-only permissions, backend/frontend jobs, lockfile installation and cache support. Action major versions are pinned. No hosted CI run has occurred; local test success is not remote CI evidence.
+CI is defined in `.github/workflows/ci.yml` with read-only permissions, backend/frontend jobs, lockfile installation and cache support. Action major versions are pinned. See [GitHub Actions](https://github.com/prasanna-dev-codes/t1d-ai-management/actions) for exact-commit hosted results and the [Cycle 2 qualification scope](cycle2-final-engineering-closure.md) for local real-service and artifact checks. Windows browser qualification is tracked separately.
 
 ## Optional Docker stores
 Follow [infrastructure setup](../infrastructure/docker/README.md). Compose uses local-only bindings, profiles, named volumes, required unique local passwords, and health checks. Plain PostgreSQL is an explicit fallback; TimescaleDB/pgvector support and immutable image digests are unverified. Neo4j is optional; Redis is omitted because no feature requires it. Docker config/startup/health/authentication and restart persistence checks subsequently passed; see the latest Phase 01 review for evidence. Never use real health data in this local configuration.

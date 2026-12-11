@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { BackendStatus } from "./backend-status";
 import Home from "@/app/page";
 
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => { vi.unstubAllGlobals(); vi.unstubAllEnvs(); });
 
 describe("backend connection", () => {
   it("announces loading and then a verified success", async () => {
@@ -36,10 +36,13 @@ describe("backend connection", () => {
 
   it("renders research scope without fabricated clinical metrics", async () => {
     vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new Error("offline")));
+    vi.stubEnv("T1D_ENABLE_MILESTONE_D_UI", "0");
     render(<Home />);
-    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("careful research");
-    expect(screen.getByText("Research prototype")).toBeInTheDocument();
-    expect(screen.getByText(/not a clinically validated medical device/)).toBeInTheDocument();
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Diabetes research workspace");
+    expect(screen.getByText("Academic research prototype")).toBeInTheDocument();
+    expect(screen.getByText(/Research use only/i)).toBeInTheDocument();
+    expect(screen.queryByText(/\d+\s*mg\/dL/)).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Open authorized workspace" })).not.toBeInTheDocument();
     expect(await screen.findByText("Backend unavailable")).toBeInTheDocument();
   });
 });

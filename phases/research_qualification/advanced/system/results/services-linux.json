@@ -1,0 +1,633 @@
+{
+  "scope": "Fixture-backed qualification on disposable services; operation times include application SQL and required audit. First call is not a process cold start. No public system workload.",
+  "platform": "Linux-7.0.0-1020-azure-x86_64-with-glibc2.43",
+  "python": "3.12.16",
+  "sqlalchemy": "2.0.55",
+  "pytest_exit": 0,
+  "logical_cpu": 4,
+  "physical_ram_bytes": 16759431168,
+  "storage_growth": [
+    {
+      "fixture_meals": 1,
+      "audit_rows": 26,
+      "audit_bytes": 0,
+      "db_bytes": 475136
+    },
+    {
+      "fixture_meals": 24,
+      "audit_rows": 624,
+      "audit_bytes": 229376,
+      "db_bytes": 2146304
+    }
+  ],
+  "operations": {
+    "artifact.reproduce.returned": {
+      "calls": 23,
+      "first_observed_ms": 0.550589,
+      "latency_ms": {
+        "median": 0.6527,
+        "p95": 0.7616,
+        "p99": null
+      },
+      "subsequent_latency_ms": {
+        "median": 0.6582,
+        "p95": 0.7616,
+        "p99": null
+      },
+      "process_cpu_ms": {
+        "median": 0.6529,
+        "p95": 0.7618,
+        "p99": null
+      },
+      "sql_statements": {
+        "median": 0,
+        "p95": 0,
+        "p99": null
+      },
+      "max_process_rss_at_return_bytes": 191254528,
+      "calls_per_s_of_measured_work": 1452.97417496336
+    },
+    "canonical.history.raised": {
+      "calls": 2,
+      "first_observed_ms": 13.100839,
+      "latency_ms": {
+        "median": 12.7737,
+        "p95": null,
+        "p99": null
+      },
+      "subsequent_latency_ms": {
+        "median": 12.4466,
+        "p95": null,
+        "p99": null
+      },
+      "process_cpu_ms": {
+        "median": 3.8925,
+        "p95": null,
+        "p99": null
+      },
+      "sql_statements": {
+        "median": 9.0,
+        "p95": null,
+        "p99": null
+      },
+      "max_process_rss_at_return_bytes": 199815168,
+      "calls_per_s_of_measured_work": 78.28577329081998
+    },
+    "canonical.history.returned": {
+      "calls": 14,
+      "first_observed_ms": 23.378377,
+      "latency_ms": {
+        "median": 21.9104,
+        "p95": null,
+        "p99": null
+      },
+      "subsequent_latency_ms": {
+        "median": 21.3626,
+        "p95": null,
+        "p99": null
+      },
+      "process_cpu_ms": {
+        "median": 7.0603,
+        "p95": null,
+        "p99": null
+      },
+      "sql_statements": {
+        "median": 10.0,
+        "p95": null,
+        "p99": null
+      },
+      "max_process_rss_at_return_bytes": 219422720,
+      "calls_per_s_of_measured_work": 41.2791136539281
+    },
+    "cgm.commit.raised": {
+      "calls": 1,
+      "first_observed_ms": 48.508721,
+      "latency_ms": {
+        "median": 48.5087,
+        "p95": null,
+        "p99": null
+      },
+      "subsequent_latency_ms": null,
+      "process_cpu_ms": {
+        "median": 14.1516,
+        "p95": null,
+        "p99": null
+      },
+      "sql_statements": {
+        "median": 23,
+        "p95": null,
+        "p99": null
+      },
+      "max_process_rss_at_return_bytes": 219205632,
+      "calls_per_s_of_measured_work": 20.614849853493354
+    },
+    "cgm.commit.returned": {
+      "calls": 5,
+      "first_observed_ms": 79.648431,
+      "latency_ms": {
+        "median": 79.6484,
+        "p95": null,
+        "p99": null
+      },
+      "subsequent_latency_ms": {
+        "median": 74.0927,
+        "p95": null,
+        "p99": null
+      },
+      "process_cpu_ms": {
+        "median": 16.1782,
+        "p95": null,
+        "p99": null
+      },
+      "sql_statements": {
+        "median": 36,
+        "p95": null,
+        "p99": null
+      },
+      "max_process_rss_at_return_bytes": 221446144,
+      "calls_per_s_of_measured_work": 7.257323569144416
+    },
+    "cgm.preview.returned": {
+      "calls": 7,
+      "first_observed_ms": 12.905955,
+      "latency_ms": {
+        "median": 12.906,
+        "p95": null,
+        "p99": null
+      },
+      "subsequent_latency_ms": {
+        "median": 13.6882,
+        "p95": null,
+        "p99": null
+      },
+      "process_cpu_ms": {
+        "median": 5.0006,
+        "p95": null,
+        "p99": null
+      },
+      "sql_statements": {
+        "median": 8,
+        "p95": null,
+        "p99": null
+      },
+      "max_process_rss_at_return_bytes": 221253632,
+      "calls_per_s_of_measured_work": 62.85562534275958
+    },
+    "forecast.capture.raised": {
+      "calls": 11,
+      "first_observed_ms": 0.017031,
+      "latency_ms": {
+        "median": 8.6354,
+        "p95": null,
+        "p99": null
+      },
+      "subsequent_latency_ms": {
+        "median": 21.8537,
+        "p95": null,
+        "p99": null
+      },
+      "process_cpu_ms": {
+        "median": 1.8491,
+        "p95": null,
+        "p99": null
+      },
+      "sql_statements": {
+        "median": 4,
+        "p95": null,
+        "p99": null
+      },
+      "max_process_rss_at_return_bytes": 191217664,
+      "calls_per_s_of_measured_work": 37.844290800828716
+    },
+    "forecast.capture.returned": {
+      "calls": 5,
+      "first_observed_ms": 59.197358,
+      "latency_ms": {
+        "median": 59.1974,
+        "p95": null,
+        "p99": null
+      },
+      "subsequent_latency_ms": {
+        "median": 60.0741,
+        "p95": null,
+        "p99": null
+      },
+      "process_cpu_ms": {
+        "median": 17.6084,
+        "p95": null,
+        "p99": null
+      },
+      "sql_statements": {
+        "median": 32,
+        "p95": null,
+        "p99": null
+      },
+      "max_process_rss_at_return_bytes": 191242240,
+      "calls_per_s_of_measured_work": 16.284858815094392
+    },
+    "forecast.export.raised": {
+      "calls": 11,
+      "first_observed_ms": 24.612872,
+      "latency_ms": {
+        "median": 15.06,
+        "p95": null,
+        "p99": null
+      },
+      "subsequent_latency_ms": {
+        "median": 11.2155,
+        "p95": null,
+        "p99": null
+      },
+      "process_cpu_ms": {
+        "median": 5.0475,
+        "p95": null,
+        "p99": null
+      },
+      "sql_statements": {
+        "median": 12,
+        "p95": null,
+        "p99": null
+      },
+      "max_process_rss_at_return_bytes": 191287296,
+      "calls_per_s_of_measured_work": 72.1376318862813
+    },
+    "forecast.export.returned": {
+      "calls": 1,
+      "first_observed_ms": 30.25001,
+      "latency_ms": {
+        "median": 30.25,
+        "p95": null,
+        "p99": null
+      },
+      "subsequent_latency_ms": null,
+      "process_cpu_ms": {
+        "median": 10.2545,
+        "p95": null,
+        "p99": null
+      },
+      "sql_statements": {
+        "median": 18,
+        "p95": null,
+        "p99": null
+      },
+      "max_process_rss_at_return_bytes": 190758912,
+      "calls_per_s_of_measured_work": 33.057840311457745
+    },
+    "forecast.replay.raised": {
+      "calls": 14,
+      "first_observed_ms": 3.228851,
+      "latency_ms": {
+        "median": 3.275,
+        "p95": null,
+        "p99": null
+      },
+      "subsequent_latency_ms": {
+        "median": 3.2868,
+        "p95": null,
+        "p99": null
+      },
+      "process_cpu_ms": {
+        "median": 1.4938,
+        "p95": null,
+        "p99": null
+      },
+      "sql_statements": {
+        "median": 4.0,
+        "p95": null,
+        "p99": null
+      },
+      "max_process_rss_at_return_bytes": 191283200,
+      "calls_per_s_of_measured_work": 153.3829356948287
+    },
+    "forecast.replay.returned": {
+      "calls": 7,
+      "first_observed_ms": 24.759987,
+      "latency_ms": {
+        "median": 25.3918,
+        "p95": null,
+        "p99": null
+      },
+      "subsequent_latency_ms": {
+        "median": 26.015,
+        "p95": null,
+        "p99": null
+      },
+      "process_cpu_ms": {
+        "median": 8.0163,
+        "p95": null,
+        "p99": null
+      },
+      "sql_statements": {
+        "median": 16,
+        "p95": null,
+        "p99": null
+      },
+      "max_process_rss_at_return_bytes": 191254528,
+      "calls_per_s_of_measured_work": 12.037437103488326
+    },
+    "journal.history.raised": {
+      "calls": 2,
+      "first_observed_ms": 3.341759,
+      "latency_ms": {
+        "median": 9.5402,
+        "p95": null,
+        "p99": null
+      },
+      "subsequent_latency_ms": {
+        "median": 15.7387,
+        "p95": null,
+        "p99": null
+      },
+      "process_cpu_ms": {
+        "median": 2.729,
+        "p95": null,
+        "p99": null
+      },
+      "sql_statements": {
+        "median": 6.0,
+        "p95": null,
+        "p99": null
+      },
+      "max_process_rss_at_return_bytes": 227065856,
+      "calls_per_s_of_measured_work": 104.8194076906838
+    },
+    "journal.history.returned": {
+      "calls": 6,
+      "first_observed_ms": 29.256949,
+      "latency_ms": {
+        "median": 30.1448,
+        "p95": null,
+        "p99": null
+      },
+      "subsequent_latency_ms": {
+        "median": 30.4048,
+        "p95": null,
+        "p99": null
+      },
+      "process_cpu_ms": {
+        "median": 6.9986,
+        "p95": null,
+        "p99": null
+      },
+      "sql_statements": {
+        "median": 15.0,
+        "p95": null,
+        "p99": null
+      },
+      "max_process_rss_at_return_bytes": 227094528,
+      "calls_per_s_of_measured_work": 29.522739090210052
+    },
+    "meal.confirm.returned": {
+      "calls": 6,
+      "first_observed_ms": 84.971418,
+      "latency_ms": {
+        "median": 83.8987,
+        "p95": null,
+        "p99": null
+      },
+      "subsequent_latency_ms": {
+        "median": 82.8261,
+        "p95": null,
+        "p99": null
+      },
+      "process_cpu_ms": {
+        "median": 23.2712,
+        "p95": null,
+        "p99": null
+      },
+      "sql_statements": {
+        "median": 43.0,
+        "p95": null,
+        "p99": null
+      },
+      "max_process_rss_at_return_bytes": 219525120,
+      "calls_per_s_of_measured_work": 9.545661694991201
+    },
+    "memory.rebuild.raised": {
+      "calls": 2,
+      "first_observed_ms": 11.850776,
+      "latency_ms": {
+        "median": 6.7574,
+        "p95": null,
+        "p99": null
+      },
+      "subsequent_latency_ms": {
+        "median": 1.664,
+        "p95": null,
+        "p99": null
+      },
+      "process_cpu_ms": {
+        "median": 2.203,
+        "p95": null,
+        "p99": null
+      },
+      "sql_statements": {
+        "median": 5.5,
+        "p95": null,
+        "p99": null
+      },
+      "max_process_rss_at_return_bytes": 206110720,
+      "calls_per_s_of_measured_work": 147.9866234891028
+    },
+    "memory.rebuild.returned": {
+      "calls": 41,
+      "first_observed_ms": 106.098984,
+      "latency_ms": {
+        "median": 102.5913,
+        "p95": 627.461,
+        "p99": null
+      },
+      "subsequent_latency_ms": {
+        "median": 102.4252,
+        "p95": 627.461,
+        "p99": null
+      },
+      "process_cpu_ms": {
+        "median": 30.6306,
+        "p95": 52.3888,
+        "p99": null
+      },
+      "sql_statements": {
+        "median": 50,
+        "p95": 61,
+        "p99": null
+      },
+      "max_process_rss_at_return_bytes": 219652096,
+      "calls_per_s_of_measured_work": 3.719495061569979
+    },
+    "memory.retrieve.hybrid-v1.raised": {
+      "calls": 3,
+      "first_observed_ms": 84.763474,
+      "latency_ms": {
+        "median": 89.347,
+        "p95": null,
+        "p99": null
+      },
+      "subsequent_latency_ms": {
+        "median": 91.7585,
+        "p95": null,
+        "p99": null
+      },
+      "process_cpu_ms": {
+        "median": 24.4011,
+        "p95": null,
+        "p99": null
+      },
+      "sql_statements": {
+        "median": 42,
+        "p95": null,
+        "p99": null
+      },
+      "max_process_rss_at_return_bytes": 211009536,
+      "calls_per_s_of_measured_work": 11.182324460541558
+    },
+    "memory.retrieve.hybrid-v1.returned": {
+      "calls": 3,
+      "first_observed_ms": 819.38855,
+      "latency_ms": {
+        "median": 819.3886,
+        "p95": null,
+        "p99": null
+      },
+      "subsequent_latency_ms": {
+        "median": 528.9851,
+        "p95": null,
+        "p99": null
+      },
+      "process_cpu_ms": {
+        "median": 47.225,
+        "p95": null,
+        "p99": null
+      },
+      "sql_statements": {
+        "median": 73,
+        "p95": null,
+        "p99": null
+      },
+      "max_process_rss_at_return_bytes": 212172800,
+      "calls_per_s_of_measured_work": 1.5979897944626802
+    },
+    "memory.retrieve.structured-v1.raised": {
+      "calls": 8,
+      "first_observed_ms": 54.087223,
+      "latency_ms": {
+        "median": 11.9374,
+        "p95": null,
+        "p99": null
+      },
+      "subsequent_latency_ms": {
+        "median": 11.8871,
+        "p95": null,
+        "p99": null
+      },
+      "process_cpu_ms": {
+        "median": 3.4712,
+        "p95": null,
+        "p99": null
+      },
+      "sql_statements": {
+        "median": 9.0,
+        "p95": null,
+        "p99": null
+      },
+      "max_process_rss_at_return_bytes": 218550272,
+      "calls_per_s_of_measured_work": 26.875832040065493
+    },
+    "memory.retrieve.structured-v1.returned": {
+      "calls": 5,
+      "first_observed_ms": 160.946406,
+      "latency_ms": {
+        "median": 166.2792,
+        "p95": null,
+        "p99": null
+      },
+      "subsequent_latency_ms": {
+        "median": 172.1143,
+        "p95": null,
+        "p99": null
+      },
+      "process_cpu_ms": {
+        "median": 41.6112,
+        "p95": null,
+        "p99": null
+      },
+      "sql_statements": {
+        "median": 72,
+        "p95": null,
+        "p99": null
+      },
+      "max_process_rss_at_return_bytes": 218558464,
+      "calls_per_s_of_measured_work": 5.826259944968365
+    },
+    "memory.retrieve.vector-v1.returned": {
+      "calls": 4,
+      "first_observed_ms": 165.793738,
+      "latency_ms": {
+        "median": 168.7313,
+        "p95": null,
+        "p99": null
+      },
+      "subsequent_latency_ms": {
+        "median": 169.6326,
+        "p95": null,
+        "p99": null
+      },
+      "process_cpu_ms": {
+        "median": 43.244,
+        "p95": null,
+        "p99": null
+      },
+      "sql_statements": {
+        "median": 73.0,
+        "p95": null,
+        "p99": null
+      },
+      "max_process_rss_at_return_bytes": 212930560,
+      "calls_per_s_of_measured_work": 4.953705308039143
+    },
+    "research.report.raised": {
+      "calls": 1,
+      "first_observed_ms": 3.930221,
+      "latency_ms": {
+        "median": 3.9302,
+        "p95": null,
+        "p99": null
+      },
+      "subsequent_latency_ms": null,
+      "process_cpu_ms": {
+        "median": 1.8183,
+        "p95": null,
+        "p99": null
+      },
+      "sql_statements": {
+        "median": 5,
+        "p95": null,
+        "p99": null
+      },
+      "max_process_rss_at_return_bytes": 193257472,
+      "calls_per_s_of_measured_work": 254.43861808279993
+    },
+    "research.report.returned": {
+      "calls": 1,
+      "first_observed_ms": 71.804695,
+      "latency_ms": {
+        "median": 71.8047,
+        "p95": null,
+        "p99": null
+      },
+      "subsequent_latency_ms": null,
+      "process_cpu_ms": {
+        "median": 24.5017,
+        "p95": null,
+        "p99": null
+      },
+      "sql_statements": {
+        "median": 43,
+        "p95": null,
+        "p99": null
+      },
+      "max_process_rss_at_return_bytes": 193433600,
+      "calls_per_s_of_measured_work": 13.926665937373595
+    }
+  }
+}

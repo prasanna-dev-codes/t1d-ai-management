@@ -26,8 +26,10 @@ observed span >=50% of window; maximum boundary/internal gap <=30 minutes.
 Missing samples are never interpolated. Disagreeing simultaneous sensors cause
 omission. Agreeing duplicates retain provenance and count once. CGM units are
 explicit; mmol/L conversion uses the existing 0.0555 convention. Overlapping
-meals and quality warnings are disclosed. Missing activity/insulin means unknown,
-not inactivity/zero exposure. Planned insulin is not delivered insulin.
+meals and quality warnings are disclosed. A linked V1 plan, cancellation or
+ambiguous correction keeps its source reference. The episode still reports
+unknown insulin history when it has no reported delivery. Linked activity
+with unspecified intensity produces a separate unknown-intensity warning.
 
 These `EpisodeDefinition` fields are software research parameters chosen under
 the user's Phase 05 instruction, not clinician-approved thresholds. The API only
@@ -67,6 +69,9 @@ exact JSON parsing, redacted errors, correlation IDs and no-store responses:
   `anchor_meal_id` (existing revision UUID), optional `limit` (1-20; default 5),
   `retrieval_profile_version` (default structured-v1). Requires researcher/
   clinician read access and a confirmed accessible anchor.
+- POST `/api/v1/patients/{patient_id}/memory/snapshots` captures a fresh
+  committed view. POST `/memory/snapshots/{snapshot_id}/replay` returns its pinned
+  evidence subject to current approval, consent, expiry and audit.
 
 `RebuildResult`/`RetrievalResult` and request types are generated into shared
 TypeScript/JSON contracts. Results declare experimental/review-required status,
@@ -80,6 +85,16 @@ Cutoff must be explicitly zoned and not future. Database-stamped materialization
 is never backdated: older-cutoff online queries may abstain. Retrospective research
 reconstruction must not be presented as evidence of historical online availability.
 Normal runtime authentication remains deny-all; do not introduce a demo bypass.
+
+For the isolated synthetic workflow, Milestone D delivery and context writes
+can supply an exact `source_version` for their recorded `source`. The write
+requires that exact approved synthetic registry entry. Unversioned revisions
+can still be recorded but are ineligible for memory enrichment. A fresh
+snapshot with eligible extensions protects the typed references, their
+per-episode membership and enriched-result digest in a versioned envelope.
+Existing v1 documents retain their original bytes and digests. The HTTP
+response retains its existing schema. Extension IDs appear as descriptive
+source references and do not change ranking or supply treatment inputs.
 
 ## Setup and verification
 

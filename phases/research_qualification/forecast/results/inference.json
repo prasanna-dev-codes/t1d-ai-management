@@ -1,0 +1,81 @@
+{
+  "synthetic": true,
+  "fixture_outputs": {
+    "status": "eligible_offline_research",
+    "experimental": true,
+    "review_required": true,
+    "nominal_coverage": 0.9,
+    "points": [
+      {
+        "horizon_minutes": 30,
+        "glucose_mg_dl": 152.02085451126098,
+        "lower_mg_dl": 120.28265527725219,
+        "upper_mg_dl": 183.75905374526977
+      },
+      {
+        "horizon_minutes": 60,
+        "glucose_mg_dl": 145.5578289413452,
+        "lower_mg_dl": 95.0341828250885,
+        "upper_mg_dl": 196.08147505760192
+      },
+      {
+        "horizon_minutes": 90,
+        "glucose_mg_dl": 140.91883520126342,
+        "lower_mg_dl": 78.93384222030639,
+        "upper_mg_dl": 202.90382818222045
+      },
+      {
+        "horizon_minutes": 120,
+        "glucose_mg_dl": 135.49382118225097,
+        "lower_mg_dl": 65.70361427307128,
+        "upper_mg_dl": 205.28402809143066
+      }
+    ],
+    "reason_codes": [],
+    "warnings": [
+      "OFFLINE_RESEARCH_ONLY",
+      "EXPLORATORY_INTERVALS",
+      "NOT_FOR_TREATMENT_DECISIONS",
+      "CONTEXT_MAY_BE_MISSING",
+      "NO_FUTURE_LABELS_USED",
+      "LIVE_SERVING_NOT_ENABLED"
+    ],
+    "profile": [
+      "v4",
+      "v4-analogue-blend",
+      "v4-analogue-blend",
+      "v4-analogue-blend"
+    ],
+    "manifest_sha256": "bb5bfdbdb848dc51a9218e6a10af416d40476479226e292ded94d4b61f4b4fde",
+    "weights": {
+      "analogue-huber": "285753022b5ba6ef334bb0f23f1daa6dffb687ea355d98ec1e972eab4b44b6df",
+      "v4": "0447f5e2b14bdeeba6d00154272df90af6e636122311f95a09b9bf3a2c829b8a"
+    },
+    "preprocessing": "offline-causal-analogues-v5",
+    "lineage": {
+      "input_cutoff_local": "2020-01-02T23:55:00",
+      "timezone": "unknown",
+      "input_sha256": "a6806a18642dc6c55cc65f19f008ed995b3f6204cfd1cf6d4b16b0aa1a300fba",
+      "source_sha256": [
+        "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      ]
+    },
+    "cadence_minutes": 5,
+    "availability": "unverified-retrospective-event-time"
+  },
+  "platform": "Windows-11-10.0.26300-SP0",
+  "training_feature_parity": true,
+  "features": 97,
+  "cold_instrumented_ms": {
+    "preparation_ms": 186.525100027211,
+    "load_and_predict_ms": 8252.692200010642
+  },
+  "steady_process_median_ms": {
+    "preparation_ms": 31.644999980926514,
+    "load_and_predict_ms": 806.9527499901596
+  },
+  "peak_python_traced_bytes": 59389636,
+  "native_allocations_measured": false,
+  "model_loaded_per_call": true,
+  "timed_repetitions": 8
+}

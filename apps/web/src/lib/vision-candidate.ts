@@ -42,11 +42,14 @@ export function parseCandidate(value: unknown): CandidateResult {
   }};
 }
 
-export async function analyzeCandidate(scope: VisionScope, file: File, signal: AbortSignal): Promise<CandidateResult> {
+export async function analyzeCandidate(scope: VisionScope, file: File, signal: AbortSignal, bearer?: string): Promise<CandidateResult> {
   if (!validScope(scope)) throw new VisionClientError("Enter valid study and patient UUIDs.");
   validateFile(file);
   const reply = await fetch(`${apiBaseUrl()}/api/v2/patients/${scope.patient}/vision-candidate/analyses`, {
-    method: "POST", cache: "no-store", credentials: "omit", headers: { "X-Study-ID": scope.study, "Content-Type": file.type },
+    method: "POST", cache: "no-store", credentials: "omit", headers: {
+      "X-Study-ID": scope.study, "Content-Type": file.type,
+      ...(bearer ? { Authorization: `Bearer ${bearer}` } : {}),
+    },
     body: file, signal: AbortSignal.any([signal, AbortSignal.timeout(20000)]),
   });
   if (reply.status === 401 || reply.status === 403 || reply.status === 404)

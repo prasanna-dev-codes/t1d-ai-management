@@ -149,9 +149,15 @@ def build_episodes(
             skipped += 1
             continue
         warnings = ["HISTORICAL_ASSOCIATION_NOT_CAUSATION", "NUTRIENT_UNCERTAINTY_PRESERVED"]
-        for kind in ("insulin", "activity"):
-            if not any(e.kind == kind for e in sources):
-                warnings.append("UNKNOWN_" + kind.upper() + "_HISTORY")
+        if not any(
+            e.kind == "insulin" and e.data.get("event_kind") == "reported_delivery" for e in sources
+        ):
+            warnings.append("UNKNOWN_INSULIN_HISTORY")
+        activities = [e for e in sources if e.kind == "activity"]
+        if not activities:
+            warnings.append("UNKNOWN_ACTIVITY_HISTORY")
+        elif any(e.data.get("intensity_status") != "known" for e in activities):
+            warnings.append("UNKNOWN_ACTIVITY_INTENSITY")
         meal_left = bisect_left(meal_times, meal.event_time)
         meal_right = bisect_right(meal_times, end)
         if any(m.id != meal.id for m in meals[meal_left:meal_right]):

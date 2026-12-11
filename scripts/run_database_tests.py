@@ -94,6 +94,7 @@ def main() -> int:
                 )
             stage = "pytest execution"
             environment = os.environ.copy()
+            environment["T1D_TEST_POSTGRES_CONTAINER"] = name
             environment["T1D_TEST_ADMIN_URL"] = admin_url
             environment["T1D_TEST_RUNTIME_PASSWORD"] = runtime
             environment.pop("T1D_DATABASE_URL", None)
@@ -102,8 +103,14 @@ def main() -> int:
                 "volumes attached",
                 flush=True,
             )
+            demo = sys.argv[1:] == ["--academic-demo"]
+            command = (
+                [sys.executable, "scripts/academic_demo.py", "--serve"]
+                if demo
+                else [sys.executable, "-m", "pytest", "tests/integration", "-q", *sys.argv[1:]]
+            )
             process = subprocess.Popen(
-                [sys.executable, "-m", "pytest", "tests/integration", "-q", *sys.argv[1:]],
+                command,
                 env=environment,
                 stdout=subprocess.PIPE,
                 stderr=subprocess.STDOUT,

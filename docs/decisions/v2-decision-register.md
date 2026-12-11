@@ -51,3 +51,36 @@ The owner approved these design decisions on 2026-12-07. Implementation dependen
 - **Implications and acceptance:** Verify gate traceability in [Roadmap V2](../roadmap-v2.md) and keep simulation disabled pending independent clinical protocol review.
 - **Remaining dependencies:** Owner phase approvals, food dataset/model rights, measured references, and clinical/governance review.
 - **Approval status:** Approved as design on 2026-12-07; implementation approval remains separate.
+
+## Synthetic forecast retention and migration — owner approved
+
+The owner approved `synthetic-forecast-retention-v1` for disposable synthetic
+research. PostgreSQL capture starts a 24-hour expiry shared by manifest
+and reproducible result. Current scoped consent and exact source approval
+are required at release and replay. Success audit commits in the release
+transaction and contains no raw readings. Expired data is inaccessible.
+Physical cleanup is separately invoked. The decision excludes production
+retention and real-patient activation.
+
+Prasanna owns `0007_forecast_manifests`, directly after
+`0006_food_references`. Keep Phase 05 payloads and their digests intact.
+See [the retention decision and coordination details](../forecast-manifest-retention-proposal.md).
+
+## Gate H synthetic withdrawal and denial evidence — 2026-12-10
+
+The owner proposes accepting a verified persisted revocation, authoritative
+scope and source linkage, a restorable terminal snapshot and correlated
+HTTP denials for the disposable synthetic scenario. This interpretation is
+consistent with the governing contract when the existing persisted audits
+are proved as well. It changes neither the consent rule nor the audit
+requirement.
+
+The required withdrawal audit is `control_change` on `consent_records`,
+inserted by the database trigger in the control transaction. The required
+denial audit is a scope-free `rejected` record with
+`RESOURCE_UNAVAILABLE` and the HTTP correlation for each protected denial.
+Forecast export and outcome evaluation must produce those records through
+the application failure-audit path. The verifier checks the exact actors,
+order, scope and absence of success. See [governance](../data-governance.md)
+and the [preflight record](../integrated-terminal-qualification.md).
+The elapsed experiment still requires explicit owner launch authorization.

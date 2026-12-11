@@ -1,13 +1,14 @@
 """Phase 02 canonical adapter and bounded, RLS-protected episode/vector store."""
 
 import json
-from datetime import datetime
+from datetime import datetime, timedelta
 from typing import Literal, cast
 from uuid import UUID
 
 from sqlalchemy import select, text, tuple_
 from sqlalchemy.orm import Session
 from t1d_memory.contracts import DEFINITION, Episode, Event
+from t1d_memory.episodes import foods_and_nutrients
 from t1d_memory.ranking import embed
 
 from t1d_api.data.errors import DataError
@@ -28,11 +29,29 @@ MAX_EVENTS_PER_KIND = 5000
 MAX_EPISODES = 1000
 
 
-def canonical_events(session: Session, scope: Scope, cutoff: datetime) -> list[Event]:
+def canonical_events(
+    session: Session,
+    scope: Scope,
+    cutoff: datetime,
+    *,
+    include_quarantined: bool = False,
+    kinds: tuple[Kind, ...] = ("meal", "cgm", "insulin", "activity"),
+    event_start: datetime | None = None,
+    event_end: datetime | None = None,
+    event_windows: tuple[tuple[datetime, datetime], ...] = (),
+) -> list[Event]:
     output = []
-    kinds: list[Kind] = ["meal", "cgm", "insulin", "activity"]
     for kind in kinds:
-        rows = EventRepository(session, scope).history(kind, cutoff, MAX_EVENTS_PER_KIND, None)
+        rows = EventRepository(session, scope).history(
+            kind,
+            cutoff,
+            MAX_EVENTS_PER_KIND,
+            None,
+            include_quarantined=include_quarantined,
+            event_start=event_start,
+            event_end=event_end,
+            event_windows=event_windows,
+        )
         if len(rows) > MAX_EVENTS_PER_KIND:
             raise DataError(503, "MEMORY_HISTORY_LIMIT")
         # Fixed-size batches avoid two SQL round trips for every CGM sample.
@@ -88,6 +107,17 @@ def canonical_events(session: Session, scope: Scope, cutoff: datetime) -> list[E
                 if payload is None:
                     raise DataError(503, "MEMORY_SOURCE_UNAVAILABLE")
                 data = {column.name: payload[column.name] for column in model.__table__.columns}
+                if include_quarantined:
+                    data["quality_flags"] = tuple(row.quality_flags)
+                    data["recorded_at"] = row.recorded_at
+                    data["ingested_at"] = row.ingested_at
+                    data["source_binding"] = {
+                        "source_ref": row.source_ref,
+                        "source_version": row.source_version,
+                        "source_event_ref": row.source_event_ref,
+                        "stream_ref": row.stream_ref,
+                        "event_offset": row.original_offset,
+                    }
                 available = row.available_at
                 if kind == "meal":
                     components = components_by_meal.get(row.id, [])
@@ -127,6 +157,60 @@ def canonical_events(session: Session, scope: Scope, cutoff: datetime) -> list[E
                     )
                 )
     return output
+
+
+def episode_canonical_events(session: Session, scope: Scope, cutoff: datetime) -> list[Event]:
+    """Retrieve every meal and the union of source windows that can affect episodes."""
+    meals = canonical_events(session, scope, cutoff, kinds=("meal",))
+    if len(meals) > MAX_EPISODES:
+        raise DataError(503, "MEMORY_EPISODE_LIMIT")
+    before = timedelta(minutes=DEFINITION.context_minutes)
+    after = timedelta(minutes=DEFINITION.response_minutes)
+    windows: list[tuple[datetime, datetime]] = []
+    for meal in meals:
+        end = meal.event_time + after
+        if end > cutoff or foods_and_nutrients(meal) is None:
+            continue
+        start = meal.event_time - before
+        if windows and start <= windows[-1][1]:
+            windows[-1] = (windows[-1][0], end)
+        else:
+            windows.append((start, end))
+    # The query and materialization cap applies to each batch. A broad
+    # contiguous window must never bypass it just because meals overlap.
+    batches: list[tuple[datetime, datetime]] = []
+    for start, end in windows:
+        while end - start > timedelta(days=7):
+            boundary = start + timedelta(days=7)
+            batches.append((start, boundary))
+            start = boundary + timedelta(microseconds=1)
+        batches.append((start, end))
+        if len(batches) > MAX_EPISODES:
+            raise DataError(503, "MEMORY_HISTORY_LIMIT")
+    sources = []
+    groups: list[list[tuple[datetime, datetime]]] = []
+    width = timedelta(0)
+    for start, end in batches:
+        duration = end - start
+        if not groups or len(groups[-1]) == 32 or width + duration > timedelta(days=7):
+            groups.append([])
+            width = timedelta(0)
+        groups[-1].append((start, end))
+        width += duration
+    for group in groups:
+        sources.extend(
+            canonical_events(
+                session,
+                scope,
+                cutoff,
+                kinds=("cgm", "insulin", "activity"),
+                event_windows=tuple(group),
+            )
+        )
+        if len(sources) > 50_000:
+            raise DataError(503, "MEMORY_HISTORY_LIMIT")
+    order = {"cgm": 0, "insulin": 1, "activity": 2}
+    return meals + sorted(sources, key=lambda e: (order[e.kind], e.event_time, e.id))
 
 
 def params(scope: Scope) -> dict[str, object]:

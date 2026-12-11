@@ -17,12 +17,29 @@ from t1d_api.milestone_d.contracts import (
     ImportPreview,
     MealCalculation,
     MeasuredMeal,
+    PortionReviewRequest,
+    PortionReviewResult,
     ProductInput,
     ProfileInput,
     ReferenceInput,
+    ResearchEvidenceReport,
     RevisionPage,
     SettingResolution,
     StoredRevision,
+)
+from t1d_api.personalization_store import (
+    CandidateHistory,
+    CandidateRegistration,
+    CandidateRevision,
+    CandidateTransition,
+)
+from t1d_api.synthetic_forecast.outcomes import OutcomeEvaluationRequest
+from t1d_api.synthetic_forecast.persistence import ForecastEvidenceExport
+from t1d_api.synthetic_forecast.receipts import ForecastReceipt, ReceiptAcknowledgment
+from t1d_api.synthetic_forecast.router import (
+    SyntheticForecastCapture,
+    SyntheticForecastPair,
+    SyntheticForecastResponse,
 )
 from t1d_memory.contracts import (
     RebuildRequest,
@@ -64,8 +81,9 @@ def ts_type(schema: dict[str, Any]) -> str:
         required = set(schema.get("required", []))
         fields = []
         for name, value in schema.get("properties", {}).items():
-            # Responses include defaults at serialization; emit all properties required.
-            optional = "" if name in required or "default" in value else "?"
+            # Responses include serialized defaults unless the wire field can be omitted.
+            populated = name in required or "default" in value
+            optional = "" if populated and not value.get("x-omittable") else "?"
             fields.append(f"  readonly {name}{optional}: {ts_type(value)};")
         return "{\n" + "\n".join(fields) + "\n}"
     raise ValueError(f"Unsupported schema node: {schema}")
@@ -97,12 +115,26 @@ def artifacts() -> dict[Path, str]:
         ImportPreview,
         MealCalculation,
         MeasuredMeal,
+        PortionReviewRequest,
+        PortionReviewResult,
         ProductInput,
         ProfileInput,
         ReferenceInput,
+        ResearchEvidenceReport,
         RevisionPage,
         StoredRevision,
         SettingResolution,
+        CandidateHistory,
+        CandidateRegistration,
+        CandidateRevision,
+        CandidateTransition,
+        SyntheticForecastCapture,
+        SyntheticForecastResponse,
+        ForecastEvidenceExport,
+        ForecastReceipt,
+        ReceiptAcknowledgment,
+        SyntheticForecastPair,
+        OutcomeEvaluationRequest,
     ]
     for model in models:
         schema = model.model_json_schema(mode="serialization")

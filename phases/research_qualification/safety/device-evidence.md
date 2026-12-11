@@ -1,0 +1,17 @@
+# Historical Libre export feasibility, 9 December 2026
+
+| Variant and region | Evidence of transfer | Raw schema and qualification decision |
+| --- | --- | --- |
+| FreeStyle Libre and Libre 2 Plus, India | Abbott India describes compatible reader or LibreLink collection and its LibreView platform. | No authorized Indian export sample or versioned vendor column specification was supplied. Header lines, category codes, delimiter, locales, units and availability timestamps remain unqualified for both variants. [Abbott India collection](https://www.freestyle.abbott/content/adc/freestyle/countries/en-in/products/apps-and-data-sharing.html) · [LibreView India](https://www.freestyle.abbott/en-in/products/apps-and-data-sharing/libre-view.html) |
+| LibreView, US | Abbott documents the account holder's Download Glucose Data command in Glucose History for Libre 3. | Evidence for that route in that market. It does not establish the Indian file or Libre 2 Plus schema. [Abbott US export instructions](https://www.freestyle.abbott/en-us/support/faq/apps/downloading-glucose-data-from-the-freestyle-libre-3-app.html) |
+| LibreView, EU and UK | Abbott describes a patient download, generally CSV or similar. Its separate report guide distinguishes sensor trace, scan/view markers and strip readings. | A report graph or PDF lacks the source identifiers, event categories and exact timestamp metadata required for canonical import. [Abbott export notice](https://www.freestyle.abbott/ie-en/home/data-act-notice.html) · [Abbott UK report guide](https://www.libreview.com/files/documents/en-GB/FSReportTour_2024-08-19.pdf) |
+| Synthetic project contract | `tests/fixtures/milestone-d/synthetic-libre-history.csv` exercises the current parser. | Version `synthetic-libre-csv-v1` accepts exact fields device, category, measured, recorded, value, unit. The additional fixture here covers simultaneous historical and scan categories, exact duplicates, blank values and absent recording clocks. |
+
+## Mapping proposed for an independently authorized sample review
+
+Identify device model, market, app and export version separately. Keep the original digest, row number, column labels, units and local clock. Remove identifying serials and account details from any shared fixture. Use locally collected schema-only or fictional rows with documented permission before adding a real-format test.
+
+Map qualified historical sensor and scan sensor columns to separate measured-event categories. Strip, ketone, estimated A1c, dose, notes and blank values supply no sensor glucose measurement. Map native mg/dL and mmol/L only from an explicit header or unit. Require an offset or separately verified IANA zone and test daylight-saving folds. Preserve unavailable device recording time, actual import receipt time and measurement time independently. A file's export time cannot reconstruct the historical availability of each reading. Current synthetic provenance cannot represent a real patient source.
+
+For a verified category map, group comparisons by device, category and normalized measurement time. Preserve conflicting values for adjudication. Withhold unknown headers, ambiguous dates, missing values and unsupported record types. Region-specific permissions, schema evidence and the existing governed source registration are still required before enabling any real input. Live synchronization remains outside this review.
+

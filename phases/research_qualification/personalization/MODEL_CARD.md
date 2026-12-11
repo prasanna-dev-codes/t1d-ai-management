@@ -1,0 +1,26 @@
+# Offline personalization qualification
+
+**Decision.** Retain the frozen chronological profile as an offline comparison. Reject the new sign-stability rule as a replacement. Its extra evidence requirement weakened the 90- and 120-minute gains on the previously examined Manchester cohort. Neither candidate qualifies for a live forecast, treatment, alert, or clinical personalization.
+
+**Identity and inputs.** The profile is `phase07-chronological-v1`, SHA-256 `7be5941ba20bb02ff671493b738d44d1ab031e37535fbc32c4dec61b6b46c2c2`. It pins the V4 history and V5 analogue model weights recorded in the aggregate report. Input versions are `offline-local12-context-mask-replay-v1`, `offline-causal-history-v4` and `offline-causal-analogues-v5`. The population model supplies points at 30, 60, 90 and 120 minutes. The locked profile leaves the first two unchanged and can update the last two using bounded, participant-local mature residuals with eligible contextual evidence. Intervals estimate recent observed error and retain fallback widths. The historical models were developed on OhioT1DM, AZT1D and PhysioCGM. Both transfer cohorts had already been inspected. Reproduction used the original model bytes and independent later glucose measurements. No new weights were trained.
+
+| Cohort and method | People | Warm windows | MAE 30 | MAE 60 | MAE 90 | MAE 120 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Manchester, frozen population | 9 | 28,355 | 14.83 | 24.21 | 29.60 | 32.90 |
+| Manchester, locked personal | 9 | 28,355 | 14.83 | 24.21 | 29.16 | 32.27 |
+| Manchester, sign-stable | 9 | 28,355 | 14.83 | 24.21 | 29.35 | 32.53 |
+| Bristol, frozen population | 16 | 110,985 | 17.82 | 29.23 | 35.22 | 38.21 |
+| Bristol, locked personal | 16 | 110,985 | 17.82 | 29.23 | 34.87 | 37.74 |
+
+Each person contributes equal weight to mean absolute error in mg/dL. Population, locked and stability comparisons within a warm cohort use the same windows, including subsequently withheld outputs. The Manchester cold cohort supplied 2,331 additional windows. Eight of the 17 source CGM participants provided no eligible five-minute window. Bristol supplied 4,902 cold windows and four of the 20 source files supplied no eligible five-minute window. Irregular cadence and missing four-horizon outcomes exclude windows upstream. The archive construction does not give a denominator for missed prospective outcome collection.
+
+**New candidate.** The hypothesis was that an offset should transfer better if each of two consecutive seven-day blocks independently supports its direction. At each cutoff use only outcomes matured and available by that cutoff. Each block needs at least 24 feedback windows, the existing research support count. A horizon falls back to population when either block lacks support or either median sign disagrees. This rule defines a research stratum only. There were 891 sparse warm windows from eight people and 27,464 supported windows from nine. At 120 minutes the new rule helped seven people and worsened two versus population, compared with eight helped and one worsened by the locked profile. Its person-bootstrap 95% interval for change versus population was −0.79 to +0.08 mg/dL. The locked profile on Bristol helped 13 of 16, with mean change −0.47 and bootstrap interval −0.79 to −0.22. Small participant samples and correlated windows limit precision.
+
+**Onboarding and meals.** On 26,069 common later Manchester windows from nine people, fixed 3-, 7- and 14-day corrections gave 120-minute MAE of 32.29, 32.24 and 32.20. The rolling profile achieved 32.03. At seven days eight of 17 people had mature feedback, median five-minute slot occupancy was 95.3%, the median longest missing run was 80 minutes, and 13 and 11 had reported carbohydrate and bolus respectively. Combine density, gaps, verified cadence, elapsed time, context missingness, mature count and stability for descriptive readiness. No clinical threshold follows from this experiment.
+
+The matched-meal analysis reproduced 120-minute MAE worsening from 37.73 to 37.90 on 1,305 pooled windows and improving from 37.68 to 37.61 on 3,525 Manchester windows. Matching available carbohydrate and recorded context cannot distinguish portion, absorbed nutrients, exact pen exposure, meal overlap and activity completely. Keep this candidate exploratory. See [input availability](context-matrix.md).
+
+**Independent evaluator handoff.** [Aggregate results](results) include participant-bootstrap uncertainty, participant improvement/deterioration, cold/sparse/warm breakdowns, outcome strata and release counts. [Synthetic cases](synthetic-evidence.json) and [verifier](offline_evidence.py) show how an offline evaluator validates an independently pinned artifact and report, checks outcome completeness and grades a prespecified strictly-lower-MAE criterion. An academic result cannot establish V2 consent, independent reviewer identity, journal authorization or approved outcome revisions. Those must originate in the governed application. Real archive rows have no canonical V2 revision IDs. No individual predictions, source identifiers or model weights are distributed.
+
+[Manchester archive](https://zenodo.org/records/17361905) · [Bristol archive](https://doi.org/10.5523/bris.33z5jc8fa6tob21ptrugzqog08)
+

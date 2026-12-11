@@ -5,7 +5,7 @@ from uuid import UUID
 
 import pytest
 from pydantic import ValidationError
-from t1d_memory.contracts import DEFINITION, Nutrients, RetrievalRequest
+from t1d_memory.contracts import DEFINITION, Event, Nutrients, RetrievalRequest
 from t1d_memory.episodes import build_episodes, foods_and_nutrients, known_events
 from t1d_memory.evaluation import metrics
 from t1d_memory.ranking import cosine, embed, nutrient_similarity, rank
@@ -25,6 +25,41 @@ def test_deterministic_build_and_explicit_missingness() -> None:
     assert "UNKNOWN_INSULIN_HISTORY" in first[0].warnings
     assert "UNKNOWN_ACTIVITY_HISTORY" in first[0].warnings
     assert all(source.available_at <= first[0].available_at for source in first[0].sources)
+
+
+@pytest.mark.parametrize("kind", ["planned", "cancelled", "corrected", "reported_delivery"])
+def test_insulin_provenance_does_not_imply_observed_delivery(kind: str) -> None:
+    insulin = Event(
+        id=UUID(int=90001),
+        study_id=STUDY,
+        patient_id=PATIENT,
+        kind="insulin",
+        event_time=START,
+        available_at=START,
+        quality="accepted",
+        revision=1,
+        source_chain="synthetic-insulin",
+        data={"event_kind": kind, "amount_value": "1", "amount_unit": "U"},
+    )
+    activity = Event(
+        id=UUID(int=90002),
+        study_id=STUDY,
+        patient_id=PATIENT,
+        kind="activity",
+        event_time=START,
+        available_at=START,
+        quality="accepted",
+        revision=1,
+        source_chain="synthetic-activity",
+        data={"intensity_status": "unknown"},
+    )
+    episodes, skipped = build_episodes([*cohort(1), insulin, activity], CUTOFF, STUDY, PATIENT)
+    assert skipped == 0
+    [episode] = episodes
+    assert {insulin.id, activity.id} <= {source.id for source in episode.sources}
+    assert ("UNKNOWN_INSULIN_HISTORY" in episode.warnings) == (kind != "reported_delivery")
+    assert "UNKNOWN_ACTIVITY_INTENSITY" in episode.warnings
+    assert "UNKNOWN_ACTIVITY_HISTORY" not in episode.warnings
 
 
 def test_incomplete_future_and_bad_quality_are_excluded() -> None:

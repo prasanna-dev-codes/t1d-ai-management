@@ -67,4 +67,9 @@ def resolve_setting(
         revision_id=row.id,
         value=value.value,
         unit=value.unit,
+        effective_from=profile.effective_from,
+        effective_until=profile.effective_until,
+        reviewer_id=row.actor_id,
+        approval_evidence=profile.evidence,
+        ledger_recorded_at=row.recorded_at,
     )

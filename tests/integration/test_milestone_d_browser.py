@@ -1,14 +1,17 @@
 """Actual browser, HTTP API, synthetic identity and migrated persistence."""
 
+import hashlib
 import json
 import os
 import socket
 import subprocess
 import threading
 import time
-from datetime import UTC, datetime
+from copy import deepcopy
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from urllib.request import urlopen
+from uuid import uuid4
 
 import pytest
 import uvicorn
@@ -20,9 +23,19 @@ from t1d_api.app import create_app
 from t1d_api.auth import Principal, get_authenticator
 from t1d_api.config import Settings
 from t1d_api.db.models import ConsentRecord
+from t1d_api.synthetic_forecast.persistence import StoredForecast
+from t1d_api.synthetic_forecast.receipts import ForecastReceipt
+from t1d_memory.episodes import canonical_hash
+from t1d_vision.candidate import CandidateRuntime
 
+from . import elapsed_lifecycle
+from .browser_workspace import isolated_browser_workspace
 from .conftest import Case
+from .gate_h import verify_terminal
+from .terminal_recovery import snapshot_and_verify
+from .test_memory import seed
 from .test_milestone_d import CSV, seed_catalogue
+from .test_personalization_journal import delegate
 
 
 @pytest.mark.integration
@@ -31,19 +44,93 @@ def test_milestone_d_browser(case: Case, tmp_path: Path) -> None:
     web = config["web"]
     if not web or not all(config.values()):
         pytest.skip("Requires a local disposable web copy, Chromium and Playwright")
-    root = Path(web).resolve()
-    assert root.is_relative_to(Path("/private/tmp"))
-    origin = "http://127.0.0.1:3317"
+    elapsed = os.getenv("T1D_ELAPSED_RUN")
+    elapsed_root = Path(elapsed).resolve() if elapsed else None
+    if elapsed_root is not None:
+        assert elapsed_root.is_dir() and elapsed_root.stat().st_mode & 0o077 == 0
+        case.principal = case.principal.model_copy(
+            update={"expires_at": datetime.now(UTC) + timedelta(hours=6)}
+        )
+    seed(case, count=1)
+    root = isolated_browser_workspace(web)
+    browser_port = int(os.getenv("T1D_BROWSER_MILESTONE_D_PORT", "3317"))
+    assert 1024 <= browser_port <= 65535
+    origin = f"http://127.0.0.1:{browser_port}"
+    bundle = os.getenv("T1D_CANDIDATE_TEST_BUNDLE")
+    photo = os.getenv("T1D_CANDIDATE_RESEARCH_JPEG")
+    candidate = None
+    artifact_pin = None
+    if bundle and photo:
+        root_bundle = Path(bundle)
+        pin = hashlib.sha256((root_bundle / "candidate.json").read_bytes()).hexdigest()
+        candidate = CandidateRuntime(root_bundle, pin)
+        artifact_pin = pin
     app = create_app(
         Settings(environment="test", enable_milestone_d=True, cors_origins=[origin]),
         database=case.database,
+        vision_candidate=candidate,
+        enable_synthetic_memory=True,
+        enable_synthetic_portions=True,
+        enable_synthetic_forecasts=True,
+        enable_synthetic_reports=True,
+        enable_synthetic_personalization=True,
+    )
+
+    custodian, custody_principal = delegate(case)
+    evaluator, evaluator_principal = delegate(case)
+    reviewer, reviewer_principal = delegate(case)
+    principals = {
+        "Bearer milestone-d-test": case.principal,
+        "Bearer milestone-d-custody": custody_principal,
+        "Bearer milestone-d-evaluator": evaluator_principal,
+        "Bearer milestone-d-reviewer": reviewer_principal,
+    }
+
+    actors = {
+        "submitter": str(case.scope.actor_id),
+        "custodian": str(custodian.actor_id),
+        "evaluator": str(evaluator.actor_id),
+        "reviewer": str(reviewer.actor_id),
+    }
+    source = {
+        key: subprocess.check_output(["git", "rev-parse", ref], cwd=root, text=True).strip()
+        for key, ref in (("commit", "HEAD"), ("tree", "HEAD^{tree}"))
+    }
+    if elapsed_root is not None:
+        backend_root = Path(__file__).resolve().parents[2]
+        for workspace in {root, backend_root}:
+            assert subprocess.check_output(
+                ["git", "rev-parse", "HEAD", "HEAD^{tree}"], cwd=workspace, text=True
+            ).splitlines() == [source["commit"], source["tree"]]
+            subprocess.run(
+                [
+                    "git",
+                    "diff",
+                    "--exit-code",
+                    "HEAD",
+                    "--",
+                    ".",
+                    ":(exclude)apps/web/next-env.d.ts",
+                ],
+                cwd=workspace,
+                check=True,
+            )
+    recovery = elapsed_root is not None or os.getenv("T1D_TERMINAL_RECOVERY") == "1"
+    specification_root = elapsed_root or (tmp_path if recovery else None)
+    frozen_digest = (
+        elapsed_lifecycle.freeze(
+            specification_root,
+            case,
+            actors,
+            source,
+        )
+        if specification_root is not None
+        else None
     )
 
     class Auth:
         async def authenticate(self, request: Request) -> Principal | None:
-            if request.headers.get("authorization") == "Bearer milestone-d-test":
-                return case.principal
-            return None
+            return principals.get(request.headers.get("authorization", ""))
 
     app.dependency_overrides[get_authenticator] = Auth
     with TestClient(app) as client:
@@ -68,7 +155,7 @@ def test_milestone_d_browser(case: Case, tmp_path: Path) -> None:
                     "--hostname",
                     "127.0.0.1",
                     "--port",
-                    "3317",
+                    str(browser_port),
                 ],
                 cwd=root / "apps/web",
                 stdout=log,
@@ -78,6 +165,11 @@ def test_milestone_d_browser(case: Case, tmp_path: Path) -> None:
                     NEXT_PUBLIC_API_BASE_URL=api,
                     NEXT_TELEMETRY_DISABLED="1",
                     T1D_ENABLE_MILESTONE_D_UI="1",
+                    T1D_ENABLE_MEAL_MEMORY_UI="1",
+                    T1D_ENABLE_FORECAST_UI="1",
+                    T1D_ENABLE_EVIDENCE_REPORT_UI="1",
+                    T1D_ENABLE_PERSONALIZATION_UI="1",
+                    T1D_ENABLE_VISION_CANDIDATE_UI="1" if candidate is not None else "0",
                 ),
             )
             try:
@@ -96,19 +188,123 @@ def test_milestone_d_browser(case: Case, tmp_path: Path) -> None:
                     **config,
                     **seeds,
                     "origin": origin,
+                    "api": api,
                     "csv": CSV,
+                    "candidatePhoto": photo if candidate is not None else None,
                     "study": str(case.scope.study_id),
                     "patient": str(case.scope.patient_id),
                 }
-                subprocess.run(
+                scenario = subprocess.run(
                     ["node", "tests/integration/milestone_d_browser.mjs"],
                     input=json.dumps(payload),
                     text=True,
                     check=True,
                     timeout=100,
+                    stdout=subprocess.PIPE,
                 )
+                lineage = json.loads(scenario.stdout)
+                proofs = lineage["proofs"]
+                assert len(proofs) == 2
                 with case.admin.connect() as connection:
-                    for table, count in (("cgm_readings", 1), ("meals", 2)):
+                    for proof in proofs:
+                        actions = connection.execute(
+                            text(
+                                "SELECT action,id,actor_ref FROM audit_events "
+                                "WHERE study_id=:study AND patient_id=:patient "
+                                "AND resource_id=:manifest AND outcome='recorded' "
+                                "AND id IN (:capture,:release)"
+                            ),
+                            proof
+                            | {"study": case.scope.study_id, "patient": case.scope.patient_id},
+                        ).all()
+                        assert {
+                            action: (str(identity), actor) for action, identity, actor in actions
+                        } == {
+                            "forecast_capture": (proof["capture"], str(case.scope.actor_id)),
+                            "forecast_evidence_export": (proof["release"], str(custodian.actor_id)),
+                        }
+                        stored = connection.execute(
+                            text(
+                                "SELECT manifest,digest,captured_at,expires_at "
+                                "FROM forecast_manifests "
+                                "WHERE id=:manifest AND study_id=:study AND patient_id=:patient"
+                            ),
+                            proof
+                            | {"study": case.scope.study_id, "patient": case.scope.patient_id},
+                        ).one()
+                        assert (
+                            StoredForecast.model_validate(stored.manifest).digest() == stored.digest
+                        )
+                        assert stored.digest == proof["manifest_sha256"]
+                        receipt_row = connection.execute(
+                            text(
+                                "SELECT payload,digest FROM synthetic_forecast_receipts "
+                                "WHERE id=:id AND study_id=:study AND patient_id=:patient"
+                            ),
+                            {
+                                "id": proof["receipt"],
+                                "study": case.scope.study_id,
+                                "patient": case.scope.patient_id,
+                            },
+                        ).one()
+                        receipt = ForecastReceipt.model_validate(receipt_row.payload)
+                        assert receipt.digest() == receipt_row.digest
+                        assert str(receipt.manifest_id) == proof["manifest"]
+                        assert receipt.manifest_sha256 == stored.digest
+                        assert receipt.result_sha256 == proof["result_sha256"]
+                        assert receipt.artifact_sha256 == proof["artifact_sha256"]
+                        assert receipt.custodian_id == custodian.actor_id
+                        assert str(receipt.opportunity_id) == lineage["opportunity"]
+                        assert receipt.export_audit_at <= receipt.committed_release_observed_at
+                        assert receipt.committed_release_observed_at <= receipt.received_at
+                        assert stored.captured_at <= receipt.export_audit_at
+                        assert receipt.received_at < stored.expires_at
+                        assert (
+                            connection.execute(
+                                text(
+                                    "SELECT count(*) FROM audit_events "
+                                    "WHERE action='forecast_receipt' "
+                                    "AND actor_ref=:actor AND resource_id=:receipt "
+                                    "AND correlation_id=:receipt_audit AND outcome='recorded'"
+                                ),
+                                proof | {"actor": str(custodian.actor_id)},
+                            ).scalar_one()
+                            == 1
+                        )
+                    journal_payload = connection.execute(
+                        text(
+                            "SELECT payload FROM personalization_journal WHERE candidate_id=:id "
+                            "AND actor_id=:actor AND study_id=:study AND patient_id=:patient"
+                        ),
+                        {
+                            "id": lineage["candidateId"],
+                            "actor": case.scope.actor_id,
+                            "study": case.scope.study_id,
+                            "patient": case.scope.patient_id,
+                        },
+                    ).scalar_one()
+                    assert journal_payload["state"] == "registered"
+                    assert journal_payload["baseline"]["manifest_id"] == proofs[0]["manifest"]
+                    assert journal_payload["candidate"]["manifest_id"] == proofs[1]["manifest"]
+                    assert "outcome_evaluation" not in journal_payload
+                    assert (
+                        connection.execute(
+                            text(
+                                "SELECT count(*) FROM event_revisions WHERE kind='meal' "
+                                "AND provenance->'weighing_evidence'->0->>'source'="
+                                "'synthetic:bench-scale'"
+                            )
+                        ).scalar_one()
+                        == 2
+                    )
+                    for table, count in (
+                        ("cgm_readings", 38),
+                        ("meals", 3),
+                        ("memory_retrieval_snapshots", 1),
+                        ("forecast_manifests", 3),
+                        ("synthetic_forecast_receipts", 2),
+                        ("personalization_journal", 1),
+                    ):
                         assert (
                             connection.execute(text(f"SELECT count(*) FROM {table}")).scalar_one()
                             == count
@@ -120,27 +316,149 @@ def test_milestone_d_browser(case: Case, tmp_path: Path) -> None:
                                 "WHERE action='milestone_d_append'"
                             )
                         ).scalar_one()
-                        == 13
+                        == 15
                     )
+                    forecast_audit = connection.execute(
+                        text(
+                            "SELECT action,count(*) FROM audit_events WHERE action IN "
+                            "('forecast_capture','forecast_replay','forecast_evidence_export', "
+                            "'research_evidence_report') "
+                            "GROUP BY action"
+                        )
+                    ).tuples()
+                    assert dict(forecast_audit.all()) == {
+                        "forecast_capture": 3,
+                        "forecast_replay": 1,
+                        "forecast_evidence_export": 3,
+                        "research_evidence_report": 2,
+                    }
+                observed_lifecycle = None
+                if elapsed_root is not None and frozen_digest is not None:
+                    with TestClient(app) as client:
+                        observed_lifecycle = elapsed_lifecycle.run(
+                            elapsed_root, case, client, lineage, frozen_digest
+                        )
                 with Session(case.admin) as session, session.begin():
+                    revocation_id = uuid4()
                     session.add(
                         ConsentRecord(
+                            id=revocation_id,
                             study_id=case.scope.study_id,
                             patient_id=case.scope.patient_id,
                             version=2,
                             status="revoked",
-                            effective_at=datetime.now(UTC),
+                            effective_at=session.execute(
+                                text("SELECT clock_timestamp()")
+                            ).scalar_one(),
                             actor_id=case.scope.actor_id,
                             synthetic=True,
                         )
                     )
-                subprocess.run(
+                denial_started = elapsed_lifecycle.database_time(case)
+                denied = subprocess.run(
                     ["node", "tests/integration/milestone_d_browser.mjs"],
-                    input=json.dumps(payload | {"revoked": True}),
+                    stdout=subprocess.PIPE,
+                    input=json.dumps(
+                        payload
+                        | {
+                            "revoked": True,
+                            "manifest": proofs[0]["manifest"],
+                            "candidateId": lineage["candidateId"],
+                            "evaluation": lineage["evaluation"],
+                        }
+                    ),
                     text=True,
                     check=True,
                     timeout=30,
                 )
+                denial_completed = elapsed_lifecycle.database_time(case)
+                with case.admin.connect() as connection:
+                    assert connection.execute(
+                        text(
+                            "SELECT count(*) FROM audit_events "
+                            "WHERE action='forecast_evidence_export'"
+                        ),
+                    ).scalar_one() == (5 if observed_lifecycle is not None else 3)
+                    assert (
+                        connection.execute(
+                            text(
+                                "SELECT status FROM consent_records WHERE id=:id "
+                                "AND study_id=:study AND patient_id=:patient"
+                            ),
+                            {
+                                "id": revocation_id,
+                                "study": case.scope.study_id,
+                                "patient": case.scope.patient_id,
+                            },
+                        ).scalar_one()
+                        == "revoked"
+                    )
+                completed = observed_lifecycle is not None
+                report = (
+                    observed_lifecycle.get("research_report_body", lineage["researchReport"])
+                    if observed_lifecycle is not None
+                    else lineage["researchReport"]
+                )
+                report_audit = (
+                    observed_lifecycle.get("research_report_audit", lineage["reportAudit"])
+                    if observed_lifecycle is not None
+                    else lineage["reportAudit"]
+                )
+                deny_receipts = json.loads(denied.stdout)
+                evidence = {
+                    "version": "cycle2-gate-h-terminal-v1",
+                    "evidence_mode": "elapsed" if completed else "fast-pending-outcomes",
+                    "study": str(case.scope.study_id),
+                    "patient": str(case.scope.patient_id),
+                    "actors": actors,
+                    "lineage": lineage,
+                    "consent_revocation": str(revocation_id),
+                    **source,
+                    "food_artifact_manifest_sha256": artifact_pin,
+                    "research_report": report,
+                    "report_sha256": canonical_hash(report),
+                    "report_audit": report_audit,
+                    "denial_started_at": denial_started.isoformat(),
+                    "denial_completed_at": denial_completed.isoformat(),
+                    "denials": deny_receipts,
+                    "lifecycle": observed_lifecycle,
+                }
+                if recovery:
+                    assert specification_root is not None and frozen_digest is not None
+                    specification = (specification_root / "frozen.json").read_bytes()
+                    evidence["scenario"] = json.loads(specification)["scenario"]
+                    evidence["frozen_sha256"] = frozen_digest
+                    directory = specification_root / "terminal-recovery"
+                    evidence["database_recovery"] = snapshot_and_verify(
+                        case, directory, tuple(row["correlation"] for row in deny_receipts.values())
+                    )
+                    elapsed_lifecycle.write(specification_root, "scenario-evidence.json", evidence)
+                    verify_terminal(specification, evidence, complete=completed)
+                    if not completed:
+                        with pytest.raises(ValueError, match="Journal completeness"):
+                            verify_terminal(specification, evidence, complete=True)
+                        for mutation in ("missing", "duplicate", "altered", "mismatch", "foreign"):
+                            damaged = deepcopy(evidence)
+                            inventory = damaged["database_recovery"]["inventory"]
+                            if mutation == "missing":
+                                inventory["audit_events"] = [
+                                    row
+                                    for row in inventory["audit_events"]
+                                    if row["correlation_id"]
+                                    != deny_receipts["export"]["correlation"]
+                                ]
+                            elif mutation == "duplicate":
+                                inventory["synthetic_forecast_receipts"].append(
+                                    inventory["synthetic_forecast_receipts"][0]
+                                )
+                            elif mutation == "altered":
+                                damaged["research_report"]["observed_cgm_count"] += 1
+                            elif mutation == "mismatch":
+                                damaged["tree"] = "0" * 40
+                            else:
+                                inventory["event_revisions"][0]["patient_id"] = str(uuid4())
+                            with pytest.raises(ValueError):
+                                verify_terminal(specification, damaged, complete=False)
             finally:
                 if process.poll() is None:
                     process.terminate()

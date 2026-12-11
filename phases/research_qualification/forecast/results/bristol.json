@@ -1,0 +1,215 @@
+{
+  "cohort": "BrisT1D-Open processed device data",
+  "doi": "10.5523/bris.33z5jc8fa6tob21ptrugzqog08",
+  "source_manifest_sha256": "aae96c5dee7cb67c6a7cabe5d3e22fb10f9140eb7f97bffa86f7e8e335233a5e",
+  "protocol_sha256": "cdffb4523d00951d712582305cddc377dc3785f39d166f273a6cbf96f1f137cb",
+  "calibration_sha256": "34f7a40226783d46cc8263ba8c096d1be3f08212e2a9fb9afa808b1a5493f904",
+  "point_model_sha256": {
+    "analogue-huber": "285753022b5ba6ef334bb0f23f1daa6dffb687ea355d98ec1e972eab4b44b6df",
+    "v4": "0447f5e2b14bdeeba6d00154272df90af6e636122311f95a09b9bf3a2c829b8a"
+  },
+  "source_files": 20,
+  "eligible_participants": 16,
+  "eligible_windows": 115887,
+  "window_counts": {
+    "ambiguous_glucose_excluded": 0,
+    "conflicting_timestamps_excluded": 309,
+    "cadence_or_clock_breaks": 89839,
+    "verified_glucose_records": 847956,
+    "accepted_windows": 115887,
+    "candidate_windows": 115899,
+    "horizon_alignment_excluded": 12
+  },
+  "input_counts": {
+    "source_rows": 2875613,
+    "glucose_unavailable": 2027039,
+    "carbohydrate_unavailable": 2858592,
+    "glucose_recorded": 848574,
+    "carbohydrate_recorded": 17021
+  },
+  "available_factors_by_window": {
+    "cgm": 115887,
+    "carbs": 54576,
+    "insulin_on_board": 0,
+    "insulin_sensitivity_factor": 0,
+    "physical_activity": 0,
+    "sleep_hours": 0,
+    "daily_routine": 84474,
+    "early_morning_pattern_proxy": 0,
+    "activity_after_insulin": 0,
+    "body_weight_bmi": 0,
+    "insulin_type": 0
+  },
+  "horizons_minutes": [
+    30,
+    60,
+    90,
+    120
+  ],
+  "point": {
+    "frozen_v5": {
+      "participant_balanced_mae_mg_dl": [
+        17.843097034703618,
+        29.2694987095073,
+        35.33836788083083,
+        38.41409997976764
+      ],
+      "participant_balanced_rmse_mg_dl": [
+        25.222975718146,
+        40.45796605323788,
+        48.060482934241776,
+        51.84684915690385
+      ]
+    },
+    "persistence": {
+      "participant_balanced_mae_mg_dl": [
+        21.22241871574471,
+        34.16154356534959,
+        42.42053464456183,
+        47.833143422976825
+      ],
+      "participant_balanced_rmse_mg_dl": [
+        29.706061098098445,
+        46.986804861233736,
+        57.8155325610474,
+        64.75165513171906
+      ]
+    }
+  },
+  "point_gate_all_horizons": true,
+  "intervals": {
+    "original": {
+      "30": {
+        "window_coverage": 0.8406551209367746,
+        "patient_macro_coverage": 0.8355187015344681,
+        "patient_bootstrap_coverage_ci95": [
+          0.8131723607332096,
+          0.8555325364199187
+        ],
+        "mean_width_mg_dl": 63.47639846801758,
+        "p95_width_mg_dl": 63.47639846801758,
+        "mean_interval_score": 119.94199732498708,
+        "nonpositive_lower_bounds": 0,
+        "nonpositive_point_predictions": 0
+      },
+      "60": {
+        "window_coverage": 0.8324057055580004,
+        "patient_macro_coverage": 0.8262615203937341,
+        "patient_bootstrap_coverage_ci95": [
+          0.7972256973023776,
+          0.8518655478368422
+        ],
+        "mean_width_mg_dl": 101.04729223251343,
+        "p95_width_mg_dl": 101.04729223251343,
+        "mean_interval_score": 190.36519765085626,
+        "nonpositive_lower_bounds": 1,
+        "nonpositive_point_predictions": 0
+      },
+      "90": {
+        "window_coverage": 0.8385409925185742,
+        "patient_macro_coverage": 0.8301836519209868,
+        "patient_bootstrap_coverage_ci95": [
+          0.794841068364493,
+          0.8616829653116788
+        ],
+        "mean_width_mg_dl": 123.96998596191406,
+        "p95_width_mg_dl": 123.96998596191406,
+        "mean_interval_score": 220.80370680751827,
+        "nonpositive_lower_bounds": 2,
+        "nonpositive_point_predictions": 0
+      },
+      "120": {
+        "window_coverage": 0.8520023816303813,
+        "patient_macro_coverage": 0.8430711732206017,
+        "patient_bootstrap_coverage_ci95": [
+          0.8039992210228063,
+          0.877976178919537
+        ],
+        "mean_width_mg_dl": 139.58041381835938,
+        "p95_width_mg_dl": 139.58041381835938,
+        "mean_interval_score": 232.70549582307,
+        "nonpositive_lower_bounds": 2,
+        "nonpositive_point_predictions": 0
+      }
+    },
+    "shift_reserve": {
+      "30": {
+        "window_coverage": 0.8904104860769543,
+        "patient_macro_coverage": 0.8860341283215316,
+        "patient_bootstrap_coverage_ci95": [
+          0.8670844651773719,
+          0.902871558225621
+        ],
+        "mean_width_mg_dl": 76.56719783404922,
+        "p95_width_mg_dl": 76.56719783404924,
+        "mean_interval_score": 115.61545775484697,
+        "nonpositive_lower_bounds": 0,
+        "nonpositive_point_predictions": 0
+      },
+      "60": {
+        "window_coverage": 0.8872436079974458,
+        "patient_macro_coverage": 0.8813212640598787,
+        "patient_bootstrap_coverage_ci95": [
+          0.8567971920686498,
+          0.9034371531076654
+        ],
+        "mean_width_mg_dl": 122.5522997744449,
+        "p95_width_mg_dl": 122.55229977444492,
+        "mean_interval_score": 182.1474096366414,
+        "nonpositive_lower_bounds": 20,
+        "nonpositive_point_predictions": 0
+      },
+      "90": {
+        "window_coverage": 0.8874938517693961,
+        "patient_macro_coverage": 0.8796804005415586,
+        "patient_bootstrap_coverage_ci95": [
+          0.848516949191006,
+          0.9069546606374529
+        ],
+        "mean_width_mg_dl": 146.49795777948057,
+        "p95_width_mg_dl": 146.49795777948054,
+        "mean_interval_score": 212.81814970767007,
+        "nonpositive_lower_bounds": 27,
+        "nonpositive_point_predictions": 0
+      },
+      "120": {
+        "window_coverage": 0.8916013012676142,
+        "patient_macro_coverage": 0.8830201549067407,
+        "patient_bootstrap_coverage_ci95": [
+          0.8469864760152666,
+          0.913489584764247
+        ],
+        "mean_width_mg_dl": 159.75180373965082,
+        "p95_width_mg_dl": 159.75180373965088,
+        "mean_interval_score": 227.23385381583083,
+        "nonpositive_lower_bounds": 12,
+        "nonpositive_point_predictions": 0
+      }
+    }
+  },
+  "interval_gates": {
+    "original": {
+      "patient_balanced_coverage_at_least_90_all_horizons": false,
+      "relative_width_at_most_125_all_horizons": true,
+      "relative_width": [
+        1.0,
+        1.0,
+        1.0,
+        1.0
+      ],
+      "would_abstain_positive_domain_windows": 2
+    },
+    "shift_reserve": {
+      "patient_balanced_coverage_at_least_90_all_horizons": false,
+      "relative_width_at_most_125_all_horizons": true,
+      "relative_width": [
+        1.2062309721719235,
+        1.2128212153616913,
+        1.1817211774508671,
+        1.1445144728367205
+      ],
+      "would_abstain_positive_domain_windows": 34
+    }
+  },
+  "context_policy": "event-time-replay, aggregate pump insulin excluded"
+}

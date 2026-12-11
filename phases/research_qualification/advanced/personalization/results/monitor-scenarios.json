@@ -1,0 +1,74 @@
+{
+  "stable": {
+    "origins": 20,
+    "insufficient_support_origins": 12,
+    "half_permitted_with_insufficient_support": 0,
+    "half_permitted_origins": 8,
+    "fallback_transitions": 0,
+    "final": "half",
+    "hours_from_first_worse_origin_to_fallback": null
+  },
+  "abrupt_shift": {
+    "origins": 26,
+    "insufficient_support_origins": 12,
+    "half_permitted_with_insufficient_support": 0,
+    "half_permitted_origins": 8,
+    "fallback_transitions": 1,
+    "final": "population",
+    "hours_from_first_worse_origin_to_fallback": 8.0
+  },
+  "sparse_feedback": {
+    "origins": 20,
+    "insufficient_support_origins": 20,
+    "half_permitted_with_insufficient_support": 0,
+    "half_permitted_origins": 0,
+    "fallback_transitions": 0,
+    "final": "population",
+    "hours_from_first_worse_origin_to_fallback": null
+  },
+  "missing_outcomes": {
+    "origins": 20,
+    "insufficient_support_origins": 20,
+    "half_permitted_with_insufficient_support": 0,
+    "half_permitted_origins": 0,
+    "fallback_transitions": 0,
+    "final": "population",
+    "hours_from_first_worse_origin_to_fallback": null
+  },
+  "degrading": {
+    "origins": 32,
+    "insufficient_support_origins": 12,
+    "half_permitted_with_insufficient_support": 0,
+    "half_permitted_origins": 16,
+    "fallback_transitions": 1,
+    "final": "population",
+    "hours_from_first_worse_origin_to_fallback": 24.0
+  },
+  "short_onboarding": {
+    "origins": 8,
+    "insufficient_support_origins": 8,
+    "half_permitted_with_insufficient_support": 0,
+    "half_permitted_origins": 0,
+    "fallback_transitions": 0,
+    "final": "population",
+    "hours_from_first_worse_origin_to_fallback": null
+  },
+  "consistently_worse": {
+    "origins": 22,
+    "insufficient_support_origins": 12,
+    "half_permitted_with_insufficient_support": 0,
+    "half_permitted_origins": 0,
+    "fallback_transitions": 0,
+    "final": "population",
+    "hours_from_first_worse_origin_to_fallback": null
+  },
+  "long_gap": {
+    "origins": 17,
+    "insufficient_support_origins": 13,
+    "half_permitted_with_insufficient_support": 0,
+    "half_permitted_origins": 4,
+    "fallback_transitions": 1,
+    "final": "population",
+    "hours_from_first_worse_origin_to_fallback": null
+  }
+}

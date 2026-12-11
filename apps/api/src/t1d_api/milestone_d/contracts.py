@@ -54,6 +54,7 @@ class DeliveryInput(RevisionInput):
     unit: Literal["U", "U/hour"] | None = None
     missing_reason: Literal["not_reported", "unknown"] | None = None
     source: Opaque
+    source_version: Opaque | None = Field(default=None, json_schema_extra={"x-omittable": True})
     plan_revision: UUID | None = None
 
     @model_validator(mode="after")
@@ -115,6 +116,7 @@ class ContextInput(RevisionInput):
     ended_at: ExplicitTime | None = None
     completion: Literal["complete", "partial", "instant"]
     source: Opaque
+    source_version: Opaque | None = Field(default=None, json_schema_extra={"x-omittable": True})
     value: Nonnegative | None = None
     unit_or_scale: Opaque | None = None
     source_recorded_at: ExplicitTime | None = None
@@ -226,6 +228,114 @@ class ImportCommit(Input):
     accepted_rows: Annotated[list[int], Field(min_length=1, max_length=100)]
 
 
+class ResearchExtensionReference(Input):
+    kind: Literal["delivery", "context"]
+    revision_id: UUID
+    revision: int
+    source_ref: Opaque
+    source_version: Opaque
+    product_revision: UUID | None
+    classification: Literal["delivered", "insulin_intent", "patient_context"]
+
+
+class CanonicalFeatureEvidence(Input):
+    feature: str
+    revision_id: UUID | None = None
+    source_ref: str | None = None
+    source_version: str | None = None
+    event_at: ExplicitTime | None = None
+    end_at: ExplicitTime | None = None
+    source_recorded_at: ExplicitTime | None = None
+    ledger_recorded_at: ExplicitTime | None = None
+    available_at: ExplicitTime | None = None
+    original_unit: str | None = None
+    normalized_unit: str | None = None
+    value: str | None = None
+    quality: Literal["accepted", "warning", "quarantined"] | None = None
+    status: Literal[
+        "eligible", "missing", "unavailable", "quarantined", "unsupported", "not_applicable"
+    ]
+    reason: str | None = None
+    method: str | None = None
+    uncertainty: Literal["unqualified", "reported", "not_applicable"] = "unqualified"
+    dependencies: list[UUID] = Field(default_factory=list)
+    reviewer_id: UUID | None = None
+    approval_evidence: str | None = None
+
+
+class CanonicalEligibility(Input):
+    version: Literal["canonical-research-eligibility-v1"] = "canonical-research-eligibility-v1"
+    capture_sha256: str
+    committed_view_at: ExplicitTime
+    items: list[CanonicalFeatureEvidence]
+
+
+class ResearchProtocolEvidence(Input):
+    version: Literal["research-protocol-evidence-v1"] = "research-protocol-evidence-v1"
+    protocol: Literal["active_insulin", "meal_simulation", "correction_simulation", "combined"]
+    status: Literal["unavailable"] = "unavailable"
+    uncertainty: Literal["unqualified"] = "unqualified"
+    setting_evidence: Literal["unbound"] = "unbound"
+    setting_limitation: Literal["approved_protocol_setting_requirements_unavailable"] = (
+        "approved_protocol_setting_requirements_unavailable"
+    )
+    feature_evidence_sha256: str | None = Field(
+        default=None, json_schema_extra={"x-omittable": True}
+    )
+    nutrient_evidence: Literal["historical-confirmation-provenance"] = (
+        "historical-confirmation-provenance"
+    )
+    capture_sha256: str
+    audit_correlation_id: UUID
+    meal_revision: UUID | None
+    food_revisions: list[UUID]
+    nutrient_revisions: list[UUID]
+    cgm_revisions: list[UUID]
+    delivery_revisions: list[UUID]
+    product_revisions: list[UUID]
+    reason_codes: list[str]
+
+
+class ResearchEvidenceReport(Input):
+    scope: Literal["disposable-synthetic-research"] = "disposable-synthetic-research"
+    id: UUID
+    from_time: ExplicitTime
+    through_time: ExplicitTime
+    observed_cgm_count: int
+    confirmed_meal_count: int
+    weighed_meal_count: int
+    actual_delivery_count: int
+    insulin_intent_count: int
+    context_count: int
+    canonical_sha256: str
+    evidence_revision_ids: list[UUID]
+    extension_evidence: list[ResearchExtensionReference] = Field(
+        default_factory=list, json_schema_extra={"x-omittable": True}
+    )
+    protocol_unavailable: dict[str, list[str]]
+    protocol_evidence: list[ResearchProtocolEvidence] = Field(
+        default_factory=list, json_schema_extra={"x-omittable": True}
+    )
+    feature_eligibility: CanonicalEligibility | None = Field(
+        default=None, json_schema_extra={"x-omittable": True}
+    )
+    personalization_readiness: Literal["criteria_pending"] = "criteria_pending"
+    limitations: list[str]
+
+
+class PortionReviewRequest(Input):
+    food_revision: UUID
+
+
+class PortionReviewResult(Input):
+    food_revision: UUID
+    status: Literal["proposed", "disabled", "unavailable", "failed"]
+    estimated_grams: str | None = None
+    uncertainty_grams: str | None = None
+    provider: Literal["synthetic-fixture"] | None = None
+    version: Literal["v1"] | None = None
+
+
 class MeasuredComponent(Input):
     food_revision: UUID
     reference_revision: UUID
@@ -243,6 +353,9 @@ class MeasuredMeal(Input):
     correction_reason: Opaque | None = None
     components: Annotated[list[MeasuredComponent], Field(min_length=1, max_length=50)]
     reviewed: bool = False
+    record_measurement_provenance: bool = Field(
+        default=False, json_schema_extra={"x-omittable": True}
+    )
 
     @model_validator(mode="after")
     def correction(self) -> "MeasuredMeal":
@@ -277,3 +390,8 @@ class SettingResolution(Input):
     revision_id: UUID | None = None
     value: Nonnegative | None = None
     unit: Opaque | None = None
+    effective_from: ExplicitTime | None = Field(default=None, exclude_if=lambda v: v is None)
+    effective_until: ExplicitTime | None = Field(default=None, exclude_if=lambda v: v is None)
+    reviewer_id: UUID | None = Field(default=None, exclude_if=lambda v: v is None)
+    approval_evidence: Opaque | None = Field(default=None, exclude_if=lambda v: v is None)
+    ledger_recorded_at: ExplicitTime | None = Field(default=None, exclude_if=lambda v: v is None)

@@ -1,0 +1,43 @@
+# Advanced research qualification and integration handoff
+
+**The offline research candidate is ready for engineering review. The two-hour forecast remains unsuitable for a low-glucose alert.** It missed 371 of 371 represented low runs on warm Manchester data and 1,330 of 1,330 on the five-minute Bristol data. The targeted candidates failed their promotion criteria. The shorter-horizon result merits further independent research. No patient-facing forecast, alert or insulin calculation was activated.
+
+## Delivery and acceptance
+
+PR #4 stays at `146b677fdbc2203ddff17b5574e93eaf06e50693`. Prasanna's reviewed base is `4a9a73a46b2a2828d4dc791494f5144754026094`. The advanced branch is `workstream/archit-v2-advanced-qualification`. Its separate [draft PR #5](https://github.com/prasanna-dev-codes/t1d-ai-management/pull/5) is stacked on [PR #4](https://github.com/prasanna-dev-codes/t1d-ai-management/pull/4). The release ZIP's manifest.json records the exact final commit, tree, branch tips, job links, counts and archive membership. The report uses PASS for delivery of an experiment even when the proposed model failed its acceptance criterion.
+
+| Deliverable | Status | Evidence and interpretation |
+| --- | --- | --- |
+| A. PR #4 integration manifest | PASS | All 13 commits replayed in order and matched qualified tree `72364df204f61e46a97e212c219916dac3bb4c89`. [Review and 118-path inventory](integration/REVIEW.md) |
+| B. Independent application compatibility | PASS for the synthetic candidate | Reviewed the latest published Cycle 2 source, canonical evidence, journal roles and exact schema. Test commands and integration prerequisites are in the [application review](integration/REVIEW.md). End-to-end observed-outcome linkage remains open. |
+| C. Extreme-outcome analysis | PASS | Low runs, participant spread, bias, target availability, cadence and horizon are reported for distinct partitions. [Tables and definitions](forecast/README.md) |
+| D. Targeted forecast experiments | PASS | New trend candidate raised Bristol 120-minute MAE by 3.01 mg/dL. Separate exploratory 15-minute profile improved Bristol MAE by 1.47. [Forecast comparison](forecast/README.md) |
+| E. Uncertainty and selective forecasting | PASS | All eight input-support or disagreement thresholds failed their transfer criteria. The Bristol distance filter issued on 86.3% of eligible opportunities. [Risk and coverage figure](forecast/results/forecast-reliability.png) |
+| F. Personalization reliability | PASS | Nine Manchester and 16 Bristol participants, matched population and personal profiles, individual deterioration and eight synthetic monitoring scenarios. [Comparisons](personalization/README.md) |
+| G. Memory robustness | PASS on synthetic episodes | Withdrawal reduced nDCG@3 from 0.585 to 0.391 at unchanged retrieval coverage. Tested ties, duplicate membership, correction and stale projections. [Retrieval evaluation](memory/README.md) |
+| H. Independent reviewer readiness | PASS for materials | Two separately randomized envelopes, schema, adjudication and agreement tool prepared. Independent human judgments are pending. [Coordinator instructions](memory/README.md) |
+| I. Complete Windows qualification | BLOCKED in part | Locked installs, application build, synthetic inference and offline suites ran. Local Docker unavailable, symlink privilege absent, genuine vision artifact and approved test image unavailable. Automatic approval review blocked the local web-server launch for a fresh Chromium run. [System evidence](system/README.md) |
+| J. Performance benchmarks | PASS for measured paths | Synthetic 1–365 day compute measurements, real disposable database/graph operation measurements and storage growth. Long captures exceed the per-kind bound. No production latency or capacity claim. [System evidence](system/README.md) |
+| K. Resilience | PASS for exercised synthetic faults | Scoped failure, rollback, replay, restart and fail-closed checks with disposable services. [Connection-loss case](system/service_recovery.py) and [fault coverage](system/README.md) |
+| L. Security and artifact integrity | PASS for independent defensive review | Locked dependency audit refresh, protected model bytes, scope/consent/audit release review and artifact inventory. [Findings](integration/REVIEW.md) |
+| M. Prospective study readiness | PASS for protocol and dry run | Five- and fifteen-minute trials account for omissions, receipts, corrections and withdrawal. Independent custody, approval and genuine outcomes remain external. [Analysis plan](study/ANALYSIS_PLAN.md) |
+| N. Paper material | PASS for review draft | Methods, transfer comparisons, negative findings, references, plots and component sensitivity analyses. [Manuscript](paper/MANUSCRIPT.md) |
+| O. Reproducibility | PASS for distributable workflow | Source, locks, authorized training and evaluation instructions, missing assets, expected outputs and frozen model cards. [Reproduction guide](REPRODUCE.md) |
+| P. Recovery handoff | PASS for the verified ZIP | The external recovery record binds final commit, restored test evidence, exact hosted checks, complete bundle and member checksums. See START-HERE.md and manifest.json in the release ZIP. |
+
+## Recommended profiles and remaining decisions
+
+Keep the pooled five-minute model and the separate native fifteen-minute model as recorded offline comparators. Keep the locked personal profile for warm-history comparisons. Additional personalization reduced the worst observed error increases, but increased mean two-hour error. Preserve both retrieval rankings because their relative performance depends on the relevance target. Accepting a context field, returning a ranked meal or passing a unit test does not establish real-world relevance or clinical utility. The [research draft](paper/MANUSCRIPT.md) ties findings to the named experiments and partitions.
+
+Prasanna owns the bounded canonical history query, journal integration, application service limits and deployment configuration. Archit's research handoff supplies the measurements, preserved comparators and reproduction commands. A governance owner must decide retention, study consent and authorization. Independent reviewers must score their own packets. Prospective institutional and clinical review, independent device-specific calibration, and genuine model artifact rights remain external gates.
+
+## Integration instructions for Prasanna
+
+1. Fetch both workstreams. In an isolated checkout, verify the application reference and `git merge-base --is-ancestor 146b677fdbc2203ddff17b5574e93eaf06e50693 origin/workstream/archit-v2-advanced-qualification`. Compare the final tip with the recovery manifest. If your base advanced, review the delta in canonical evidence, schema, journal and dependency locks before replay.
+2. Apply or review PR #4 using the exact ordering in the [inventory](integration/REVIEW.md). The clean replay reproduced its tree. Then review the advanced branch incrementally with `git log --reverse --oneline 146b677..origin/workstream/archit-v2-advanced-qualification`. Keep the aggregate reports with their protocols. The offline integrity fix and dependency updates can be reviewed independently.
+3. Run the full application, Windows/Linux research and disposable PostgreSQL/TimescaleDB, pgvector and Neo4j checks from the [reproduction guide](REPRODUCE.md). Exercise consent withdrawal, exact pinned evidence, required audit, recovery from an interrupted transaction, and malformed evidence. Compare results against the exact-SHA verification records in the ZIP before integration.
+4. For **Milestone G**, connect independently observed outcomes and paired candidate/baseline results to the authorized journal transition, agree the bounded-history capture contract, and rerun the patient-facing synthetic workflow in the target environment. For **Milestone H**, use the released research tables as retrospective evidence, complete independent retrieval review, then obtain approvals and independent custody before undertaking a prospective study. Clinical qualification remains a separate decision.
+
+## Test and evidence inventory
+
+The combined Windows suite exercised 404 tests successfully with two documented environment skips. The web suite exercised 40 tests. The default CI job, dedicated Phase 05–08 research suite, real database job and graph-backed suite overlap. Their counts are recorded separately. The ZIP's verification/github-actions.json points to each exact-commit check and its result. verification/restored-tests.txt records the clean bundle checkout rerun. Use manifest.json for final release status, repository references and Git recovery verification.

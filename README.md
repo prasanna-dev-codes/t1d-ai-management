@@ -1,10 +1,14 @@
 # T1D AI — AI-Powered Type 1 Diabetes Management System
 
-Academic research and engineering prototype for three Computer Engineering students. **Current status: Phase 03 dataset-independent vision infrastructure; empirical work gated.** Phase 01/02 foundations and hosted verification are retained in their reviews. The new vision API/UI has no configured live identity provider or evaluated food model; authentication remains fail-closed. No real patient dataset, dosing or deployment exists. See [Phase 03 review](docs/phase-03-review.md).
+Academic research and engineering prototype for Type 1 diabetes. The Cycle 2 application
+baseline includes governed synthetic forecasts, audited evidence, and a default-off
+personalization journal. See the [exact-commit qualification and scope](docs/cycle2-final-engineering-closure.md)
+and [GitHub Actions](https://github.com/prasanna-dev-codes/t1d-ai-management/actions)
+for hosted results. The local Chrome/ONNX qualification covers an authorized research
+fixture. Windows browser qualification, clinical use and production deployment remain open.
 
-## Phase 03 decision checkpoint
-
-The approved ephemeral inference/testing UI and synthetic software checks are implemented. The [revised cloud-first proposal](docs/vision-cloud-workflow.md), [10-source assessment](docs/vision-dataset-assessment.md) and [provisional taxonomy](docs/food-taxonomy.md) await dataset/environment decisions. Food-101 is an optional general benchmark; no Indian primary or final class list is selected. No full local corpus, cloud job, weights or substantial training has started. Phase 03 hosted CI is NOT RUN; Phase 04 is not authorized.
+Historical Phase 03 dataset and environment decisions are preserved in the
+[Phase 03 review](docs/phase-03-review.md).
 
 ## Problem and research objectives
 Meal composition, historical metabolic context and future glucose trajectories are uncertain and heterogeneous. The project will investigate how food-image analysis, human corrections, personalized historical retrieval and time-series forecasting can support interpretable research review. Objectives are to measure food/nutrient estimation error, compare leakage-safe 30/60/90/120-minute forecasting baselines, quantify uncertainty and abstention, and make evidence and limitations traceable. Model complexity and historical similarity are not assumed to improve prediction or imply physiological equivalence.
@@ -46,7 +50,7 @@ ml/evaluation/               Future locked evaluation tooling
 infrastructure/docker/      Verified optional local PostgreSQL/Neo4j stores
 infrastructure/migrations/  Future database migrations
 tests/                       Synthetic backend and contract tests
-.github/workflows/           Configured CI; hosted execution not yet verified
+.github/workflows/           Hosted regression workflows
 docs/                        Specifications, review record and ADRs
 ```
 Deferred directories retain `.gitkeep` markers. The five domain services, ML work and clinical database migrations remain unimplemented.
