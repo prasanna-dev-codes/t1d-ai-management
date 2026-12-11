@@ -1,9 +1,10 @@
+import { gapMinutes, minute } from "@/lib/metabolic-view";
 import type { HistoryRow } from "@/lib/research-history";
 
 export function HistoricalGlucoseChart({ rows }: { rows: HistoryRow[] }) {
   const data = rows.filter(row => row.kind === "cgm").map(row => {
-    const match = /^([0-9.]+) (mg\/dL|mmol\/L)$/.exec(row.label);
-    return { time: Date.parse(row.measuredAt), value: match ? Number(match[1]) : null, unit: match?.[2], id: row.id };
+    return { time: Date.parse(row.measuredAt), value: row.validSensor === false ? null : row.glucose?.value ?? null,
+      unit: row.glucose?.unit, id: row.id };
   });
   const unit = data.slice().reverse().find(row => row.value !== null)?.unit;
   const values = data.flatMap(row => row.unit === unit && row.value !== null ? [row.value] : []);
@@ -30,7 +31,7 @@ export function HistoricalGlucoseChart({ rows }: { rows: HistoryRow[] }) {
         if (!point) return null;
         const previous = points[index - 1];
         return <g key={point.id}>
-          {previous && point.time - previous.time <= 15 * 60 * 1000 && <line
+          {previous && point.time > previous.time && point.time - previous.time <= gapMinutes * minute && <line
             x1={previous.x} x2={point.x} y1={previous.y} y2={point.y}
             stroke="currentColor" strokeWidth="2" />}
           <circle cx={point.x} cy={point.y} r="2.8" fill="currentColor">
@@ -42,6 +43,6 @@ export function HistoricalGlucoseChart({ rows }: { rows: HistoryRow[] }) {
       {end !== start && <text x="510" y="150" textAnchor="end" fill="#4b606c" fontSize="10">{captionTime(end)}</text>}
     </svg>
     <figcaption className="academic-caption mt-1">{values.length} loaded glucose values in {unit}.
-      Lines stop at missing values, mixed units, or gaps over 15 minutes.</figcaption>
+      Lines stop at missing values, mixed units, or gaps over {gapMinutes} minutes.</figcaption>
   </figure>;
 }

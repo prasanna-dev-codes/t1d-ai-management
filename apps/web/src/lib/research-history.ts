@@ -6,16 +6,25 @@ const endpoints = {
   cgm: "cgm-readings", meal: "meals", insulin: "insulin-events", activity: "activity-events",
 } as const;
 type Kind = keyof typeof endpoints;
+export const nutrientKeys = {
+  carbohydrate_g: "Carbohydrate", protein_g: "Protein", fat_g: "Fat", energy_kcal: "Energy",
+} as const;
+export type Nutrient = keyof typeof nutrientKeys;
 export type HistoryRow = {
   id: string; kind: Kind; measuredAt: string; recordedAt: string; revision: number;
   label: string; quality: "accepted" | "warning"; source: string;
   sourceRef?: string; sourceVersion?: string; carbohydrates?: number | null;
   glucose?: { value: number; unit: "mg/dL" | "mmol/L" };
+  glucoseUnit?: "mg/dL" | "mmol/L";
+  validSensor?: boolean;
+  nutrition?: Partial<Record<Nutrient, number>>;
+  insulin?: { kind: string; quantity?: number; unit?: string; product?: string };
+  activity?: { kind: string; start?: string; end?: string; value?: number; unit?: string };
   components?: string[];
   mealIdentity?: string;
   weighing?: MeasuredComponent[];
 };
-export type ScopedHistory = { rows: HistoryRow[]; truncated: boolean; glucoseTruncated?: boolean; mealsTruncated?: boolean };
+export type ScopedHistory = { rows: HistoryRow[]; truncated: boolean; glucoseTruncated?: boolean; mealsTruncated?: boolean; window?: HistoryWindow };
 export type HistoryWindow = { start: Date; end: Date };
 const reasons = ["AUTHENTICATION_REQUIRED", "RESOURCE_UNAVAILABLE", "DATABASE_UNAVAILABLE"];
 
@@ -47,19 +56,35 @@ function label(kind: Kind, data: Record<string, unknown>): string | null {
   return "Activity observation";
 }
 
+export function nonnegative(value: unknown): number | undefined {
+  if (typeof value !== "number" && (typeof value !== "string" || !/^[0-9]+(?:\.[0-9]+)?$/.test(value))) return;
+  const number = Number(value);
+  return Number.isFinite(number) && number >= 0 ? number : undefined;
+}
+
 function details(kind: Kind, data: Record<string, unknown>): Partial<HistoryRow> {
-  if (kind === "cgm" && typeof data.glucose_value === "string" &&
-      (data.glucose_unit === "mg/dL" || data.glucose_unit === "mmol/L")) {
-    return { glucose: { value: Number(data.glucose_value), unit: data.glucose_unit } };
+  const field = (key: string) => typeof data[key] === "string" ? data[key] as string : undefined;
+  if (kind === "cgm" && (data.glucose_unit === "mg/dL" || data.glucose_unit === "mmol/L")) {
+    const value = nonnegative(data.glucose_value);
+    return { glucoseUnit: data.glucose_unit, validSensor: data.sensor_status === "valid",
+      glucose: value === undefined ? undefined : { value, unit: data.glucose_unit } };
   }
+  if (kind === "insulin") return { insulin: { kind: String(data.event_kind),
+    quantity: nonnegative(data.amount_value), unit: field("amount_unit"), product: field("insulin_type_ref") } };
+  if (kind === "activity") return { activity: { kind: field("activity_type") ?? "activity",
+    start: field("start_at"), end: field("end_at"), value: nonnegative(data.intensity_value),
+    unit: field("intensity_unit") } };
   if (kind !== "meal") return {};
   const nutrients = Array.isArray(data.nutrition_records) ? data.nutrition_records.map(object) : [];
   const totals = nutrients.filter(row => row.scope === "meal_total");
-  const carbs = totals.length === 1 ? totals[0].carbohydrate_g : undefined;
+  const nutrition: NonNullable<HistoryRow["nutrition"]> = {};
+  if (totals.length === 1) for (const key of Object.keys(nutrientKeys) as Nutrient[]) {
+    const value = nonnegative(totals[0][key]);
+    if (value !== undefined) nutrition[key] = value;
+  }
   const components = Array.isArray(data.components) ? data.components.map(object) : [];
   return {
-    carbohydrates: typeof carbs === "string" && /^[0-9]+(?:\.[0-9]+)?$/.test(carbs) &&
-      Number.isFinite(Number(carbs)) ? Number(carbs) : null,
+    carbohydrates: nutrition.carbohydrate_g ?? null, nutrition,
     components: components.flatMap(row => typeof row.food_label === "string" ? [row.food_label] : []),
   };
 }
@@ -163,7 +188,7 @@ export async function loadScopedHistory(
   return {
     rows: pages.flatMap(page => page.rows).sort((a, b) => Date.parse(a.measuredAt) - Date.parse(b.measuredAt)
       || a.id.localeCompare(b.id)),
-    truncated: pages.some(page => page.truncated),
+    window, truncated: pages.some(page => page.truncated),
     glucoseTruncated: pages.some(page => page.kind === "cgm" && page.truncated),
     mealsTruncated: pages.some(page => page.kind === "meal" && page.truncated),
   };

@@ -259,7 +259,7 @@ def seed(client: TestClient, study: str, patient: str, token: str, research: boo
             "unavailable_reason": "approval_pending",
         },
     )
-    readings = []
+    readings: list[dict[str, Any]] = []
     for day in (2, 1, 0):
         meal_time = now - timedelta(days=day, minutes=10)
         post(
@@ -284,6 +284,11 @@ def seed(client: TestClient, study: str, patient: str, token: str, research: boo
         first = meal_time if day else now - timedelta(minutes=55, seconds=15)
         for index in range(25 if day else 12):
             point = first + timedelta(minutes=index * 5)
+            value = 100 + min(index, 24 - index)
+            if day == 2:
+                value = 98 + 2 * min(index, 12) - max(index - 12, 0)
+            if day == 1:
+                value = 102 + min(index, 24 - index)
             readings.append(
                 {
                     "source_event_ref": f"demo-cgm-{day}-{index}",
@@ -294,12 +299,29 @@ def seed(client: TestClient, study: str, patient: str, token: str, research: boo
                         "source_version": "1",
                         "recorded_at": point.isoformat(),
                     },
-                    "glucose_value": str(100 + (index if index <= 12 else 24 - index)),
+                    "glucose_value": str(value),
                     "glucose_unit": "mg/dL",
                     "sensor_status": "valid",
                     "device_ref": "demo-sensor",
                 }
             )
+    gap = now - timedelta(hours=3)
+    readings.append(
+        {
+            "source_event_ref": "demo-cgm-missing",
+            "event_time": gap.isoformat(),
+            "provenance": {
+                "source_type": "synthetic",
+                "source_ref": "synthetic:demo",
+                "source_version": "1",
+                "recorded_at": gap.isoformat(),
+            },
+            "glucose_value": None,
+            "glucose_unit": "mg/dL",
+            "sensor_status": "missing",
+            "device_ref": "demo-sensor",
+        }
+    )
     post(v1 + "/cgm-readings", {"readings": readings})
     post(
         v2 + "/records/delivery",
@@ -328,6 +350,46 @@ def seed(client: TestClient, study: str, patient: str, token: str, research: boo
             "source_version": "1",
         },
     )
+    for delivery_id, kind, at, quantity in (
+        ("prior-reported", "reported_actual", now - timedelta(days=2, minutes=25), "1"),
+        ("current-plan", "planned", now - timedelta(minutes=18), None),
+    ):
+        post(
+            v2 + "/records/delivery",
+            {
+                "identity": f"demo-{delivery_id}",
+                "event_kind": kind,
+                "product_revision": product["id"],
+                "event_time": at.isoformat(),
+                "quantity": quantity,
+                "unit": "U" if quantity else None,
+                "missing_reason": None if quantity else "not_reported",
+                "source": "synthetic:demo",
+                "source_version": "1",
+            },
+        )
+    for key, kind, start, end in (
+        (
+            "prior-activity",
+            "activity",
+            now - timedelta(days=1, minutes=60),
+            now - timedelta(days=1, minutes=35),
+        ),
+        ("recent-sleep", "sleep", now - timedelta(hours=8), now - timedelta(hours=2)),
+    ):
+        post(
+            v2 + "/records/context",
+            {
+                "identity": f"demo-{key}",
+                "context_kind": kind,
+                "completion": "complete",
+                "started_at": start.isoformat(),
+                "ended_at": end.isoformat(),
+                "missing_reason": "not_reported",
+                "source": "synthetic:demo",
+                "source_version": "1",
+            },
+        )
     if research:
         post(v1 + "/memory/rebuild", {"definition_version": "research-response120-context120-v1"})
 

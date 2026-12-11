@@ -29,7 +29,10 @@ try {
     assert.equal(deniedExport.status(), 404);
     assert.equal(deniedEvaluation.status(), 404);
     await page.getByRole("alert").filter({ hasText: "scope or feature is unavailable" }).waitFor();
-    assert(await page.getByRole("heading", { name: "Canonical timeline" }).count() === 0);
+    assert.equal(await page.getByRole("heading", { name: "Canonical timeline" }).count(), 0);
+    assert.equal(await page.getByRole("heading", { name: "Daily metabolic summary" }).count(), 0);
+    assert.equal(await page.getByRole("heading", { name: "Personal Metabolic Intelligence" }).count(), 0);
+    assert.equal(await page.getByRole("heading", { name: "Synthetic forecast research" }).count(), 0);
     console.log(JSON.stringify({
       export: { status: deniedExport.status(), correlation: deniedExport.headers()["x-request-id"] },
       evaluation: { status: deniedEvaluation.status(), correlation: deniedEvaluation.headers()["x-request-id"] },
@@ -45,6 +48,12 @@ try {
     await click("Commit permitted rows");
     await page.getByText(/Latest available historical measurement: 105 mg\/dL at 2020-01-01/).waitFor();
     await page.getByRole("img", { name: "Historical glucose measurements in mg/dL" }).waitFor();
+    await page.getByRole("img", { name: /Unified metabolic timeline/ }).waitFor();
+    await page.getByLabel("Summary date").fill("2020-01-01");
+    await page.getByLabel("Summary timezone").fill("UTC");
+    await click("Load daily summary");
+    await page.locator("#daily").getByText(/Latest loaded: 105 mg/).waitFor();
+    await page.locator("#daily").getByText(/Glucose coverage is incomplete/).waitFor();
     if (config.candidatePhoto) {
       await page.getByLabel("Food image").setInputFiles(config.candidatePhoto);
       await click("Analyze image");
@@ -91,6 +100,8 @@ try {
     await click("Capture for last confirmed meal");
     await page.getByText(/Captured snapshot ·/).waitFor();
     await page.getByText(/25 measurements/).waitFor();
+    await page.getByRole("img", { name: "Pinned historical glucose observations by minutes since the meal" }).waitFor();
+    await page.getByText(/25 exact pinned measurement times/).waitFor();
     await page.getByText("Evidence and source revisions", { exact: true }).click();
     await page.getByText(/Retrieval reasons:.*NUTRIENT_SIMILARITY/).waitFor();
     await page.getByText("Insulin and context details are unavailable in this view.", { exact: true }).waitFor();
@@ -140,6 +151,9 @@ try {
     await page.getByText("Observed glucose measurements: 12", { exact: true }).waitFor();
     await click("Export synthetic forecast evidence");
     await page.getByText(/Evidence exported · artifact reproduction verified/).waitFor();
+    const forecastChart = page.getByRole("img", { name: /supported synthetic forecasts/ });
+    assert.equal(await forecastChart.locator("path").count(), 4);
+    assert.equal(await forecastChart.locator("circle").count(), 12);
     const paired = await post(`${forecasts}/paired`, "milestone-d-test", {
       version: "synthetic-forecast-v1", profile: "linear-v1",
     });

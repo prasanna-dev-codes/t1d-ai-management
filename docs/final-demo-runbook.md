@@ -46,34 +46,45 @@ to launch manually.
 1. Open `http://127.0.0.1:3000/research/milestone-d`. Enter the local study,
    patient and submitter credential. Inspect the historical dashboard and
    the study authorization status.
-2. Capture a synthetic forecast early while the 12 seeded five-minute
-   readings remain fresh. Inspect all four intervals and release source
-   details through the audited evidence action. Later, an exhausted
-   freshness window produces a real abstention. A fresh synthetic five-minute
-   stream is needed for another eligible capture.
-3. Under **Glucose & import**, choose the existing
+2. Open **Forecast research** promptly while the 12 seeded five-minute
+   readings are fresh. Select **Capture synthetic forecast**, then
+   **Export synthetic forecast evidence** to add the exact observed inputs.
+   The chart shows four predictions and their interval markers. Expand
+   **Forecast methods and provenance** and **Exact input revisions**. After
+   the freshness window elapses, try a new capture to see an abstention.
+3. Open **Daily summary**, select today's UTC date and load it. Compare
+   observed coverage, confirmed meal nutrition, reported delivery and context.
+   Try a date without records to see the unavailable states. Open
+   **Canonical timeline** and select **Recent six hours**. Use the category
+   filters and select a marker or expand **Inspect observations** to see
+   the recorded value and exact revision.
+4. Under **Glucose & import**, choose the existing
    `tests/fixtures/milestone-d/synthetic-libre-history.csv`. Use device
    `fictional-device`, **Synthetic Libre fixture** and timezone `UTC`.
    Review accepted, duplicate, conflict and quarantine counts before
    committing selected records. Select 2020-01-01 as a historical date range
    to inspect the imported rows, then clear the range.
-4. Find **Synthetic grain bowl** under Food & meals, select its approved
+5. Find **Synthetic grain bowl** under Food & meals, select its approved
    reference, enter weighed grams and explicit source, review the available
    and missing nutrients, then confirm. Load a historical measured meal into
    the correction form to show immutable revision handling. Use the optional
    image flow only with approved food-only photos.
-5. Review the synthetic pen, record a self-report and a separate plan,
+6. Review the synthetic pen, record a self-report and a separate plan,
    then cancel the plan. Record or correct a contextual observation and
    inspect the pending clinical profile.
-6. Retrieve similar episodes for a confirmed meal and replay the saved
-   snapshot. Review observed coverage, similarity, missingness and exact
-   source revisions.
-7. Under **Personalization**, register a fresh forecast pair and acknowledge
+7. Return to **Canonical timeline** and select **Last seven days**.
+   In **Personal Metabolic Intelligence**, choose the newest confirmed meal
+   and select **Retrieve similar meals**. Compare up to three episodes on the
+   meal-relative glucose chart, inspect their recorded nutrition and exact
+   context, switch ranking profiles, and replay the saved evidence. If the
+   exact historical measurements are unavailable in the loaded page, the
+   comparison shows the pinned response summaries.
+8. Under **Personalization**, register a fresh forecast pair and acknowledge
    custody with a different issued credential. Early outcome evaluation
    remains pending. Review a saved journal when authorized. A completed
    historical lifecycle belongs to the archived, labeled elapsed evidence
    rather than the live demo.
-8. Generate the scoped research report, review unavailable protocol
+9. Generate the scoped research report, review unavailable protocol
    reasons and export through a fresh authorized request. Disconnect to
    clear the workspace.
 

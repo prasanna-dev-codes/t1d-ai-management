@@ -8,6 +8,11 @@ import { VisionTester } from "./vision-tester";
 import { ContextRecords, DeliveryRecords, latest } from "./academic-records";
 import { JournalActions } from "./academic-journal";
 import { AcademicDashboard } from "./academic-dashboard";
+import { DailyMetabolicSummary, type DailySelection } from "./daily-metabolic-summary";
+import { ExplainableForecast, ForecastAbstention } from "./explainable-forecast";
+import { MealComparison, rankingExplanations } from "./meal-comparison";
+import { MetabolicTimeline } from "./metabolic-timeline";
+import { historyEvent, mealNutrients, revisionEvent } from "@/lib/metabolic-view";
 import { loadScopedHistory, type HistoryWindow, type HistoryRow, type ScopedHistory } from "@/lib/research-history";
 
 const field = "block w-full rounded border border-slate-400 p-2";
@@ -50,6 +55,9 @@ export function MilestoneDWorkspace({ enableMealVision = false, enableMealMemory
   const [catalogue, setCatalogue] = useState<Catalogues>(emptyCatalogues);
   const [visionSession, setVisionSession] = useState<Access>();
   const [history, setHistory] = useState<ScopedHistory>();
+  const [daily, setDaily] = useState<DailySelection>();
+  const [extensionLimited, setExtensionLimited] = useState(false);
+  const [memoryAnchor, setMemoryAnchor] = useState("");
   const [imports, setImports] = useState<StoredRevision[]>([]);
   const [importPreview, setImportPreview] = useState<ImportPreview>();
   const [importKey, setImportKey] = useState("");
@@ -100,6 +108,7 @@ export function MilestoneDWorkspace({ enableMealVision = false, enableMealMemory
     access.current = null;
     historyWindow.current = undefined;
     setScopeLabel(undefined);
+    setDaily(undefined); setExtensionLimited(false); setMemoryAnchor("");
     setVisionSession(undefined); setMemory(undefined); setForecast(undefined); setForecastEvidence(undefined); setEvidenceReport(undefined); setPaired(undefined); setCandidateHistory([]);
     setCatalogue(emptyCatalogues); setHistory(undefined); setImports([]); setImportPreview(undefined);
     setMeal(undefined); setRecentMeal(undefined); setCorrecting(undefined); setLines([emptyLine()]); setSearch(""); setSelected([]);
@@ -119,6 +128,7 @@ export function MilestoneDWorkspace({ enableMealVision = false, enableMealMemory
       delivery: delivery.records, profile: profile.records, context: context.records });
     setImports(importHistory.records);
     setHistory(canonical);
+    setDaily(undefined); setExtensionLimited(delivery.truncated || context.truncated);
     setScopeLabel({ study: session.study, patient: session.patient, checkedAt: new Date().toISOString() });
     if (enableMealVision) setVisionSession(session);
   }
@@ -157,7 +167,7 @@ export function MilestoneDWorkspace({ enableMealVision = false, enableMealMemory
       }
       if (!active.signal.aborted) {
         setVisionSession(undefined); setMemory(undefined); setForecast(undefined); setForecastEvidence(undefined); setEvidenceReport(undefined); setPaired(undefined); setCandidateHistory([]);
-        setCatalogue(emptyCatalogues); setHistory(undefined); setImports([]);
+        setCatalogue(emptyCatalogues); setHistory(undefined); setDaily(undefined); setExtensionLimited(false); setMemoryAnchor(""); setImports([]);
         setImportPreview(undefined); setMeal(undefined); setRecentMeal(undefined); setCorrecting(undefined);
         setError(failure instanceof Error && [
           "Authorization is required.", "Research scope or feature is unavailable.",
@@ -239,15 +249,16 @@ export function MilestoneDWorkspace({ enableMealVision = false, enableMealMemory
   const references = latest(catalogue.reference).filter(row => row.payload.review === "approved");
   const nav = [
     { href: "overview", name: "Overview" },
+    { href: "daily", name: "Daily summary" },
+    { href: "timeline", name: "Canonical timeline" },
     { href: "glucose", name: "Glucose & import" },
     { href: "meals", name: "Food & meals" },
     { href: "delivery", name: "Insulin history" },
     { href: "context", name: "Context & settings" },
-    ...(enableMealMemory ? [{ href: "memory", name: "Metabolic memory" }] : []),
+    ...(enableMealMemory ? [{ href: "memory", name: "Personal Metabolic Intelligence" }] : []),
     ...(enableForecastResearch ? [{ href: "forecast", name: "Forecast research" }] : []),
     ...(enablePersonalization ? [{ href: "journal", name: "Personalization" }] : []),
     ...(enableEvidenceReport ? [{ href: "report", name: "Research report" }] : []),
-    { href: "timeline", name: "Canonical timeline" },
     { href: "session", name: "Study & privacy" },
   ];
 
@@ -261,21 +272,54 @@ export function MilestoneDWorkspace({ enableMealVision = false, enableMealMemory
       if (through.getTime() - start.getTime() > (7 * 24 + 1) * 3_600_000)
         throw new Error("Choose a valid historical date range.");
       const window = { start, end: new Date(Math.min(through.getTime(), cutoff.getTime())) };
-      const loaded = await loadScopedHistory(session, session.bearer, cutoff, signal, window);
+      const loaded = await loadMetabolicHistory(session, signal, cutoff, window);
       if (!signal.aborted) {
         historyWindow.current = window;
         setHistory(loaded);
       }
     });
   }
-  const extensionRecords = new Map([...catalogue.delivery, ...catalogue.context].map(row => [row.id, row]));
-  const combined = [
-    ...history?.rows.map(row => ({ id: row.id, time: row.measuredAt, label: row.label, revision: row.revision, source: row.source })) ?? [],
-    ...[...catalogue.delivery, ...catalogue.context].map(row => ({
-      id: row.id, time: String(row.payload.event_time ?? row.payload.started_at), revision: row.revision,
-      label: String(row.payload.event_kind ?? row.payload.context_kind), source: String(row.payload.source),
-    })),
-  ].sort((a, b) => Date.parse(a.time) - Date.parse(b.time) || a.id.localeCompare(b.id));
+  async function loadMetabolicHistory(session: Access, signal: AbortSignal, cutoff: Date, range?: HistoryWindow) {
+    const api = milestoneD(session, session.bearer, signal);
+    const [canonical, delivery, context, product] = await Promise.all([
+      loadScopedHistory(session, session.bearer, cutoff, signal, range),
+      api.records("delivery"), api.records("context"), api.records("product"),
+    ]);
+    if (!signal.aborted) {
+      setCatalogue(current => ({ ...current, delivery: delivery.records, context: context.records, product: product.records }));
+      setExtensionLimited(delivery.truncated || context.truncated);
+    }
+    return canonical;
+  }
+
+  function selectHistory(range?: HistoryWindow) {
+    void run(async (session, signal) => {
+      const loaded = await loadMetabolicHistory(session, signal, new Date(), range);
+      if (!signal.aborted) {
+        historyWindow.current = range;
+        setHistory(loaded);
+      }
+    });
+  }
+
+  function selectDay(date: string, zone: string, range: HistoryWindow) {
+    void run(async (session, signal) => {
+      const cutoff = new Date();
+      const window = { start: range.start, end: new Date(Math.min(+cutoff, +range.end)) };
+      const loaded = await loadMetabolicHistory(session, signal, cutoff, window);
+      if (!signal.aborted) setDaily({ date, zone, window: range, history: loaded, inProgress: +range.end > +cutoff });
+    });
+  }
+
+  const products = new Map(catalogue.product.map(row => [row.id, row]));
+  const canonical = history?.rows.map(historyEvent) ?? [];
+  const extensionLog = [...catalogue.delivery, ...catalogue.context].map(row => revisionEvent(row, products));
+  const extensionLatest = [...latest(catalogue.delivery), ...latest(catalogue.context)]
+    .map(row => revisionEvent(row, products));
+  const combined = [...canonical, ...extensionLog].sort((a, b) => a.eventTime - b.eventTime || a.id.localeCompare(b.id));
+  const related = new Map([...extensionLog, ...canonical.filter(event =>
+    event.row?.kind === "insulin" || event.row?.kind === "activity")].map(event => [event.id, event]));
+  const selectedMemoryMeal = history?.rows.find(row => row.kind === "meal" && row.id === memoryAnchor);
 
   return <div className="space-y-4">
     <section id="session" className="academic-panel space-y-3">
@@ -310,6 +354,10 @@ export function MilestoneDWorkspace({ enableMealVision = false, enableMealMemory
         forecast={enableForecastResearch ? (forecast?.status === "forecast" ? "Experimental result loaded" :
           forecast?.status === "abstained" ? "Abstained" : "Awaiting capture") : "Disabled"}
         candidate={enablePersonalization ? candidateHistory.at(-1)?.candidate.state.replaceAll("_", " ") ?? "No journal selected" : "Disabled"} />
+      <DailyMetabolicSummary selection={daily} events={[...(daily?.history.rows.map(historyEvent) ?? []), ...extensionLatest]}
+        extensionsTruncated={extensionLimited} onDay={selectDay}/>
+      <MetabolicTimeline events={[...canonical, ...extensionLatest]} auditRows={combined} window={history.window}
+        truncated={history.truncated || extensionLimited} onWindow={selectHistory}/>
       <section id="glucose" className="academic-panel space-y-3">
         <h2>Glucose history and import</h2>
         <form onSubmit={filterHistory} className="flex flex-wrap items-end gap-3">
@@ -487,18 +535,9 @@ export function MilestoneDWorkspace({ enableMealVision = false, enableMealMemory
           <label>Saved forecast manifest<input name="forecast-id" className={field} required /></label>
           <button className={button}>Open saved forecast</button>
         </form>
-        {forecast?.status === "abstained" && <p role="status">Forecast unavailable · {forecast.reason}</p>}
+        {forecast?.status === "abstained" && <ForecastAbstention reason={forecast.reason}/>}
         {forecast?.status === "forecast" && <div className="space-y-2">
-          <p>Experimental prediction · {forecast.operation} · {forecast.cadence_minutes}-minute input cadence</p>
-          <p className="break-all">Artifact {forecast.artifact_sha256}</p>
-          <p className="break-all">Manifest {forecast.manifest_id}</p>
-          <p>Interval method: {forecast.uncertainty_method}</p>
-          <ul className="academic-list">{forecast.points.map(point => <li key={point.horizon_minutes}>
-            {point.horizon_minutes} minutes · predicted {point.glucose_mg_dl.toFixed(1)} mg/dL
-            {" "}· interval {point.lower_mg_dl.toFixed(1)}–{point.upper_mg_dl.toFixed(1)} mg/dL
-            <p>Target {point.target_time} · {history.rows.find(row => row.kind === "cgm" && row.glucose &&
-              Date.parse(row.measuredAt) === Date.parse(point.target_time))?.label ?? "No exact observed reading loaded"}</p>
-          </li>)}</ul>
+          <ExplainableForecast result={forecast} evidence={forecastEvidence} current={history.rows}/>
           <button type="button" className={button} onClick={() => {
             const identity = forecast.manifest_id;
             if (!identity) return;
@@ -517,15 +556,19 @@ export function MilestoneDWorkspace({ enableMealVision = false, enableMealMemory
               if (!signal.aborted) setForecastEvidence(evidence);
             });
           }}>Export synthetic forecast evidence</button>
-          {forecastEvidence && <div className="academic-caption">
+          {forecastEvidence && <div className="academic-caption space-y-1">
             <p className="break-all">Evidence exported · artifact reproduction verified · {forecastEvidence.stored_manifest_sha256}</p>
             <p>Profile {forecastEvidence.forecast.inputs.model_profile} · input cutoff {forecastEvidence.forecast.inputs.cutoff}</p>
             <p>Latest input measured at {forecastEvidence.forecast.inputs.readings.at(-1)?.event_time ?? "unavailable"}</p>
             <p>Expires {forecastEvidence.forecast.inputs.expires_at} · independent observed outcomes pending</p>
             <details><summary>Exact input revisions</summary>
-              <ul className="academic-list">{forecastEvidence.forecast.sources.map(source => <li key={source.revision_id}>
-                {source.source_ref} v{source.source_version} · {source.revision_id}
-              </li>)}</ul>
+              <ul className="academic-list">{forecastEvidence.forecast.inputs.readings.map(reading => {
+                const source = forecastEvidence.forecast.sources.find(item => item.revision_id === reading.id);
+                return <li key={reading.id} className="break-all">
+                  {reading.value ?? "Unavailable"} {reading.unit} · measured {reading.event_time} · available {reading.available_at}
+                  <p>{source ? `${source.source_ref} v${source.source_version}` : "Source unavailable"} · {reading.id}</p>
+                </li>;
+              })}</ul>
             </details>
           </div>}
         </div>}
@@ -613,7 +656,7 @@ export function MilestoneDWorkspace({ enableMealVision = false, enableMealMemory
         </div>}
       </section>
       {enableMealMemory && <section id="memory" className="academic-panel space-y-3">
-        <h2 className="text-xl font-semibold">Historical meal evidence</h2>
+        <h2 className="text-xl font-semibold">Personal Metabolic Intelligence</h2>
         <p>Observed responses from similar past meals are research evidence. They do not predict the response to this meal.</p>
         <button type="button" className={button} onClick={() => void run(async (session, signal) => {
           await researchMemory(session, session.bearer, signal).rebuild();
@@ -632,15 +675,20 @@ export function MilestoneDWorkspace({ enableMealVision = false, enableMealMemory
           onChange={event => setMemoryProfile(event.target.value as SnapshotCaptureRequest["retrieval_profile_version"])}>
           <option value="structured-v1">Structured</option><option value="vector-v1">Vector</option><option value="hybrid-v1">Hybrid graph and vector</option>
         </select></label>
+        <p className="academic-caption">{rankingExplanations[memoryProfile]}.</p>
         <form className="flex flex-wrap items-end gap-2" onSubmit={event => {
           event.preventDefault();
+          setMemory(undefined);
           const anchor = get(new FormData(event.currentTarget), "memory-anchor");
           void run(async (session, signal) => {
             const result = await researchMemory(session, session.bearer, signal).capture(anchor, memoryProfile);
             if (!signal.aborted) setMemory(result);
           });
         }}>
-          <label>Confirmed meal anchor<select name="memory-anchor" className={field} required defaultValue="">
+          <label>Confirmed meal anchor<select name="memory-anchor" className={field} required
+            value={selectedMemoryMeal?.id ?? ""} onChange={event => {
+              setMemoryAnchor(event.target.value); setMemory(undefined);
+            }}>
             <option value="">Select from loaded meals</option>
             {history.rows.filter(row => row.kind === "meal").slice().reverse().map(row =>
               <option value={row.id} key={row.id}>{row.measuredAt} · {row.components?.join(", ") || row.label}</option>
@@ -648,9 +696,11 @@ export function MilestoneDWorkspace({ enableMealVision = false, enableMealMemory
           </select></label>
           <button className={button}>Retrieve similar meals</button>
         </form>
+        {selectedMemoryMeal && <p>Confirmed nutrition · {mealNutrients(selectedMemoryMeal).join(" · ")}</p>}
         <form className="flex flex-wrap items-end gap-2" onSubmit={event => {
           event.preventDefault();
           const identity = get(new FormData(event.currentTarget), "memory-snapshot").trim();
+          setMemory(undefined);
           void run(async (session, signal) => {
             const result = await researchMemory(session, session.bearer, signal).replay(identity);
             if (!signal.aborted) setMemory(result);
@@ -661,33 +711,7 @@ export function MilestoneDWorkspace({ enableMealVision = false, enableMealMemory
         </form>
         <p className="academic-caption">Results use bounded historical response windows and up to five matched episodes.</p>
         {memory && <div className="space-y-2">
-          <p>{memory.operation === "capture" ? "Captured snapshot" : "Replayed snapshot"} · {memory.snapshot_id}</p>
-          <p>Capture time {memory.captured_at} · expires {memory.expires_at}</p>
-          {memory.result.status === "abstained" && <p>No eligible historical meal evidence. {memory.result.reason_codes.map(code => code.replaceAll("_", " ")).join(" · ")}</p>}
-          <ul>{memory.result.episodes.map(episode => <li key={episode.episode_id}>
-            {episode.event_time} · observed {episode.response.first} to {episode.response.last} mg/dL
-            {" "}· {episode.response.samples} measurements
-            <p className="academic-caption">Similarity {episode.score.toFixed(2)} · range {episode.response.minimum}–{episode.response.maximum} mg/dL · largest gap {episode.response.maximum_gap_minutes} minutes</p>
-            <details className="mt-1">
-              <summary>Evidence and source revisions</summary>
-              <p>Historical meal · {history.rows.find(row => row.id === episode.anchor_meal_id)?.components?.join(", ") || episode.anchor_meal_id}</p>
-              <p>Retrieval reasons: {episode.evidence_reasons.join(", ") || "Unavailable"}</p>
-              {episode.warnings.length > 0 && <p>Evidence limitations: {episode.warnings.join(", ")}</p>}
-              <ul>{episode.source_revision_refs.map(id => {
-                const revision = extensionRecords.get(id);
-                return <li key={id} className="break-all">
-                  {id}
-                  {revision && <> · {String(revision.payload.event_kind ?? revision.payload.context_kind)}
-                    {" "}· {String(revision.payload.source)}
-                    {" "}· source version {String(revision.payload.source_version ?? "unavailable")}
-                    {revision.payload.missing_reason && <> · {String(revision.payload.missing_reason)}</>}
-                  </>}
-                </li>;
-              })}</ul>
-              {!episode.source_revision_refs.some(id => extensionRecords.has(id)) &&
-                <p>Insulin and context details are unavailable in this view.</p>}
-            </details>
-          </li>)}</ul>
+          <MealComparison key={memory.snapshot_id} snapshot={memory} rows={history.rows} related={related}/>
           <button type="button" className={button} onClick={() => {
             const id = memory.snapshot_id;
             setMemory(undefined);
@@ -714,10 +738,6 @@ export function MilestoneDWorkspace({ enableMealVision = false, enableMealMemory
           await refresh(session, signal);
           if (!signal.aborted) { done(); setStatus("Context revision recorded."); }
         })} />
-      <section id="timeline" className="academic-panel">
-        <h2 className="text-xl font-semibold">Canonical timeline</h2>
-        <ol className="divide-y">{combined.map(row => <li key={row.id} className="py-2">{row.time} · {row.label} · r{row.revision} · {row.source}</li>)}</ol>
-      </section>
     </fieldset></div>}
   </div>;
 }
